@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowflake DE Handbook</title>
+<style>
+:root{
+  --bg:#f7f8fb; --panel:#ffffff; --ink:#1b2330; --muted:#5b6678; --line:#e2e6ee;
+  --accent:#1f7ae0; --accent-soft:#e7f1fd; --good:#1d8a5a; --good-soft:#e5f5ec;
+  --warn:#b4610b; --warn-soft:#fdf1e3; --bad:#b3261e; --bad-soft:#fbe9e8;
+  --code-bg:#f1f3f8; --mark:#fff2a8;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10141b; --panel:#171c25; --ink:#e4e8ef; --muted:#9aa5b6; --line:#2a3240;
+    --accent:#5aa4f5; --accent-soft:#1a2b42; --good:#4cc38a; --good-soft:#15302a;
+    --warn:#e9a256; --warn-soft:#33261a; --bad:#f08a83; --bad-soft:#3a1f1e;
+    --code-bg:#0d1117; --mark:#5c4d00;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10141b; --panel:#171c25; --ink:#e4e8ef; --muted:#9aa5b6; --line:#2a3240;
+  --accent:#5aa4f5; --accent-soft:#1a2b42; --good:#4cc38a; --good-soft:#15302a;
+  --warn:#e9a256; --warn-soft:#33261a; --bad:#f08a83; --bad-soft:#3a1f1e;
+  --code-bg:#0d1117; --mark:#5c4d00;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+header.top{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header.top h1{font-size:1.05rem;margin:0;white-space:nowrap}
+#search{flex:1;min-width:180px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.progress-wrap{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);white-space:nowrap}
+.bar{width:120px;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar>span{display:block;height:100%;background:var(--good);width:0;transition:width .3s}
+#themeBtn{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit;font-size:.85rem}
+.layout{display:grid;grid-template-columns:270px 1fr;max-width:1200px;margin:0 auto}
+nav.side{position:sticky;top:58px;align-self:start;max-height:calc(100vh - 58px);overflow:auto;padding:16px;border-right:1px solid var(--line)}
+nav.side h4{margin:16px 0 6px;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+nav.side a{display:flex;gap:8px;align-items:center;padding:4px 6px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:.9rem}
+nav.side a:hover{background:var(--accent-soft)}
+nav.side a .dot{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);flex:none}
+nav.side a.done .dot{background:var(--good);border-color:var(--good)}
+nav.side a.soon{color:var(--muted)}
+main{padding:20px 16px 80px;min-width:0}
+section.topic{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px}
+section.topic>h2{margin:0 0 4px;font-size:1.35rem}
+.meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tag{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.tag.status-active{background:var(--warn-soft);color:var(--warn)}
+.tag.status-planned{background:var(--line);color:var(--muted)}
+label.done-toggle{margin-left:auto;font-size:.85rem;display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--muted)}
+h3{font-size:1.08rem;margin:22px 0 8px;padding-top:12px;border-top:1px dashed var(--line)}
+h3:first-of-type{border-top:none;padding-top:0}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:.85rem;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+p code,li code,td code{background:var(--code-bg);padding:1px 5px;border-radius:4px;font-size:.88em}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+.callout.good{border-color:var(--good);background:var(--good-soft)}
+.callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem;margin:8px 0}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--code-bg)}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0;background:var(--bg)}
+details summary{cursor:pointer;font-weight:600}
+details[open] summary{margin-bottom:6px}
+.ex{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.ex .ex-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600}
+.lvl{font-size:.72rem;padding:1px 7px;border-radius:99px;font-weight:600}
+.lvl.b{background:var(--good-soft);color:var(--good)}
+.lvl.i{background:var(--warn-soft);color:var(--warn)}
+.lvl.a{background:var(--bad-soft);color:var(--bad)}
+.diagram{width:100%;max-width:640px;display:block;margin:8px auto}
+.diagram text{font:13px system-ui,sans-serif;fill:var(--ink)}
+.diagram .small{font-size:11px;fill:var(--muted)}
+.diagram rect.layer{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.diagram rect.wh{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+.diagram line,.diagram path{stroke:var(--muted);stroke-width:1.5;fill:none}
+.hidden{display:none!important}
+mark{background:var(--mark);color:inherit}
+.log li{margin-bottom:4px}
+#noResults{color:var(--muted);text-align:center;padding:40px 0}
+@media (max-width:820px){
+  .layout{grid-template-columns:1fr}
+  nav.side{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}
+  .bar{width:70px}
+  header.top h1{font-size:.95rem}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>❄️ Snowflake DE Handbook</h1>
+  <input id="search" type="search" placeholder="Search topics, SQL, questions… (e.g. cache, warehouse)" aria-label="Search">
+  <div class="progress-wrap"><div class="bar"><span id="progBar"></span></div><span id="progText">0 / 0</span></div>
+  <button id="themeBtn" type="button">Theme</button>
+</header>
+
+<div class="layout">
+<nav class="side" id="nav"></nav>
+
+<main id="main">
+
+<!-- ===================================================== -->
+<section class="topic" id="start" data-track="0" data-title="How to use this handbook" data-phase="Start here">
+  <h2>How to use this handbook</h2>
+  <div class="meta"><span class="tag">Start here</span></div>
+  <p>This page grows as we learn. Each topic follows the same shape: <b>What → Why → How → Real project use → Mistakes &amp; trade-offs → Interview questions → Exercises</b>. Solutions are intentionally <b>not</b> here until you've attempted them in our chat — then your answer and my feedback get added.</p>
+  <p>Mark a topic complete with the checkbox at its top-right. Progress is saved in this browser only.</p>
+  <h3>Session log</h3>
+  <ul class="log">
+    <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
+  </ul>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="roadmap" data-track="0" data-title="Learning roadmap" data-phase="Start here">
+  <h2>Learning roadmap</h2>
+  <div class="meta"><span class="tag">Start here</span></div>
+  <p>Ordered so each topic builds on the last. Phases 1–3 are what most 3–5 year DE interviews lean on hardest.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Phase</th><th>Topics</th><th>Why it matters in interviews</th></tr>
+    <tr><td><b>1. Foundations</b></td><td>1. Architecture &amp; virtual warehouses<br>2. Micro-partitions, pruning &amp; clustering<br>3. Table types, views &amp; object hierarchy<br>4. Time Travel, Fail-safe &amp; zero-copy cloning</td><td>"Explain Snowflake architecture" is asked in nearly every interview. Everything else (cost, performance) is explained in terms of these.</td></tr>
+    <tr><td><b>2. Loading &amp; pipelines</b></td><td>5. Stages, file formats &amp; COPY INTO<br>6. Snowpipe &amp; Snowpipe Streaming<br>7. Semi-structured data (VARIANT, FLATTEN)<br>8. Streams &amp; Tasks (CDC)<br>9. Dynamic Tables<br>10. MERGE, incremental loads &amp; SCD Type 2</td><td>This is your day job. Expect "design a pipeline that…" questions.</td></tr>
+    <tr><td><b>3. Performance &amp; cost</b></td><td>11. Query Profile &amp; tuning (spilling, pruning, exploding joins)<br>12. Caching deep dive<br>13. Cost control (sizing, resource monitors, serverless costs)<br>14. Search Optimization, QAS, materialized views</td><td>Separates 3–5 yr candidates from juniors: "a query is slow / the bill doubled — what do you do?"</td></tr>
+    <tr><td><b>4. Security &amp; governance</b></td><td>15. RBAC &amp; role hierarchy, future grants<br>16. Masking &amp; row access policies, tags<br>17. Secure data sharing &amp; replication</td><td>Common follow-ups once you claim production experience.</td></tr>
+    <tr><td><b>5. Ecosystem</b></td><td>18. External &amp; Iceberg tables<br>19. UDFs, stored procedures &amp; Snowpark<br>20. dbt on Snowflake &amp; CI/CD</td><td>Modern-stack questions, often tied to your resume.</td></tr>
+    <tr><td><b>6. SQL problem solving</b></td><td>21. Interview SQL patterns: window functions, QUALIFY, dedup, gaps &amp; islands, sessionization</td><td>Live coding rounds. Practised throughout, not just at the end.</td></tr>
+    <tr><td><b>7. Mock interviews</b></td><td>Concept rounds, SQL rounds, design rounds</td><td>One question at a time, with feedback on content and delivery.</td></tr>
+  </table></div>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="communicate" data-track="0" data-title="Framework: explaining concepts" data-phase="Skills">
+  <h2>Framework: explaining a concept clearly</h2>
+  <div class="meta"><span class="tag">Skills</span></div>
+  <p>Interviewers aren't checking whether you memorised the docs. They're checking whether you'd be easy to work with: can you explain something to a teammate at the right level? Use this shape, roughly <b>60–90 seconds</b>:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Step</th><th>What you say</th><th>Sounds like</th></tr>
+    <tr><td><b>1. One-liner</b></td><td>What it is, in plain words</td><td>"A virtual warehouse is just the compute that runs my queries."</td></tr>
+    <tr><td><b>2. Problem</b></td><td>Why it exists — what hurt before</td><td>"In older warehouses, loading and reporting fought over the same machines…"</td></tr>
+    <tr><td><b>3. Mechanism</b></td><td>How it works, 2–3 key points only</td><td>"Storage is shared; each warehouse is an independent cluster that reads it…"</td></tr>
+    <tr><td><b>4. Your example</b></td><td>Where <i>you</i> used it</td><td>"On my last project we had a separate warehouse for dbt runs and one for Tableau…"</td></tr>
+    <tr><td><b>5. Trade-off</b></td><td>A limitation or a decision you'd weigh</td><td>"The catch is cost — every running warehouse burns credits, so we set auto-suspend…"</td></tr>
+  </table></div>
+  <div class="callout good"><b>Sound natural, not memorised:</b> say "we" and "I" and name real things (tables, tools, numbers). Pause after step 3 — let the interviewer pull you deeper. It's fine to say "Let me think about that for a second."</div>
+  <div class="callout warn"><b>Avoid:</b> reciting a feature list, opening with buzzwords ("highly scalable cloud-native…"), or going 4 minutes without checking in.</div>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="decode" data-track="0" data-title="Framework: decoding questions" data-phase="Skills">
+  <h2>Framework: decoding a question under pressure</h2>
+  <div class="meta"><span class="tag">Skills</span></div>
+  <p>Freezing usually happens because we jump straight to code. Slow the first 60 seconds down with <b>R.E.A.D.</b>:</p>
+  <ol>
+    <li><b>Restate</b> — say the question back in your own words. "So you want, for each customer, their most recent order?"</li>
+    <li><b>Examine the data</b> — what is one row (the <i>grain</i>)? What's the output grain? Sketch 3–4 sample rows, including an awkward one (nulls, ties, duplicates).</li>
+    <li><b>Approach in words</b> — describe steps before SQL. "First dedupe, then rank per customer, then keep rank 1."</li>
+    <li><b>Do it &amp; check</b> — write the SQL step by step (CTEs), then run your awkward sample row through it mentally.</li>
+  </ol>
+  <h3>Clue words → SQL tools</h3>
+  <div class="table-wrap"><table>
+    <tr><th>If the question says…</th><th>Think…</th></tr>
+    <tr><td>"for each / per"</td><td><code>GROUP BY</code> (collapse rows) or <code>PARTITION BY</code> (keep rows)</td></tr>
+    <tr><td>"latest / first / top N per"</td><td><code>ROW_NUMBER()</code> + <code>QUALIFY</code></td></tr>
+    <tr><td>"running / cumulative"</td><td><code>SUM() OVER (ORDER BY …)</code></td></tr>
+    <tr><td>"compared to previous / change since"</td><td><code>LAG()</code> / <code>LEAD()</code></td></tr>
+    <tr><td>"consecutive / streak"</td><td>Gaps &amp; islands (row_number difference)</td></tr>
+    <tr><td>"never / customers without"</td><td><code>NOT EXISTS</code> or <code>LEFT JOIN … IS NULL</code></td></tr>
+    <tr><td>"duplicates"</td><td><code>COUNT(*) … HAVING &gt; 1</code> or <code>ROW_NUMBER()</code></td></tr>
+    <tr><td>"changes over time / history"</td><td>SCD Type 2, <code>MERGE</code>, Streams</td></tr>
+  </table></div>
+  <div class="callout">Ask clarifying questions out loud — it's a <i>positive</i> signal. "Can there be ties? Should I include customers with zero orders?"</div>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="assessment" data-track="0" data-title="Baseline assessment" data-phase="Start here">
+  <h2>Baseline assessment</h2>
+  <div class="meta"><span class="tag">Start here</span><span class="tag status-active">Awaiting your answers</span></div>
+  <p>Answer in the chat, briefly and honestly — "I don't know" is a useful answer. Your results will be recorded here and used to adjust the roadmap.</p>
+  <ol>
+    <li>In your own words, how is Snowflake's architecture different from a traditional database like PostgreSQL or an on-prem Teradata box?</li>
+    <li>A dashboard query takes 40 seconds. Someone says "just make the warehouse bigger." What would you want to know first?</li>
+    <li>What's the difference between a <b>transient</b> table and a <b>permanent</b> table, and when would you choose transient?</li>
+    <li>You run <code>DELETE FROM orders;</code> by mistake in production. What can you do?</li>
+    <li>How have you (or would you) load new files landing in S3 every few minutes into Snowflake?</li>
+    <li>What is a Stream in Snowflake, and what problem does it solve?</li>
+    <li><b>SQL (approach only, no code yet):</b> Table <code>logins(user_id, login_ts)</code>. Find users who logged in on 3 or more consecutive days. Walk me through how you'd think about it.</li>
+    <li>Self-rating 1–5: Snowflake hands-on experience; SQL window functions; explaining concepts aloud.</li>
+  </ol>
+  <h3>Results</h3>
+  <p><i>To be filled in after you answer.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t1" data-track="1" data-title="1. Architecture & virtual warehouses" data-phase="Phase 1 · Foundations">
+  <h2>1. Architecture &amp; Virtual Warehouses</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-active">In progress</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p>Snowflake splits a database into <b>three independent layers</b>:</p>
+  <svg class="diagram" viewBox="0 0 640 300" role="img" aria-label="Three-layer architecture: cloud services on top, several virtual warehouses in the middle, shared storage at the bottom">
+    <rect class="layer" x="10" y="10" width="620" height="62" rx="8"/>
+    <text x="24" y="36" font-weight="600">Cloud Services — "the brain"</text>
+    <text x="24" y="58" class="small">login &amp; security · query parsing/optimisation · metadata · transactions · result cache</text>
+    <rect class="wh" x="20" y="108" width="180" height="70" rx="8"/>
+    <text x="34" y="136" font-weight="600">ETL_WH (Large)</text>
+    <text x="34" y="158" class="small">nightly loads, dbt runs</text>
+    <rect class="wh" x="230" y="108" width="180" height="70" rx="8"/>
+    <text x="244" y="136" font-weight="600">BI_WH (Small, multi-cluster)</text>
+    <text x="244" y="158" class="small">dashboards</text>
+    <rect class="wh" x="440" y="108" width="180" height="70" rx="8"/>
+    <text x="454" y="136" font-weight="600">DS_WH (Medium)</text>
+    <text x="454" y="158" class="small">data science ad-hoc</text>
+    <text x="24" y="98" class="small">Compute — "the muscle" (each warehouse has its own local SSD cache)</text>
+    <line x1="110" y1="72" x2="110" y2="108"/><line x1="320" y1="72" x2="320" y2="108"/><line x1="530" y1="72" x2="530" y2="108"/>
+    <line x1="110" y1="178" x2="110" y2="218"/><line x1="320" y1="178" x2="320" y2="218"/><line x1="530" y1="178" x2="530" y2="218"/>
+    <rect class="layer" x="10" y="218" width="620" height="70" rx="8"/>
+    <text x="24" y="244" font-weight="600">Storage — "the memory" (one shared copy of the data)</text>
+    <text x="24" y="266" class="small">cloud object storage (S3 / Azure Blob / GCS) · columnar, compressed, immutable micro-partitions</text>
+  </svg>
+  <ul>
+    <li><b>Storage</b> — all table data lives once, in cloud object storage, as compressed columnar files called <i>micro-partitions</i>. You pay for TB stored.</li>
+    <li><b>Compute (virtual warehouses)</b> — clusters of machines that actually execute queries. You can have many; they all read the same storage. You pay credits per second while they run (60-second minimum each time one starts).</li>
+    <li><b>Cloud services</b> — the coordinator: authentication, parsing/optimising SQL, keeping metadata (which file holds which value ranges), managing transactions, and the result cache.</li>
+  </ul>
+  <p>Snowflake calls this <b>"multi-cluster, shared data"</b>: shared-disk style (one copy of data) + shared-nothing style (MPP compute clusters that each work independently).</p>
+
+  <h3>Why it exists</h3>
+  <p>In a traditional warehouse (Teradata, on-prem Oracle, older Redshift), storage and compute were tied to the same machines. That caused real pain:</p>
+  <ul>
+    <li>The 2 AM batch load and the 9 AM CEO dashboard <b>fought over the same CPUs</b>.</li>
+    <li>Needing more storage meant buying more compute too (and vice versa).</li>
+    <li>Scaling meant resizing/redistributing data — hours of downtime.</li>
+  </ul>
+  <p>Separating them means: <b>scale compute without moving data, isolate workloads, and pay for compute only when it runs.</b></p>
+
+  <h3>How it works — warehouses in practice</h3>
+  <pre><code>CREATE WAREHOUSE etl_wh
+  WAREHOUSE_SIZE      = 'LARGE'
+  AUTO_SUSPEND        = 60      -- seconds idle before it shuts off
+  AUTO_RESUME         = TRUE    -- wakes up when a query arrives
+  INITIALLY_SUSPENDED = TRUE;   -- don't start burning credits on creation
+
+CREATE WAREHOUSE bi_wh
+  WAREHOUSE_SIZE    = 'SMALL'
+  MIN_CLUSTER_COUNT = 1
+  MAX_CLUSTER_COUNT = 4         -- multi-cluster: adds clusters when queries queue
+  SCALING_POLICY    = 'STANDARD'
+  AUTO_SUSPEND      = 300;
+
+ALTER WAREHOUSE etl_wh SET WAREHOUSE_SIZE = 'XLARGE';   -- scale UP, takes effect for new queries
+USE WAREHOUSE bi_wh;</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>Size</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr>
+    <tr><td>Credits / hour</td><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td></tr>
+  </table></div>
+  <p>Each step up <b>doubles</b> compute and doubles the credit rate. If a query parallelises well, it finishes roughly twice as fast → often about the <i>same total cost</i>, just sooner.</p>
+
+  <h4>Scale up vs scale out — the key distinction</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Scale UP (bigger size)</th><th>Scale OUT (multi-cluster)</th></tr>
+    <tr><td>Fixes</td><td>One <b>heavy/complex</b> query is slow (big joins, spilling to disk)</td><td><b>Many</b> queries are queueing (concurrency)</td></tr>
+    <tr><td>How</td><td><code>WAREHOUSE_SIZE</code></td><td><code>MIN/MAX_CLUSTER_COUNT</code> (Enterprise edition+)</td></tr>
+    <tr><td>Example</td><td>Nightly 2-billion-row fact build</td><td>200 analysts open dashboards at 9 AM Monday</td></tr>
+  </table></div>
+
+  <h4>Three caches (a favourite interview topic)</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Cache</th><th>Lives in</th><th>What it does</th><th>Gotcha</th></tr>
+    <tr><td><b>Result cache</b></td><td>Cloud services</td><td>Exact same query, underlying data unchanged → returns stored result, no warehouse needed. Kept 24h (extended on reuse, up to 31 days).</td><td>Query text must match; non-deterministic functions like <code>CURRENT_TIMESTAMP()</code> break it.</td></tr>
+    <tr><td><b>Metadata cache</b></td><td>Cloud services</td><td>Answers things like <code>COUNT(*)</code>, <code>MIN/MAX</code> of a column from micro-partition stats — no scanning.</td><td>Only for simple aggregates on the whole table.</td></tr>
+    <tr><td><b>Warehouse (local disk) cache</b></td><td>Each warehouse's SSD</td><td>Keeps recently read micro-partitions so repeat scans are faster.</td><td><b>Lost when the warehouse suspends.</b> Not shared across warehouses.</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li><b>Warehouse per workload</b>: <code>LOADING_WH</code>, <code>TRANSFORM_WH</code> (dbt), <code>BI_WH</code>, <code>ADHOC_WH</code>. Isolation + clear cost attribution per team.</li>
+    <li><b>Size per job</b>: a dbt project might run most models on S, but switch the one huge model to L with a pre-hook (<code>USE WAREHOUSE</code> / dbt's <code>snowflake_warehouse</code> config).</li>
+    <li><b>Auto-suspend tuning</b>: ~60s for batch/ETL warehouses (they run then sit idle); longer (5–10 min) for BI so the local cache stays warm between dashboard clicks.</li>
+    <li><b>Resource monitors</b> attached to warehouses to alert/suspend at credit quotas (covered in Topic 13).</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>"Query is slow → make warehouse bigger."</b> First check the Query Profile: is it scanning far too many partitions (a pruning problem, fix the filter/clustering), spilling to disk (size up helps), or queueing (scale out, not up)?</div>
+  <div class="callout bad"><b>One giant warehouse for everything.</b> No isolation, no cost visibility, and it's never idle so it never suspends.</div>
+  <div class="callout warn"><b>AUTO_SUSPEND too low on BI warehouses</b> — saves a few credits but kills the local cache and adds resume latency. <b>Too high</b> — paying for idle minutes. It's a trade-off you should be able to discuss.</div>
+  <div class="callout warn"><b>Forgetting the 60-second minimum</b> — many tiny queries that each wake a suspended warehouse are billed at least 1 minute each start.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. Explain Snowflake's architecture.</summary><p>Use the 5-step framework. Hit: 3 layers, separation of storage &amp; compute, what each layer does, one real example of workload isolation, one trade-off (cost discipline). <i>Your practice answer will be recorded here.</i></p></details>
+  <details><summary>Q2. How is Snowflake different from a traditional data warehouse?</summary><p>Think about: coupling of storage/compute, concurrency, scaling time, maintenance (no indexes, vacuuming, distribution keys), pricing model.</p></details>
+  <details><summary>Q3. A query is slow. Would you increase the warehouse size?</summary><p>Look for: "it depends" + how you'd diagnose (Query Profile: partitions scanned vs total, spilling, queuing) + when sizing up helps vs. doesn't.</p></details>
+  <details><summary>Q4. 9 AM Monday, dashboards are slow and queries are queued. What do you do?</summary><p>Concurrency → multi-cluster warehouse (scale out), possibly separate warehouse for heavy users, check result cache usage.</p></details>
+  <details><summary>Q5. Explain the different caches in Snowflake.</summary><p>Result, metadata, warehouse/local disk — where each lives and when each is invalidated.</p></details>
+  <details><summary>Q6. Why might two identical queries run back-to-back have very different runtimes?</summary><p>Caches! First run cold, second from result cache (or warm local disk if the result cache can't be used).</p></details>
+
+  <h3>Exercises</h3>
+  <p>Attempt these in the chat. Hints are hidden — open one only if you're stuck for a couple of minutes.</p>
+
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E1.1 — Explain it back</div>
+    <p>In 60–90 seconds (write it as you'd say it), explain Snowflake's architecture to an interviewer, using the 5-step framework. Include one example from your own work.</p>
+    <details><summary>Hint</summary><p>Start with one sentence: "Snowflake separates where data lives from what processes it." Then: why that matters → three layers → your example → one trade-off.</p></details>
+  </div>
+
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E1.2 — Credit math</div>
+    <p>A Medium warehouse runs a job for 15 minutes, then auto-suspends after 5 minutes idle. (a) How many credits? (b) If you switch to Large and the job takes 8 minutes, how many credits now (same 5-min suspend)? Which would you choose and why?</p>
+    <details><summary>Hint</summary><p>Credits = rate per hour × hours running. Idle time before suspend is still running time.</p></details>
+  </div>
+
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E1.3 — Which cache?</div>
+    <p>Analyst A runs <code>SELECT region, SUM(amount) FROM sales GROUP BY region;</code> at 10:00 on BI_WH. Predict what serves each of the following, and why:</p>
+    <ol>
+      <li>Analyst B runs the exact same query at 10:05 on DS_WH.</li>
+      <li>A runs it again at 10:10, but a Snowpipe load inserted rows into <code>sales</code> at 10:07.</li>
+      <li>A runs <code>SELECT COUNT(*) FROM sales;</code></li>
+      <li>A runs the query with <code>WHERE sale_ts &lt; CURRENT_TIMESTAMP()</code> added.</li>
+    </ol>
+    <details><summary>Hint</summary><p>Is the result cache tied to a warehouse? What invalidates it? What can be answered from metadata alone?</p></details>
+  </div>
+
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E1.4 — Design the warehouses</div>
+    <p>A company has: (a) Fivetran loading every 15 min, (b) dbt running hourly — mostly small models plus one 3-billion-row fact table, (c) 150 Tableau users mostly 9–11 AM, (d) 3 data scientists running heavy ad-hoc queries. Design the warehouses (names, sizes, auto-suspend, multi-cluster?) and justify each choice in one line.</p>
+    <details><summary>Hint</summary><p>For each workload ask: is the pain "one heavy query" or "many concurrent queries"? Does it run continuously or in bursts? Does a warm cache matter?</p></details>
+  </div>
+
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E1.5 — Diagnose</div>
+    <p>After moving the dbt job from Medium to XL, runtime dropped only from 20 min to 17 min, and the bill went up a lot. Give at least two reasons why sizing up didn't help much, and what you'd look at instead.</p>
+    <details><summary>Hint</summary><p>Is the run made of many small sequential models? Is a single query bottlenecked on something parallelism can't fix? What does the Query Profile show?</p></details>
+  </div>
+
+  <h3>My answers &amp; feedback</h3>
+  <p><i>Your attempts and the feedback from our sessions will be added here.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<!-- Planned topics (filled in as we cover them) -->
+<section class="topic" id="t2" data-track="1" data-title="2. Micro-partitions, pruning & clustering" data-phase="Phase 1 · Foundations">
+  <h2>2. Micro-partitions, pruning &amp; clustering</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p><i>Coming next.</i></p>
+</section>
+<section class="topic" id="t3" data-track="1" data-title="3. Table types, views & object hierarchy" data-phase="Phase 1 · Foundations">
+  <h2>3. Table types, views &amp; object hierarchy</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p><i>Planned.</i></p>
+</section>
+<section class="topic" id="t4" data-track="1" data-title="4. Time Travel, Fail-safe & cloning" data-phase="Phase 1 · Foundations">
+  <h2>4. Time Travel, Fail-safe &amp; zero-copy cloning</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p><i>Planned.</i></p>
+</section>
+
+<div id="noResults" class="hidden">No matches. Try a different word.</div>
+</main>
+</div>
+
+<script>
+(function(){
+  var KEY='sf-handbook-progress-v1', THEME='sf-handbook-theme';
+  function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+  function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  var state=load(KEY)||{};
+  var sections=[].slice.call(document.querySelectorAll('section.topic'));
+  var nav=document.getElementById('nav');
+
+  // theme
+  var root=document.documentElement, t=load(THEME); if(t) root.setAttribute('data-theme',t);
+  document.getElementById('themeBtn').onclick=function(){
+    var cur=root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+    var nx=cur==='dark'?'light':'dark'; root.setAttribute('data-theme',nx); save(THEME,nx);
+  };
+
+  // nav
+  var lastPhase=null;
+  sections.forEach(function(s){
+    if(s.dataset.phase!==lastPhase){var h=document.createElement('h4');h.textContent=s.dataset.phase;nav.appendChild(h);lastPhase=s.dataset.phase;}
+    var a=document.createElement('a'); a.href='#'+s.id; a.dataset.for=s.id;
+    a.innerHTML='<span class="dot"></span><span></span>'; a.lastChild.textContent=s.dataset.title;
+    if(s.querySelector('.status-planned')) a.classList.add('soon');
+    nav.appendChild(a);
+  });
+
+  function refresh(){
+    var tracked=sections.filter(function(s){return s.dataset.track==='1'});
+    var done=0;
+    tracked.forEach(function(s){
+      var box=s.querySelector('.done-box'), d=!!state[s.id];
+      if(box) box.checked=d; if(d) done++;
+      var a=nav.querySelector('[data-for="'+s.id+'"]'); if(a) a.classList.toggle('done',d);
+    });
+    document.getElementById('progText').textContent=done+' / '+tracked.length+' topics';
+    document.getElementById('progBar').style.width=(tracked.length?100*done/tracked.length:0)+'%';
+  }
+  sections.forEach(function(s){
+    var box=s.querySelector('.done-box');
+    if(box) box.addEventListener('change',function(){state[s.id]=box.checked;save(KEY,state);refresh();});
+  });
+  refresh();
+
+  // search with highlight
+  var input=document.getElementById('search');
+  function clearMarks(){[].slice.call(document.querySelectorAll('main mark')).forEach(function(m){m.replaceWith(document.createTextNode(m.textContent))});document.getElementById('main').normalize();}
+  function markIn(el,q){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),nodes=[],n;
+    while(n=w.nextNode()){ if(n.parentNode.closest('svg')) continue; if(n.nodeValue.toLowerCase().indexOf(q)>-1) nodes.push(n); }
+    nodes.forEach(function(node){
+      var txt=node.nodeValue, low=txt.toLowerCase(), frag=document.createDocumentFragment(), i=0, j;
+      while((j=low.indexOf(q,i))>-1){frag.appendChild(document.createTextNode(txt.slice(i,j)));var m=document.createElement('mark');m.textContent=txt.slice(j,j+q.length);frag.appendChild(m);i=j+q.length;}
+      frag.appendChild(document.createTextNode(txt.slice(i))); node.replaceWith(frag);
+    });
+  }
+  var timer;
+  input.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,150);});
+  function run(){
+    clearMarks(); var q=input.value.trim().toLowerCase(), any=false;
+    sections.forEach(function(s){
+      var hit=!q||s.textContent.toLowerCase().indexOf(q)>-1;
+      s.classList.toggle('hidden',!hit);
+      var a=nav.querySelector('[data-for="'+s.id+'"]'); if(a) a.classList.toggle('hidden',!hit);
+      if(hit&&q){markIn(s,q);}
+      if(hit) any=true;
+    });
+    document.getElementById('noResults').classList.toggle('hidden',any);
+  }
+})();
+</script>
+</body>
+</html>
