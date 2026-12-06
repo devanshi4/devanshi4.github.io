@@ -51,6 +51,7 @@ section.topic>h2{margin:0 0 4px;font-size:1.35rem}
 .tag{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
 .tag.status-active{background:var(--warn-soft);color:var(--warn)}
 .tag.status-planned{background:var(--line);color:var(--muted)}
+.tag.status-ready{background:var(--good-soft);color:var(--good)}
 label.done-toggle{margin-left:auto;font-size:.85rem;display:flex;gap:6px;align-items:center;cursor:pointer;color:var(--muted)}
 h3{font-size:1.08rem;margin:22px 0 8px;padding-top:12px;border-top:1px dashed var(--line)}
 h3:first-of-type{border-top:none;padding-top:0}
@@ -114,6 +115,7 @@ mark{background:var(--mark);color:inherit}
   <h3>Session log</h3>
   <ul class="log">
     <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
+    <li><b>Session 2 (6 Dec 2026):</b> Added notes for Phase 2 (Topics 5–10: loading &amp; pipelines) and Phase 3 (Topics 11–14: performance &amp; cost), plus two capstone scenarios. Exercises to be done together.</li>
   </ul>
 </section>
 
@@ -354,6 +356,1007 @@ USE WAREHOUSE bi_wh;</code></pre>
   <h2>4. Time Travel, Fail-safe &amp; zero-copy cloning</h2>
   <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
   <p><i>Planned.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<!-- PHASE 2 · LOADING & PIPELINES -->
+<!-- ===================================================== -->
+<section class="topic" id="t5" data-track="1" data-title="5. Stages, file formats & COPY INTO" data-phase="Phase 2 · Loading & pipelines">
+  <h2>5. Stages, File Formats &amp; COPY INTO</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p>Bulk loading in Snowflake is three objects working together:</p>
+  <ul>
+    <li><b>Stage</b>: a named pointer to a place where files sit, either inside Snowflake (internal) or in your cloud bucket (external).</li>
+    <li><b>File format</b>: how to read those files (CSV, JSON, Parquet, Avro, ORC, XML, plus delimiter, header, quoting and null handling).</li>
+    <li><b><code>COPY INTO</code></b>: the command that reads staged files with a warehouse and writes rows into a table. It also runs in reverse (<code>COPY INTO @stage FROM table</code>) to <i>unload</i> data.</li>
+  </ul>
+  <div class="table-wrap"><table>
+    <tr><th>Stage type</th><th>Reference</th><th>Typical use</th></tr>
+    <tr><td>User stage</td><td><code>@~</code></td><td>Personal scratch files, one user only</td></tr>
+    <tr><td>Table stage</td><td><code>@%orders</code></td><td>Files that only ever load into one table</td></tr>
+    <tr><td>Named internal stage</td><td><code>@my_stage</code></td><td>Files uploaded with <code>PUT</code> from a machine or tool, shared across tables and users</td></tr>
+    <tr><td>Named external stage</td><td><code>@orders_stage</code> → <code>s3://…</code></td><td><b>Most common in production</b>: data already lands in S3, Azure Blob or GCS</td></tr>
+  </table></div>
+
+  <h3>Why it exists</h3>
+  <p>Source systems hand data over as files: vendor drops, exports, Kafka sinks writing to S3. Snowflake needs a secure, reusable way to point at those files, describe them once, and load them <b>in parallel</b> and <b>idempotently</b>, meaning that running the same load twice doesn't create duplicates.</p>
+
+  <h3>How it works</h3>
+  <pre><code>-- 1. One-time setup: let Snowflake read the bucket through an IAM role, with no keys in SQL
+CREATE STORAGE INTEGRATION s3_int
+  TYPE = EXTERNAL_STAGE
+  STORAGE_PROVIDER = 'S3'
+  ENABLED = TRUE
+  STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::123456789012:role/snowflake-reader'
+  STORAGE_ALLOWED_LOCATIONS = ('s3://acme-landing/orders/');
+
+-- 2. Reusable file format
+CREATE FILE FORMAT ff_csv
+  TYPE = CSV
+  SKIP_HEADER = 1
+  FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+  NULL_IF = ('', 'NULL')
+  EMPTY_FIELD_AS_NULL = TRUE;
+
+-- 3. Stage = where the files are + how to read them
+CREATE STAGE orders_stage
+  URL = 's3://acme-landing/orders/'
+  STORAGE_INTEGRATION = s3_int
+  FILE_FORMAT = ff_csv;
+
+LIST @orders_stage;                              -- which files are there?
+SELECT $1, $2, $3 FROM @orders_stage LIMIT 10;   -- peek at the data before loading
+
+-- 4. Dry run: report bad rows without loading anything
+COPY INTO raw.orders FROM @orders_stage VALIDATION_MODE = RETURN_ERRORS;
+
+-- 5. Load, with light transformation and lineage columns
+COPY INTO raw.orders (order_id, customer_id, amount, order_ts, _file, _loaded_at)
+FROM (
+  SELECT $1, $2, $3::NUMBER(12,2), $4::TIMESTAMP_NTZ,
+         METADATA$FILENAME, CURRENT_TIMESTAMP()
+  FROM @orders_stage
+)
+PATTERN = '.*2026-12-0[1-5].*[.]csv'
+ON_ERROR = 'SKIP_FILE';
+
+-- 6. What happened?
+SELECT file_name, status, row_count, row_parsed, first_error_message
+FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
+       TABLE_NAME => 'RAW.ORDERS',
+       START_TIME => DATEADD(hour, -24, CURRENT_TIMESTAMP())));</code></pre>
+
+  <h4>Load metadata: why re-running COPY is safe</h4>
+  <p>For each table, Snowflake remembers <b>which files it has already loaded</b> (by name and checksum) for <b>64 days</b>. If you run the same <code>COPY</code> again, files it has already loaded are skipped. That's what makes a scheduled "load everything in this folder" job idempotent.</p>
+  <ul>
+    <li><code>FORCE = TRUE</code> ignores the metadata and reloads everything, so you get <b>duplicates</b>.</li>
+    <li>For files older than 64 days whose load status is unknown, Snowflake skips them by default. <code>LOAD_UNCERTAIN_FILES = TRUE</code> overrides that.</li>
+    <li>If a file is modified and re-uploaded with the same name, its checksum changes, so it's treated as new and loaded again.</li>
+  </ul>
+
+  <h4>ON_ERROR options</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>Behaviour</th><th>When</th></tr>
+    <tr><td><code>ABORT_STATEMENT</code> (default for bulk COPY)</td><td>Any bad row fails the whole load</td><td>Strict financial data</td></tr>
+    <tr><td><code>SKIP_FILE</code> / <code>SKIP_FILE_10</code> / <code>SKIP_FILE_5%</code></td><td>Skip a file that has any errors, or more than N or N% errors</td><td>Quarantine bad files, load good ones</td></tr>
+    <tr><td><code>CONTINUE</code></td><td>Skip bad rows and load the rest</td><td>Only if you also monitor the skipped rows (otherwise data silently goes missing)</td></tr>
+  </table></div>
+
+  <h4>File sizing</h4>
+  <p>A warehouse loads many files in parallel, but each file is read by one thread. One 40 GB file gives you almost no parallelism, and 200,000 tiny files spend most of their time on per-file overhead. Snowflake recommends files of roughly <b>100–250 MB compressed</b>.</p>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>A <b>landing/raw layer</b> loaded as-is with lineage columns (<code>_file</code>, <code>_loaded_at</code>). Typing, cleaning and deduplication happen downstream, in dbt or with MERGE.</li>
+    <li>One storage integration per bucket, owned by a platform role, so engineers never handle AWS keys.</li>
+    <li>An orchestrator (Airflow, ADF, or a Snowflake task) runs <code>COPY</code> on a schedule and the load metadata prevents reloads.</li>
+    <li>Reconciliation compares <code>COPY_HISTORY</code> row counts against source manifests.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b><code>FORCE = TRUE</code> to "fix" a load</b> reloads every file and duplicates data. To reload one file, delete its rows (by <code>_file</code>) and copy just that file with <code>FILES = ('…')</code>.</div>
+  <div class="callout bad"><b><code>ON_ERROR = CONTINUE</code> with no monitoring.</b> The load "succeeds" while rows go missing.</div>
+  <div class="callout warn"><b>Loading straight into the final typed table.</b> One schema change from the source breaks the pipeline. A raw layer, or VARIANT for JSON, absorbs upstream changes.</div>
+  <div class="callout warn"><b>AWS keys in <code>CREATE STAGE … CREDENTIALS=</code>.</b> Use a storage integration instead.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. Internal vs external stage: when would you use each?</summary><p>Look for: where the data already lives, who controls the bucket, the <code>PUT</code> upload path, and security (storage integrations).</p></details>
+  <details><summary>Q2. How does Snowflake avoid loading the same file twice?</summary><p>Load metadata kept for 64 days per table, the FORCE trap, and what happens when a file is modified.</p></details>
+  <details><summary>Q3. A vendor file has 50 bad rows out of 2 million. What do you do?</summary><p>VALIDATION_MODE, ON_ERROR choices, a quarantine approach, telling the vendor, and the business decision about whether partial data is acceptable.</p></details>
+  <details><summary>Q4. Why does file size matter for load performance?</summary><p>Parallelism (one file per thread), per-file overhead, and the 100–250 MB compressed guideline.</p></details>
+  <details><summary>Q5. How would you capture which file each row came from?</summary><p><code>METADATA$FILENAME</code>, <code>METADATA$FILE_ROW_NUMBER</code>, used in a COPY transformation.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E5.1: Explain it back</div>
+    <p>Explain to a non-technical product manager what a stage and <code>COPY INTO</code> are, and why the data doesn't go straight from S3 into the final table. 60 seconds, using the 5-step framework.</p>
+    <details><summary>Hint</summary><p>Analogy: a loading dock (stage), a packing slip (file format), and the forklift (COPY plus a warehouse).</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E5.2: Predict the outcome</div>
+    <p>A daily job runs the same <code>COPY INTO raw.orders FROM @orders_stage</code> over the whole folder. (a) On day 2, do day-1 files load again? (b) The vendor re-sends <code>orders_1201.csv</code> with corrected content and the same name. What happens? (c) Someone adds <code>FORCE = TRUE</code>. What happens?</p>
+    <details><summary>Hint</summary><p>Think about what Snowflake stores about each loaded file, and for how long.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E5.3: Write the COPY</div>
+    <p>The files are gzip-compressed, pipe-delimited, have a header row, wrap text in double quotes, and use <code>N/A</code> for null. Load only files whose names start with <code>sales_2026</code>, record the file name and row number, and skip any file with more than 10 bad rows.</p>
+    <details><summary>Hint</summary><p>You need: FIELD_DELIMITER, COMPRESSION (or AUTO), NULL_IF, PATTERN, METADATA$ columns in a SELECT, and the right ON_ERROR variant.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E5.4: Speed it up</div>
+    <p>One 40 GB CSV arrives daily and takes 50 minutes to load on a Large warehouse. The business wants it under 10 minutes. What do you change, and what do you ask the upstream team for?</p>
+    <details><summary>Hint</summary><p>Would an XL help if there's only one file?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E5.5: Prove completeness</div>
+    <p>Finance asks you to prove that every row in every vendor file made it into Snowflake. Design the reconciliation: which metadata, views and checks would you use, and where would the alert go?</p>
+    <details><summary>Hint</summary><p>COPY_HISTORY gives row_count vs row_parsed per file. What does the vendor need to send you as well?</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t6" data-track="1" data-title="6. Snowpipe & Snowpipe Streaming" data-phase="Phase 2 · Loading & pipelines">
+  <h2>6. Snowpipe &amp; Snowpipe Streaming</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p><b>Snowpipe</b> is a <code>COPY INTO</code> statement wrapped in a <b>pipe</b> object that runs automatically whenever new files arrive. It uses <b>serverless compute</b> managed by Snowflake, not your warehouse. <b>Snowpipe Streaming</b> goes further: it ingests <i>rows</i> directly through an SDK or the Kafka connector, with no files at all.</p>
+  <svg class="diagram" viewBox="0 0 640 150" role="img" aria-label="File lands in S3, S3 sends an event to an SQS queue, Snowpipe serverless compute runs the COPY, rows land in the table">
+    <rect class="layer" x="10" y="40" width="120" height="60" rx="8"/><text x="24" y="66" font-weight="600">S3 bucket</text><text x="24" y="86" class="small">file lands</text>
+    <rect class="layer" x="170" y="40" width="130" height="60" rx="8"/><text x="184" y="66" font-weight="600">Event → SQS</text><text x="184" y="86" class="small">"new file!"</text>
+    <rect class="wh" x="340" y="40" width="140" height="60" rx="8"/><text x="354" y="66" font-weight="600">Snowpipe</text><text x="354" y="86" class="small">serverless COPY</text>
+    <rect class="layer" x="520" y="40" width="110" height="60" rx="8"/><text x="534" y="66" font-weight="600">raw.orders</text><text x="534" y="86" class="small">~1 min later</text>
+    <path d="M130 70 H170"/><path d="M300 70 H340"/><path d="M480 70 H520"/>
+    <text x="10" y="130" class="small">No warehouse to manage. You pay for serverless compute used per load.</text>
+  </svg>
+
+  <h3>Why it exists</h3>
+  <p>A scheduled <code>COPY</code> every 15 minutes means data is up to 15 minutes stale, and a warehouse wakes up every 15 minutes even when there's nothing to load (and each start is billed for at least 60 seconds). Snowpipe loads files <b>as they arrive</b> (typically within about a minute) and bills only for the work done. Streaming exists because some use cases (clickstream, IoT, CDC from Kafka) need <b>seconds</b> of latency, and writing tiny files just to load them is wasteful.</p>
+
+  <h3>How it works</h3>
+  <pre><code>CREATE PIPE raw.orders_pipe
+  AUTO_INGEST = TRUE            -- listen for cloud storage event notifications
+AS
+COPY INTO raw.orders (order_id, customer_id, amount, order_ts, _file)
+FROM (SELECT $1, $2, $3, $4, METADATA$FILENAME FROM @orders_stage)
+FILE_FORMAT = (FORMAT_NAME = 'ff_csv');
+
+SHOW PIPES;    -- notification_channel = the SQS ARN to configure in the S3 bucket's event settings
+
+SELECT SYSTEM$PIPE_STATUS('raw.orders_pipe');   -- running? pending files? last error?
+ALTER PIPE raw.orders_pipe REFRESH;             -- queue files staged in the last 7 days that were missed
+ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Scheduled COPY</th><th>Snowpipe (auto-ingest)</th><th>Snowpipe Streaming</th></tr>
+    <tr><td>Unit</td><td>Batch of files</td><td>Each file, as it lands</td><td>Rows, no files</td></tr>
+    <tr><td>Latency</td><td>Your schedule (minutes to hours)</td><td>~1 minute</td><td>Seconds</td></tr>
+    <tr><td>Compute</td><td>Your warehouse</td><td>Serverless</td><td>Serverless</td></tr>
+    <tr><td>Load history</td><td>64 days</td><td>14 days</td><td>Offset tokens per channel</td></tr>
+    <tr><td>Default ON_ERROR</td><td>ABORT_STATEMENT</td><td>SKIP_FILE</td><td>Handled in the client</td></tr>
+    <tr><td>Good for</td><td>Nightly or hourly big batches</td><td>Continuous file drops</td><td>Kafka, IoT, app events</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>S3 → Snowpipe → raw table → a stream and task (Topic 8) or dynamic tables (Topic 9) → curated tables. A near-real-time pipeline with no orchestrator.</li>
+    <li>The Kafka connector in Snowpipe Streaming mode writes topics straight into tables, with each row's Kafka metadata in a <code>RECORD_METADATA</code> column.</li>
+    <li>Monitoring: alert when <code>COPY_HISTORY</code> shows failed files, or when <code>SYSTEM$PIPE_STATUS</code> shows a growing <code>pendingFileCount</code>.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Expecting files to load in order.</b> Snowpipe doesn't guarantee order. Use an event timestamp or sequence number and deduplicate downstream.</div>
+  <div class="callout bad"><b><code>CREATE OR REPLACE PIPE</code> to change the COPY.</b> The new pipe has no load history, so a later <code>REFRESH</code> can load files again and create duplicates. The safe sequence is: pause, check that pending files are processed, recreate, and only refresh the files you actually need.</div>
+  <div class="callout warn"><b>Thousands of tiny files.</b> Each file carries overhead. Batch upstream to roughly 100–250 MB, or about one file per minute.</div>
+  <div class="callout warn"><b>Using Snowpipe for a once-a-day 500 GB drop.</b> A scheduled COPY on a right-sized warehouse is simpler and often cheaper.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. Snowpipe vs scheduled COPY: how do you choose?</summary><p>Latency need, arrival pattern, cost model (serverless vs warehouse), and operational simplicity.</p></details>
+  <details><summary>Q2. Files are landing in S3 but nothing loads. How do you troubleshoot?</summary><p>An ordered checklist: SYSTEM$PIPE_STATUS, the event notification set up on the bucket (prefix/suffix filter), the IAM/integration, COPY_HISTORY errors, file format, the pipe being paused.</p></details>
+  <details><summary>Q3. How does Snowpipe avoid duplicates, and when can it still produce them?</summary><p>14-day file history per pipe; recreating the pipe; the same data arriving under different file names.</p></details>
+  <details><summary>Q4. When would you pick Snowpipe Streaming?</summary><p>Row-based sources like Kafka, latency in seconds, and avoiding the file-writing step.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E6.1: Explain the choice</div>
+    <p>Your manager asks: "Should we replace our 15-minute Airflow COPY job with Snowpipe?" Give a spoken answer that asks one clarifying question, then gives a recommendation with one trade-off.</p>
+    <details><summary>Hint</summary><p>What's the latency requirement, and how often do files actually arrive?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E6.2: Troubleshoot</div>
+    <p>A new pipe was created yesterday. Files are visible with <code>LIST @orders_stage</code>, but <code>raw.orders</code> is empty. List your checks in order, with the command or place you'd look for each.</p>
+    <details><summary>Hint</summary><p>Split it into "did Snowflake hear about the file?" and "did it fail to load it?"</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E6.3: Duplicates after a change</div>
+    <p>A teammate added a column by running <code>CREATE OR REPLACE PIPE</code>, then <code>ALTER PIPE … REFRESH</code>. Now the last week of orders is doubled. Explain why, how you'd clean it up, and the process you'd put in place next time.</p>
+    <details><summary>Hint</summary><p>Where does the "already loaded" history live, and what happens to it when the pipe is replaced?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E6.4: Pick the ingestion</div>
+    <p>An IoT platform sends 50,000 events per second through Kafka. Ops dashboards need data within 10 seconds, and analysts need full history. Choose the ingestion method(s) and sketch the tables, and say how you'd handle late or duplicate events.</p>
+    <details><summary>Hint</summary><p>Consider one method for the fast path and think about where deduplication happens.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t7" data-track="1" data-title="7. Semi-structured data (VARIANT, FLATTEN)" data-phase="Phase 2 · Loading & pipelines">
+  <h2>7. Semi-structured Data: VARIANT &amp; FLATTEN</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p><code>VARIANT</code> is a column type that can hold any JSON-like value: object, array, string, number or null. Alongside it are <code>OBJECT</code> and <code>ARRAY</code>. You query inside it with <b>path notation</b> and turn arrays into rows with <b><code>FLATTEN</code></b>.</p>
+
+  <h3>Why it exists</h3>
+  <p>APIs, event streams and NoSQL exports produce nested JSON whose shape changes often. If you force it into fixed columns at load time, every new field breaks the pipeline. Landing it as VARIANT lets you <b>load first and model later</b>, while still querying with SQL at near-columnar speed. Snowflake internally stores frequently occurring paths as their own sub-columns.</p>
+
+  <h3>How it works</h3>
+  <pre><code>CREATE TABLE raw.events (payload VARIANT, _file STRING, _loaded_at TIMESTAMP_NTZ);
+
+-- one payload:
+-- { "event_id": "e1",
+--   "user":  { "id": 42, "country": "IN" },
+--   "ts":    "2026-12-01T10:15:00Z",
+--   "items": [ {"sku":"A1","qty":2,"price":10.5},
+--              {"sku":"B7","qty":1,"price":99} ] }
+
+-- Path notation: colon for the first level, dot (or brackets) after that. Always cast with ::
+SELECT payload:event_id::STRING          AS event_id,
+       payload:user.id::NUMBER           AS user_id,
+       payload['user']['country']::STRING AS country,   -- bracket form, same thing
+       payload:ts::TIMESTAMP_TZ          AS event_ts
+FROM raw.events;
+
+-- FLATTEN: one row per array element (the grain changes from event → event line)
+SELECT e.payload:event_id::STRING  AS event_id,
+       i.index                     AS line_no,
+       i.value:sku::STRING         AS sku,
+       i.value:qty::INT            AS qty,
+       i.value:price::NUMBER(10,2) AS price
+FROM raw.events e,
+     LATERAL FLATTEN(input => e.payload:items, OUTER => TRUE) i;
+-- OUTER => TRUE keeps events whose items array is empty or missing (columns come back NULL)</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>Tool</th><th>Use</th></tr>
+    <tr><td><code>FLATTEN</code> output columns</td><td><code>value</code>, <code>index</code>, <code>key</code>, <code>path</code>, <code>seq</code></td></tr>
+    <tr><td><code>PARSE_JSON</code> / <code>TRY_PARSE_JSON</code></td><td>String → VARIANT (TRY returns NULL instead of erroring)</td></tr>
+    <tr><td><code>OBJECT_CONSTRUCT</code>, <code>ARRAY_AGG</code></td><td>Build JSON from rows (e.g. for an API export)</td></tr>
+    <tr><td><code>TYPEOF(v)</code>, <code>IS_NULL_VALUE(v)</code></td><td>Inspect types and spot JSON <code>null</code> vs SQL NULL</td></tr>
+    <tr><td><code>INFER_SCHEMA</code> + <code>USING TEMPLATE</code></td><td>Create a table from Parquet/Avro/ORC file schemas</td></tr>
+    <tr><td><code>ENABLE_SCHEMA_EVOLUTION = TRUE</code></td><td>Let COPY add new columns automatically (with MATCH_BY_COLUMN_NAME)</td></tr>
+  </table></div>
+  <div class="callout"><b>Gotchas:</b> keys are <b>case-sensitive</b> (<code>payload:UserId</code> ≠ <code>payload:userid</code>). A missing path returns NULL, not an error, so a typo fails silently. JSON <code>null</code> is a VARIANT value, not SQL NULL, until you cast it.</div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li><b>Bronze → silver</b>: raw VARIANT table (bronze) → typed, flattened tables or dbt models (silver). Keep the raw payload so you can reprocess when logic changes.</li>
+    <li>Extract fields used often in filters and joins (<code>event_ts</code>, <code>user_id</code>) into real typed columns. That makes pruning reliable and queries simpler.</li>
+    <li>Data contract checks: count rows where a required path is NULL, and alert on new keys appearing (<code>FLATTEN(…, RECURSIVE => TRUE)</code> over the keys).</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Forgetting the grain changes after FLATTEN</b>, then summing an event-level field (like shipping fee) across item rows. Totals come out multiplied.</div>
+  <div class="callout bad"><b>Inner FLATTEN by default</b> drops events whose array is empty. Use <code>OUTER =&gt; TRUE</code> when every parent must survive.</div>
+  <div class="callout warn"><b>Querying VARIANT for everything forever.</b> When a field has mixed types (number in some rows, string in others), Snowflake can't store it as an optimised sub-column, so pruning and speed drop. Promote hot fields to typed columns.</div>
+  <div class="callout warn"><b>Comparing without casting</b>: <code>payload:status = 'shipped'</code> compares a VARIANT. Be explicit: <code>payload:status::STRING = 'shipped'</code>.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. How do you handle JSON data in Snowflake end to end?</summary><p>Land it as VARIANT, query with paths, FLATTEN arrays, model it into typed tables, and handle schema drift.</p></details>
+  <details><summary>Q2. What does LATERAL FLATTEN do, and what does OUTER do?</summary><p>One row per element, joined back to the parent row; OUTER keeps parents with no elements.</p></details>
+  <details><summary>Q3. Would you keep data in VARIANT or extract columns? Why?</summary><p>Flexibility vs performance and usability; promote hot fields; mixed types hurt.</p></details>
+  <details><summary>Q4. The source adds new fields every few weeks. How do you design for that?</summary><p>A raw VARIANT layer, schema evolution, monitoring for new keys, and a contract with the producer.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E7.1: Explain it back</div>
+    <p>Explain why you'd land raw JSON in a VARIANT column instead of parsing it into columns during the load. Include one downside.</p>
+    <details><summary>Hint</summary><p>What happens on the day the source team renames a field?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E7.2: Extract fields</div>
+    <p>Using the sample payload above, return <code>event_id</code>, <code>user_id</code>, <code>country</code>, and <code>event_ts</code> as a timestamp, only for events from India.</p>
+    <details><summary>Hint</summary><p>Cast before you compare.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E7.3: Watch the grain</div>
+    <p>Each event also has a top-level <code>shipping_fee</code>. Produce one row per event with <code>item_revenue</code> (sum of qty × price) and <code>shipping_fee</code>, including events with no items. Then say what goes wrong if you sum <code>shipping_fee</code> after the FLATTEN.</p>
+    <details><summary>Hint</summary><p>Aggregate the flattened lines in a CTE first, then join back to (or select from) the event grain.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E7.4: Nested arrays</div>
+    <p>Each item now has a <code>discounts</code> array: <code>[{"code":"X10","amount":1.5}]</code>. Produce one row per event, item and discount, keeping items without discounts.</p>
+    <details><summary>Hint</summary><p>FLATTEN can be chained: the second FLATTEN's input is the first one's <code>value:discounts</code>.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E7.5: Schema drift</div>
+    <p>The source changes <code>user.id</code> from the number <code>42</code> to the string <code>"u-42"</code> for new users. What breaks in your pipeline, and how do you make it robust and detect this kind of change next time?</p>
+    <details><summary>Hint</summary><p>Compare <code>::NUMBER</code> vs <code>TRY_CAST</code>-style handling, and think about TYPEOF-based checks.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t8" data-track="1" data-title="8. Streams & Tasks (CDC)" data-phase="Phase 2 · Loading & pipelines">
+  <h2>8. Streams &amp; Tasks (Change Data Capture)</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <ul>
+    <li>A <b>stream</b> records <i>what changed</i> in a table since you last consumed it: inserts, updates and deletes. It doesn't copy the data. It stores an <b>offset</b> (a bookmark in the table's version history), and when you query it Snowflake works out the changed rows between that offset and now.</li>
+    <li>A <b>task</b> runs one SQL statement (or a stored procedure call) on a schedule, or after another task. Chained tasks form a <b>task graph</b> (DAG).</li>
+  </ul>
+  <p>Together they give you incremental pipelines inside Snowflake, with no external orchestrator.</p>
+  <svg class="diagram" viewBox="0 0 640 130" role="img" aria-label="Raw table feeds a stream; a task every 5 minutes checks the stream and merges into the core table">
+    <rect class="layer" x="10" y="35" width="130" height="60" rx="8"/><text x="24" y="61" font-weight="600">raw.orders</text><text x="24" y="81" class="small">Snowpipe inserts</text>
+    <rect class="wh" x="180" y="35" width="140" height="60" rx="8"/><text x="194" y="61" font-weight="600">orders_stream</text><text x="194" y="81" class="small">bookmark: "changes since"</text>
+    <rect class="wh" x="360" y="35" width="130" height="60" rx="8"/><text x="374" y="61" font-weight="600">task (5 min)</text><text x="374" y="81" class="small">MERGE if has data</text>
+    <rect class="layer" x="530" y="35" width="100" height="60" rx="8"/><text x="544" y="61" font-weight="600">core.orders</text><text x="544" y="81" class="small">deduped</text>
+    <path d="M140 65 H180"/><path d="M320 65 H360"/><path d="M490 65 H530"/>
+    <text x="10" y="120" class="small">The bookmark moves forward only when the MERGE commits.</text>
+  </svg>
+
+  <h3>Why it exists</h3>
+  <p>Reprocessing a whole 2-billion-row table every hour to find the 50,000 new rows wastes time and credits. Watermark columns (<code>updated_at &gt; last_run</code>) miss deletes and depend on the source setting timestamps correctly. Streams give a reliable, transactional "what changed since last time", and tasks run the processing without Airflow.</p>
+
+  <h3>How it works</h3>
+  <pre><code>CREATE STREAM raw.orders_stream ON TABLE raw.orders;            -- standard (delta) stream
+-- CREATE STREAM … APPEND_ONLY = TRUE;   inserts only: cheaper, ideal for insert-only landing tables
+
+SELECT *, METADATA$ACTION, METADATA$ISUPDATE, METADATA$ROW_ID
+FROM raw.orders_stream;          -- a plain SELECT does NOT move the bookmark</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>Change to the table</th><th>What the standard stream shows</th></tr>
+    <tr><td>INSERT</td><td>1 row: <code>ACTION = INSERT</code>, <code>ISUPDATE = FALSE</code></td></tr>
+    <tr><td>UPDATE</td><td>2 rows: <code>DELETE</code> (old values) + <code>INSERT</code> (new values), both <code>ISUPDATE = TRUE</code></td></tr>
+    <tr><td>DELETE</td><td>1 row: <code>ACTION = DELETE</code>, <code>ISUPDATE = FALSE</code></td></tr>
+    <tr><td>Row inserted then deleted before you consume</td><td>Nothing. Streams show the <b>net</b> change.</td></tr>
+  </table></div>
+  <p><b>Consumption:</b> the offset advances only when the stream is read inside a <b>DML statement</b> (INSERT, MERGE, CTAS…) that <b>commits</b>. If the MERGE fails, the changes stay in the stream for the next run.</p>
+  <p><b>Staleness:</b> a stream must be consumed within the table's data retention period. Snowflake extends retention for streams up to <code>MAX_DATA_EXTENSION_TIME_IN_DAYS</code> (default 14). After that the stream goes <b>stale</b> and has to be recreated.</p>
+
+  <pre><code>CREATE TASK etl.merge_orders
+  WAREHOUSE = transform_wh          -- omit to make it a serverless task
+  SCHEDULE  = '5 MINUTE'            -- or 'USING CRON 0 2 * * * UTC'
+  WHEN SYSTEM$STREAM_HAS_DATA('raw.orders_stream')   -- skipped (no warehouse start) if empty
+AS
+MERGE INTO core.orders t
+USING (
+  SELECT * FROM raw.orders_stream
+  WHERE METADATA$ACTION = 'INSERT'
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY order_ts DESC) = 1
+) s
+ON t.order_id = s.order_id
+WHEN MATCHED THEN UPDATE SET t.amount = s.amount, t.order_ts = s.order_ts
+WHEN NOT MATCHED THEN INSERT (order_id, customer_id, amount, order_ts)
+  VALUES (s.order_id, s.customer_id, s.amount, s.order_ts);
+
+-- child task in the graph
+CREATE TASK etl.build_daily_sales WAREHOUSE = transform_wh
+  AFTER etl.merge_orders
+AS
+INSERT OVERWRITE INTO mart.daily_sales
+SELECT DATE(order_ts), SUM(amount) FROM core.orders GROUP BY 1;
+
+-- tasks are created SUSPENDED: resume children first, or all at once:
+SELECT SYSTEM$TASK_DEPENDENTS_ENABLE('etl.merge_orders');
+EXECUTE TASK etl.merge_orders;     -- run once now, for testing
+SELECT name, state, error_message, scheduled_time
+FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</code></pre>
+  <ul>
+    <li><b>Serverless tasks</b>: leave out <code>WAREHOUSE</code> and Snowflake sizes the compute. Good for small, frequent jobs.</li>
+    <li><b>Triggered tasks</b>: leave out <code>SCHEDULE</code> and keep <code>WHEN SYSTEM$STREAM_HAS_DATA(…)</code>. The task runs when the stream has new data.</li>
+    <li>A <b>finalizer task</b> on the root task runs at the end of every graph run, success or failure. Use it for cleanup or notifications.</li>
+  </ul>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Snowpipe → raw table → stream → task MERGE into core → child tasks build marts.</li>
+    <li>Several consumers of the same table: <b>one stream per consumer</b>, because each stream has a single bookmark.</li>
+    <li>Alerting: query <code>TASK_HISTORY</code> for <code>state = 'FAILED'</code>, or use the finalizer task plus a notification integration (email or Slack webhook).</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Two jobs reading one stream.</b> The first job's MERGE advances the bookmark, so the second job sees nothing.</div>
+  <div class="callout bad"><b>Ignoring the update = DELETE + INSERT pair.</b> If you MERGE all stream rows without filtering on <code>METADATA$ACTION</code>, you process each updated row twice, often causing a "duplicate row" MERGE error.</div>
+  <div class="callout warn"><b>Forgetting to resume the task</b> (it's created suspended), or resuming the root before its children.</div>
+  <div class="callout warn"><b>Stale streams</b> on tables whose pipelines were paused, for example over a holiday freeze. Monitor <code>STALE_AFTER</code> in <code>SHOW STREAMS</code>.</div>
+  <div class="callout warn"><b>A 1-minute schedule on a warehouse task</b> keeps the warehouse almost always on. Use the <code>WHEN</code> clause, a serverless task, or a triggered task.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. What is a stream, and does it store data?</summary><p>An offset or bookmark, not a copy; changes are computed from table versions; the metadata columns.</p></details>
+  <details><summary>Q2. How does an UPDATE show up in a stream?</summary><p>A DELETE and INSERT pair with ISUPDATE = TRUE.</p></details>
+  <details><summary>Q3. When does a stream's offset move forward?</summary><p>Only on a committed DML that reads it; SELECT doesn't; a failed run keeps the data.</p></details>
+  <details><summary>Q4. What makes a stream go stale, and how do you prevent it?</summary><p>Retention plus MAX_DATA_EXTENSION_TIME_IN_DAYS, consuming regularly, monitoring.</p></details>
+  <details><summary>Q5. Design a CDC pipeline in Snowflake without an external orchestrator.</summary><p>Snowpipe, stream, task with a WHEN clause, MERGE, a task graph, and monitoring.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E8.1: Explain it back</div>
+    <p>A teammate says "a stream is a copy of the changed rows, right?" Correct them kindly and clearly in 45 seconds.</p>
+    <details><summary>Hint</summary><p>Bookmark in a book vs photocopying the pages.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E8.2: Predict the stream</div>
+    <p>Starting from an empty stream on <code>customers</code>: insert id 1 (Pune); insert id 2 (Delhi); update id 1 to Bengaluru; delete id 2; insert id 3 (Mumbai). What rows does the stream show (ACTION, ISUPDATE, city)?</p>
+    <details><summary>Hint</summary><p>Net change since the offset. Was id 1 present at the offset?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E8.3: The disappearing changes</div>
+    <p>The finance team's task and the marketing team's task both read <code>raw.orders_stream</code>. Marketing complains their table sometimes misses orders. Explain why, and the fix.</p>
+    <details><summary>Hint</summary><p>How many bookmarks does one stream have?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E8.4: Build the pipeline</div>
+    <p>Write the SQL for: a stream on <code>raw.customers</code>, a task every 10 minutes that runs only when there's data and upserts into <code>core.customers</code> (including applying deletes), and a child task that rebuilds <code>mart.customers_by_city</code>. Include the resume step.</p>
+    <details><summary>Hint</summary><p>For deletes, you need rows where <code>METADATA$ACTION = 'DELETE' AND METADATA$ISUPDATE = FALSE</code>.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E8.5: Stale over the holidays</div>
+    <p>After a 3-week change freeze when tasks were suspended, a stream errors as stale. What happened? How do you recover without losing or duplicating data, and how do you prevent it next time?</p>
+    <details><summary>Hint</summary><p>Recreating the stream starts from "now". What happened to the changes in between, and how could you find them (Time Travel, a watermark)?</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t9" data-track="1" data-title="9. Dynamic Tables" data-phase="Phase 2 · Loading & pipelines">
+  <h2>9. Dynamic Tables</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p>A <b>dynamic table</b> is a table defined by a <code>SELECT</code> query plus a <b>target lag</b>, meaning how stale it's allowed to get. Snowflake keeps it refreshed automatically, incrementally where it can. You declare <i>what</i> the result should be, not <i>how</i> to update it.</p>
+
+  <h3>Why it exists</h3>
+  <p>Streams and tasks work, but you write all the plumbing yourself: MERGE logic, offsets, schedules, dependency order. For the common case of "keep this transformed table about 15 minutes fresh", dynamic tables replace the plumbing with one statement, and Snowflake works out the refresh order across a chain of them.</p>
+
+  <h3>How it works</h3>
+  <pre><code>CREATE OR REPLACE DYNAMIC TABLE core.orders_enriched
+  TARGET_LAG   = DOWNSTREAM          -- refresh only as often as tables that depend on it need
+  WAREHOUSE    = transform_wh
+  REFRESH_MODE = AUTO                -- INCREMENTAL if the query allows, else FULL
+AS
+SELECT o.order_id, o.order_ts, o.amount, c.customer_name, c.segment
+FROM raw.orders o
+JOIN raw.customers c ON c.customer_id = o.customer_id;
+
+CREATE OR REPLACE DYNAMIC TABLE mart.daily_sales
+  TARGET_LAG = '15 minutes'
+  WAREHOUSE  = transform_wh
+AS
+SELECT DATE(order_ts) AS order_date, segment, SUM(amount) AS revenue
+FROM core.orders_enriched
+GROUP BY 1, 2;
+
+SHOW DYNAMIC TABLES;      -- check refresh_mode and refresh_mode_reason (why it's FULL)
+SELECT * FROM TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY())
+ORDER BY refresh_start_time DESC;
+ALTER DYNAMIC TABLE mart.daily_sales REFRESH;    -- manual refresh
+ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Streams + Tasks</th><th>Dynamic Tables</th><th>Materialized Views</th><th>dbt incremental model</th></tr>
+    <tr><td>Style</td><td>Imperative: you write the MERGE</td><td>Declarative SELECT</td><td>Declarative SELECT</td><td>SELECT plus an incremental strategy</td></tr>
+    <tr><td>Joins</td><td>Yes</td><td>Yes</td><td>No (single table)</td><td>Yes</td></tr>
+    <tr><td>Freshness</td><td>Your schedule</td><td>Target lag</td><td>Always current when read</td><td>When dbt runs</td></tr>
+    <tr><td>Compute</td><td>Warehouse or serverless</td><td>Your warehouse</td><td>Serverless</td><td>Your warehouse</td></tr>
+    <tr><td>Custom logic (SCD2, deletes, procedures)</td><td>Full control</td><td>Limited</td><td>No</td><td>Full control</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Replacing chains of stream + task pairs for simple transform layers (cleaning, joining, aggregating).</li>
+    <li>dbt supports a <code>dynamic_table</code> materialization, so you can keep dbt for lineage, tests and docs while Snowflake handles refreshes.</li>
+    <li>Monitoring lag and refresh failures through refresh history and Snowsight's dynamic table graph.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Assuming "incremental".</b> Some queries (certain non-deterministic functions and unsupported constructs) force a <b>full</b> refresh. On a big table every refresh then rescans everything. Check <code>refresh_mode_reason</code>.</div>
+  <div class="callout bad"><b>1-minute target lag everywhere.</b> The warehouse never suspends. Set lag from the real business need. "Real-time" rarely means 60 seconds.</div>
+  <div class="callout warn"><b>Treating it as a normal table.</b> You can't INSERT, UPDATE or DELETE a dynamic table. Logic that needs those (SCD2 history, applying soft deletes your own way) still belongs in tasks, dbt or procedures.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. What is a dynamic table, and what does target lag mean?</summary><p>A declarative refresh; lag is the maximum staleness; DOWNSTREAM.</p></details>
+  <details><summary>Q2. Dynamic tables vs streams and tasks: when would you pick each?</summary><p>Simplicity vs control; SCD2 and custom DML; cost visibility.</p></details>
+  <details><summary>Q3. Dynamic tables vs materialized views?</summary><p>Joins, target lag vs always-fresh, where the compute comes from, restrictions.</p></details>
+  <details><summary>Q4. A dynamic table is costing a lot. How do you investigate?</summary><p>Refresh mode (full vs incremental), lag setting, refresh history, warehouse size.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E9.1: Explain it back</div>
+    <p>Explain target lag to a business stakeholder who asks "so is the dashboard real-time?"</p>
+    <details><summary>Hint</summary><p>Answer the real question first: how fresh, and what it costs to make it fresher.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E9.2: Migrate or not?</div>
+    <p>You have three stream + task pairs: clean orders, join to customers, aggregate daily sales. Should you convert them to dynamic tables? What would you gain and lose? Would your answer change if the middle step kept SCD2 history?</p>
+    <details><summary>Hint</summary><p>Which of the three steps need custom DML?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E9.3: Set the lags</div>
+    <p>Chain: <code>A → B → C</code>. Dashboard C must be at most 30 minutes behind. B is also queried by an analyst who's fine with 2 hours. What lag do you set on A, B and C, and why?</p>
+    <details><summary>Hint</summary><p>What does DOWNSTREAM do when something downstream needs fresher data?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E9.4: The cost spike</div>
+    <p>After migrating to dynamic tables, transform warehouse credits doubled even though the logic is the same. List at least three possible causes and how you'd confirm each.</p>
+    <details><summary>Hint</summary><p>Full vs incremental, lag vs the old schedule, and whether the warehouse ever gets to suspend.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t10" data-track="1" data-title="10. MERGE, incremental loads & SCD Type 2" data-phase="Phase 2 · Loading & pipelines">
+  <h2>10. MERGE, Incremental Loads &amp; SCD Type 2</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <ul>
+    <li><b><code>MERGE</code></b>: one statement that compares a source to a target and decides per row whether to <b>update</b>, <b>insert</b> or <b>delete</b> (an upsert).</li>
+    <li><b>Incremental load</b>: process only new or changed data instead of rebuilding the whole table.</li>
+    <li><b>Slowly Changing Dimensions (SCD)</b>: how a dimension handles attribute changes. <b>Type 1</b> overwrites (no history). <b>Type 2</b> keeps every version with validity dates.</li>
+  </ul>
+
+  <h3>Why it exists</h3>
+  <p>Full rebuilds stop scaling at billions of rows, and the business often needs <i>history</i>. "What segment was this customer in <b>when</b> they placed that order?" can only be answered if old versions are kept. That's SCD2.</p>
+
+  <h3>How it works</h3>
+  <h4>MERGE and the duplicate-source trap</h4>
+  <pre><code>MERGE INTO core.customers t
+USING (
+  SELECT * FROM stg.customers
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1   -- dedupe!
+) s
+ON t.customer_id = s.customer_id
+WHEN MATCHED AND s.is_deleted THEN DELETE
+WHEN MATCHED THEN UPDATE SET t.city = s.city, t.segment = s.segment, t.updated_at = s.updated_at
+WHEN NOT MATCHED AND NOT s.is_deleted THEN
+  INSERT (customer_id, city, segment, updated_at) VALUES (s.customer_id, s.city, s.segment, s.updated_at);</code></pre>
+  <p>If two source rows match the same target row, Snowflake raises a <b>"Duplicate row detected during DML action"</b> error because the result would be non-deterministic. Fix it by <b>deduplicating the source</b>, not by turning the check off.</p>
+
+  <h4>Incremental strategies</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Strategy</th><th>How</th><th>Good for</th><th>Watch out</th></tr>
+    <tr><td>Append with watermark</td><td><code>WHERE _loaded_at &gt; (SELECT MAX(_loaded_at) FROM target)</code></td><td>Immutable events</td><td>Use <b>load</b> time, not event time, or late events are missed</td></tr>
+    <tr><td>Upsert (MERGE)</td><td>Match on business key</td><td>Entities that change (orders, customers)</td><td>Dedupe the source; cost of the target scan</td></tr>
+    <tr><td>Delete + insert window</td><td>Delete the last N days, reinsert from the source</td><td>Late-arriving facts, simple and idempotent</td><td>Choose N to cover lateness</td></tr>
+    <tr><td>Stream-based CDC</td><td>Process the stream's delta</td><td>Inside Snowflake, includes deletes</td><td>One stream per consumer</td></tr>
+  </table></div>
+
+  <h4>SCD Type 2</h4>
+  <p>Customer 7 moves from Pune to Bengaluru on 1 Dec:</p>
+  <div class="table-wrap"><table>
+    <tr><th>customer_sk</th><th>customer_id</th><th>city</th><th>valid_from</th><th>valid_to</th><th>is_current</th></tr>
+    <tr><td>101</td><td>7</td><td>Pune</td><td>2024-03-10</td><td>2026-12-01</td><td>FALSE</td></tr>
+    <tr><td>245</td><td>7</td><td>Bengaluru</td><td>2026-12-01</td><td>NULL</td><td>TRUE</td></tr>
+  </table></div>
+  <p>One change needs two actions: <b>close</b> the old row and <b>insert</b> the new one. A single MERGE can't both update and insert for the same matched key, so the classic trick feeds each changed row in <b>twice</b>:</p>
+  <pre><code>MERGE INTO dim.customer t
+USING (
+  -- copy 1: keyed on customer_id → matches the current row → closes it (or inserts if brand new)
+  SELECT s.customer_id AS merge_key, s.* FROM stg.customer s
+  UNION ALL
+  -- copy 2: NULL key never matches → always inserted as the new current version
+  SELECT NULL AS merge_key, s.*
+  FROM stg.customer s
+  JOIN dim.customer d ON d.customer_id = s.customer_id AND d.is_current
+  WHERE d.row_hash &lt;&gt; s.row_hash                  -- only rows that actually changed
+) src
+ON t.customer_id = src.merge_key AND t.is_current
+WHEN MATCHED AND t.row_hash &lt;&gt; src.row_hash THEN UPDATE
+  SET t.valid_to = src.updated_at, t.is_current = FALSE
+WHEN NOT MATCHED THEN INSERT
+  (customer_id, city, segment, row_hash, valid_from, valid_to, is_current)
+  VALUES (src.customer_id, src.city, src.segment, src.row_hash, src.updated_at, NULL, TRUE);
+-- row_hash = e.g. MD5(CONCAT_WS('|', city, segment)), computed in staging</code></pre>
+  <p>Trace the three cases: a <b>new</b> customer (only copy 1, no match, insert), a <b>changed</b> customer (copy 1 closes the old row, copy 2 inserts the new one), and an <b>unchanged</b> customer (copy 1 matches but the hash is equal so nothing happens, and copy 2 is filtered out).</p>
+  <p>In dbt, <b>snapshots</b> do this for you (<code>strategy='timestamp'</code> or <code>'check'</code>).</p>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Facts join to the dimension row valid at the event time: <code>ON f.customer_id = d.customer_id AND f.order_ts &gt;= d.valid_from AND (f.order_ts &lt; d.valid_to OR d.valid_to IS NULL)</code>.</li>
+    <li>Some teams use <code>valid_to = '9999-12-31'</code> instead of NULL so range joins avoid the <code>OR</code>.</li>
+    <li>A hash comparison avoids comparing 30 columns one by one, and avoids NULL ≠ NULL bugs.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Not deduplicating the MERGE source</b> causes the duplicate-row error, or a silently wrong result if the check has been turned off.</div>
+  <div class="callout bad"><b>Comparing columns with <code>&lt;&gt;</code></b>: <code>NULL &lt;&gt; 'Pune'</code> is NULL, not TRUE, so the change is missed. Use a hash or <code>IS DISTINCT FROM</code>.</div>
+  <div class="callout warn"><b>Watermark on event time</b> misses late-arriving rows forever.</div>
+  <div class="callout warn"><b>Non-idempotent loads</b>: running the job twice shouldn't create a second version. Test re-runs.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. SCD Type 1 vs Type 2. Give a real example of each.</summary><p>A typo fix (Type 1) vs a customer segment or address change (Type 2), and why the business cares.</p></details>
+  <details><summary>Q2. How would you implement SCD2 in Snowflake?</summary><p>Hash, close and insert, the MERGE union trick or two statements in a transaction, or dbt snapshots.</p></details>
+  <details><summary>Q3. Your MERGE fails with "Duplicate row detected". Why?</summary><p>Multiple source rows per key; dedupe with QUALIFY.</p></details>
+  <details><summary>Q4. How do you handle late-arriving data in an incremental model?</summary><p>Load-time watermarks, a lookback window, delete + insert.</p></details>
+  <details><summary>Q5. What does idempotent mean for a pipeline, and how do you get it?</summary><p>Same input gives the same output on re-runs; MERGE keys, load metadata, overwrite windows.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E10.1: Explain it back</div>
+    <p>Explain SCD1 vs SCD2 using an example from a domain you've worked in. Say why the business needed history.</p>
+    <details><summary>Hint</summary><p>Pick an attribute that affects reporting, like region, plan or sales owner.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E10.2: Fix the MERGE</div>
+    <p>A nightly MERGE into <code>core.orders</code> started failing with "Duplicate row detected during DML action" after the source began sending order updates. Explain the cause and write the corrected <code>USING</code> subquery.</p>
+    <details><summary>Hint</summary><p>Clue word: "latest per order" points to ROW_NUMBER + QUALIFY.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E10.3: Write SCD2 yourself</div>
+    <p>Table <code>stg.product(product_id, name, category, list_price, updated_at)</code>. Build <code>dim.product</code> as SCD2, tracking changes to <code>category</code> and <code>list_price</code> but <b>not</b> <code>name</code> (Type 1 for name). Try it without copying the template above.</p>
+    <details><summary>Hint</summary><p>Hash only the Type 2 columns. Name changes need a separate UPDATE across all versions.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E10.4: Late data</div>
+    <p>Orders can be updated up to 3 days after creation. Your incremental model uses <code>WHERE order_ts &gt; (SELECT MAX(order_ts) FROM target)</code>. What goes wrong? Propose two alternatives and pick one.</p>
+    <details><summary>Hint</summary><p>Which timestamp moves forward when an old order is updated?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E10.5: Prove idempotency</div>
+    <p>How would you test that your SCD2 load is idempotent and correct? Describe the test data (including tricky cases) and the assertions.</p>
+    <details><summary>Hint</summary><p>Tricky cases include: no change, a change back to an old value, NULLs, two changes in one batch, re-running the same batch.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="cap2" data-track="0" data-title="Phase 2 capstone: design a pipeline" data-phase="Phase 2 · Loading & pipelines">
+  <h2>Phase 2 capstone: design a pipeline</h2>
+  <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag">Design question</span></div>
+  <p><b>The prompt, as an interviewer would say it:</b> "An e-commerce app writes JSON order events to S3 every few minutes. Events can be created, updated or cancelled, and sometimes arrive late or twice. The business wants a sales dashboard within 15 minutes of real time, and analysts need to know a customer's segment at the time of each order. Walk me through how you'd build it in Snowflake."</p>
+  <div class="callout"><b>Practise R.E.A.D. out loud first:</b> restate it, list requirements and clues (freshness, duplicates, late data, history), ask 2–3 clarifying questions, <i>then</i> design layer by layer: ingestion → raw → clean/dedupe → dimensions (SCD2) → mart → monitoring.</div>
+  <details><summary>Hint: clues hidden in the prompt</summary><p>"every few minutes" → ingestion choice. "updated or cancelled" → MERGE and deletes. "late or twice" → dedupe and lookback. "within 15 minutes" → lag or schedule. "segment at the time" → SCD2 plus a point-in-time join.</p></details>
+  <p><i>We'll do this as a mock round after the Phase 2 exercises.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<!-- PHASE 3 · PERFORMANCE & COST -->
+<!-- ===================================================== -->
+<section class="topic" id="t11" data-track="1" data-title="11. Query Profile & tuning" data-phase="Phase 3 · Performance & cost">
+  <h2>11. Query Profile &amp; Query Tuning</h2>
+  <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p>The <b>Query Profile</b> (Snowsight → Query History → a query → Query Profile) shows the execution plan as a tree of operators (TableScan, Filter, Join, Aggregate, Sort…) with time spent, rows in and out, and key statistics. It's where you find out <i>why</i> a query is slow instead of guessing.</p>
+
+  <h3>Why it exists</h3>
+  <p>Snowflake has no indexes to add and few knobs to turn, so tuning is mostly about <b>reading less data</b>, <b>not multiplying rows</b>, and <b>fitting in memory</b>. The profile tells you which of those is the problem.</p>
+
+  <h3>How it works: what to look at</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Statistic / signal</th><th>Tells you</th><th>Bad sign</th></tr>
+    <tr><td><b>Partitions scanned vs total</b></td><td>How well pruning worked</td><td>Scanned ≈ total on a filtered query</td></tr>
+    <tr><td><b>Bytes spilled to local / remote storage</b></td><td>Data didn't fit in memory</td><td>Any remote spill is serious</td></tr>
+    <tr><td><b>Rows out of a Join</b> vs rows in</td><td>Row explosion</td><td>Output far bigger than either input</td></tr>
+    <tr><td><b>Most expensive nodes</b></td><td>Where the time goes</td><td>One node at 80%+</td></tr>
+    <tr><td><b>Percentage scanned from cache</b></td><td>Warm warehouse cache used</td><td>0% on repeated dashboard queries</td></tr>
+    <tr><td><b>Queued time</b> (query history)</td><td>Waiting for compute</td><td>Seconds or minutes before it even starts</td></tr>
+    <tr><td><b>Compilation time</b></td><td>Planning cost</td><td>Huge SQL, deep view nesting, giant IN lists</td></tr>
+  </table></div>
+
+  <h4>Symptom → cause → fix</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+    <tr><td>Scans most partitions</td><td>Filter can't use min/max metadata (function on the column, filtering a column unrelated to load order)</td><td>Filter on the raw column with a range; clustering key (Topic 2); search optimization for point lookups (Topic 14)</td></tr>
+    <tr><td>Remote spilling</td><td>Big joins, sorts or aggregations exceed memory</td><td>Filter and project earlier, aggregate before joining, process in batches, <i>then</i> size up</td></tr>
+    <tr><td>Join explodes rows</td><td>Duplicate keys, missing join condition, many-to-many</td><td>Check key uniqueness, dedupe before joining, fix the join condition</td></tr>
+    <tr><td>Fast alone, slow at 9 AM</td><td>Queuing / concurrency</td><td>Multi-cluster warehouse or a separate warehouse</td></tr>
+    <tr><td>Slow with <code>UNION</code></td><td>Unnecessary dedupe step</td><td><code>UNION ALL</code> when duplicates are impossible or acceptable</td></tr>
+  </table></div>
+  <pre><code>-- Harder to prune: function wrapped around the column
+WHERE TO_VARCHAR(order_ts, 'YYYY-MM') = '2026-11'
+-- Prunes well: plain range on the column
+WHERE order_ts &gt;= '2026-11-01' AND order_ts &lt; '2026-12-01'
+
+-- Is my join key really unique?
+SELECT customer_id, COUNT(*) FROM dim.customer GROUP BY 1 HAVING COUNT(*) &gt; 1;
+
+-- Find the worst queries of the week (ACCOUNT_USAGE: up to ~45 min delay, 365-day history)
+SELECT query_id, warehouse_name, total_elapsed_time/1000 AS secs,
+       partitions_scanned, partitions_total,
+       bytes_spilled_to_local_storage, bytes_spilled_to_remote_storage,
+       queued_overload_time/1000 AS queued_secs, LEFT(query_text, 120) AS q
+FROM snowflake.account_usage.query_history
+WHERE start_time &gt; DATEADD(day, -7, CURRENT_TIMESTAMP())
+  AND warehouse_name = 'TRANSFORM_WH'
+ORDER BY total_elapsed_time DESC
+LIMIT 20;
+
+-- Operator-level stats for one query, from SQL
+SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>A weekly "top 20 expensive queries" review using <code>QUERY_HISTORY</code>, fixing the worst few.</li>
+    <li>Tagging queries (<code>ALTER SESSION SET QUERY_TAG = 'dbt:fct_orders'</code>) so slow queries can be traced back to a model or job.</li>
+    <li>A troubleshooting routine: <b>reproduce → profile → classify (pruning / spilling / explosion / queuing) → fix one thing → re-measure</b> with the result cache off.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Sizing up before profiling.</b> Bigger warehouses fix spilling, but not poor pruning or a bad join.</div>
+  <div class="callout bad"><b>Measuring with the result cache on.</b> The second run takes 0.1s and you think you fixed it. Set <code>USE_CACHED_RESULT = FALSE</code> while testing.</div>
+  <div class="callout warn"><b><code>SELECT *</code> on wide tables.</b> Storage is columnar, so every extra column is extra I/O.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. Walk me through how you troubleshoot a slow query in Snowflake.</summary><p>A structured routine, the statistics you'd check, and a real example of your own.</p></details>
+  <details><summary>Q2. What is spilling, and how do you fix it?</summary><p>Memory → local disk → remote storage; reduce data first, then size up.</p></details>
+  <details><summary>Q3. What is partition pruning, and how can a query defeat it?</summary><p>Min/max metadata per micro-partition; functions on columns, unrelated data order.</p></details>
+  <details><summary>Q4. How do you spot an exploding join?</summary><p>Rows in vs out at the join node; key uniqueness checks.</p></details>
+  <details><summary>Q5. Tell me about a query you optimised.</summary><p>A STAR story with numbers before and after. <i>Prepare yours.</i></p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E11.1: Spoken routine</div>
+    <p>Answer Q1 out loud in under 2 minutes. Use a real (or realistic) query from your experience.</p>
+    <details><summary>Hint</summary><p>Structure: how you noticed → what the profile showed → the cause → the fix → the measured result.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E11.2: Read the stats</div>
+    <p>Profile: partitions scanned 48,200 / 50,000; spill 0; 2 minutes; filter is <code>WHERE DATE(event_ts) = CURRENT_DATE - 1</code> on a 3-year events table loaded daily. Diagnose and fix.</p>
+    <details><summary>Hint</summary><p>Is the filter written in a prunable way? Is the data ordered by event_ts?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E11.3: Explosion</div>
+    <p><code>orders</code> (10M rows) joined to <code>promotions</code> on <code>product_id</code> outputs 900M rows. What's happening, what question do you ask the business, and how do you rewrite it?</p>
+    <details><summary>Hint</summary><p>Can one product have many promotions? Which promotion applies to which order, and does time matter?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E11.4: Spill</div>
+    <p>A dbt model spills 300 GB to remote storage on a Medium warehouse and takes 45 minutes. List the options you'd try <b>in order</b>, with the reason for that order.</p>
+    <details><summary>Hint</summary><p>Cheapest and highest-impact first: less data, then a smarter shape, then more memory.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t12" data-track="1" data-title="12. Caching deep dive" data-phase="Phase 3 · Performance & cost">
+  <h2>12. Caching Deep Dive</h2>
+  <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <div class="callout">Builds on the three caches in <a href="#t1">Topic 1</a>. This topic adds the exact rules, how to tell which cache was used, and the cost trade-offs.</div>
+
+  <h3>Result cache: the rules</h3>
+  <p>A query reuses a stored result (no warehouse needed, near-instant) only if <b>all</b> of these are true:</p>
+  <ul>
+    <li>The query text is <b>the same</b> as the earlier one. Different spacing or capitalisation in the text counts as a different query.</li>
+    <li>The underlying table data hasn't changed. Any DML, a load, or even reclustering changes micro-partitions and invalidates the result.</li>
+    <li>No non-deterministic or runtime functions that change the answer, such as <code>CURRENT_TIMESTAMP()</code> or <code>RANDOM()</code>, and no external functions.</li>
+    <li>The role running it has privileges on the tables involved.</li>
+    <li>The result is still retained: 24 hours, reset each time it's reused, up to 31 days.</li>
+    <li>Result reuse is enabled: <code>USE_CACHED_RESULT = TRUE</code> (the default).</li>
+  </ul>
+  <pre><code>-- Turn off for honest benchmarking
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+-- Reuse the result of a previous query (great for SHOW / DESCRIBE output)
+SHOW WAREHOUSES;
+SELECT "name", "size", "auto_suspend"
+FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;</code></pre>
+
+  <h3>Warehouse (local disk) cache: the trade-offs</h3>
+  <ul>
+    <li>Lives on each cluster's SSD. <b>Lost on suspend</b>, and <b>not shared</b> between warehouses or between clusters of a multi-cluster warehouse.</li>
+    <li>Bigger warehouses have more cache.</li>
+    <li>The auto-suspend trade-off: a short suspend saves credits but loses the cache; a long suspend keeps BI fast but you pay for idle time.</li>
+  </ul>
+
+  <h3>How to tell which cache was used</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Cache</th><th>What you see</th></tr>
+    <tr><td>Result cache</td><td>Query Profile shows a single <b>QUERY RESULT REUSE</b> node; no warehouse time</td></tr>
+    <tr><td>Metadata</td><td>A <b>METADATA-BASED RESULT</b> node (e.g. <code>COUNT(*)</code>, <code>MIN/MAX</code>)</td></tr>
+    <tr><td>Warehouse cache</td><td>"Percentage scanned from cache" in the profile, or <code>percentage_scanned_from_cache</code> in QUERY_HISTORY</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Dashboards that send identical SQL benefit hugely from the result cache, so avoid injecting <code>CURRENT_TIMESTAMP()</code> into dashboard queries.</li>
+    <li>Loading data into a table every minute invalidates its result cache every minute. Micro-batching to every 15 minutes can make dashboards faster and cheaper.</li>
+    <li>Route all BI users to one warehouse so they share a warm cache.</li>
+  </ul>
+
+  <h3>Common mistakes</h3>
+  <div class="callout bad"><b>Benchmarking with the cache on</b>, or comparing a cold run against a warm one.</div>
+  <div class="callout warn"><b>Assuming the cache is per user.</b> Another user can reuse a result if their role has access to the same data.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. When will Snowflake reuse a query result?</summary><p>All the conditions above; what invalidates it.</p></details>
+  <details><summary>Q2. Why was my query 0.2 seconds yesterday and 40 seconds today?</summary><p>Result cache invalidated by a load, warehouse resumed cold, query text changed.</p></details>
+  <details><summary>Q3. How does auto-suspend relate to caching?</summary><p>Suspending drops the local cache; the latency vs cost trade-off.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E12.1: Explain to an analyst</div>
+    <p>An analyst says "my query was 0.2 seconds yesterday and 40 seconds today, Snowflake is broken." Explain what probably happened, kindly, in under a minute.</p>
+    <details><summary>Hint</summary><p>What happened to the table overnight?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E12.2: Benchmark properly</div>
+    <p>You rewrote a query and want to prove it's faster. Describe your benchmarking steps so the cache doesn't fool you.</p>
+    <details><summary>Hint</summary><p>Two caches to neutralise, and run it more than once.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E12.3: Auto-suspend numbers</div>
+    <p>A Medium BI warehouse (4 credits/hr) gets bursts of queries every ~8 minutes from 9 AM to 6 PM. Compare auto-suspend at 60s vs 600s: roughly how many extra credits per day does 600s cost, and what do users gain?</p>
+    <details><summary>Hint</summary><p>With 60s, how many times does it suspend and resume, and what does each resume cost (minimum billing, cold cache)?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E12.4: RESULT_SCAN</div>
+    <p>Using <code>SHOW TABLES</code> + <code>RESULT_SCAN</code>, list the tables in a schema larger than 1 GB, biggest first.</p>
+    <details><summary>Hint</summary><p>SHOW output column names are lower-case and must be double-quoted.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t13" data-track="1" data-title="13. Cost management" data-phase="Phase 3 · Performance & cost">
+  <h2>13. Cost Management</h2>
+  <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p>Knowing <b>where Snowflake money goes</b>, how to see it, and the levers to control it. At 3–5 years you're expected to own the cost of your pipelines, not just make them work.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Cost bucket</th><th>What drives it</th><th>Where to see it</th></tr>
+    <tr><td><b>Warehouse compute</b> (usually the largest)</td><td>Size × running time (per second, 60s minimum per start), including idle time before suspend</td><td><code>WAREHOUSE_METERING_HISTORY</code></td></tr>
+    <tr><td><b>Serverless compute</b></td><td>Snowpipe, serverless tasks, automatic clustering, materialized view and search optimization maintenance, QAS, replication</td><td><code>METERING_DAILY_HISTORY</code> (by <code>service_type</code>), per-feature history views</td></tr>
+    <tr><td><b>Cloud services</b></td><td>Compilation, metadata, logins. Billed only for the part above <b>10% of daily warehouse compute</b></td><td><code>METERING_DAILY_HISTORY</code></td></tr>
+    <tr><td><b>Storage</b></td><td>Active data + Time Travel + Fail-safe (+ stages)</td><td><code>TABLE_STORAGE_METRICS</code>, <code>STORAGE_USAGE</code></td></tr>
+    <tr><td><b>Data transfer</b></td><td>Moving data out across regions or clouds</td><td><code>DATA_TRANSFER_HISTORY</code></td></tr>
+  </table></div>
+
+  <h3>Why it matters</h3>
+  <p>Snowflake makes it easy to spend: anyone can resize a warehouse, and a forgotten <code>AUTO_SUSPEND = NULL</code> burns credits 24/7. Cost incidents ("the bill doubled") are a classic interview scenario.</p>
+
+  <h3>How it works</h3>
+  <h4>Resource monitors: guardrails for warehouses</h4>
+  <pre><code>CREATE RESOURCE MONITOR rm_transform
+  WITH CREDIT_QUOTA = 500
+  FREQUENCY = MONTHLY
+  START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 75  PERCENT DO NOTIFY
+           ON 90  PERCENT DO SUSPEND             -- running queries finish, no new ones
+           ON 100 PERCENT DO SUSPEND_IMMEDIATE;  -- running queries are cancelled
+
+ALTER WAREHOUSE transform_wh SET RESOURCE_MONITOR = rm_transform;
+ALTER WAREHOUSE adhoc_wh SET STATEMENT_TIMEOUT_IN_SECONDS = 1800;   -- kill runaway queries</code></pre>
+  <p>Resource monitors cover <b>warehouses only</b>, not serverless features. For those, use <b>Budgets</b>.</p>
+
+  <h4>Find where the money goes</h4>
+  <pre><code>-- Credits per warehouse, last 30 days
+SELECT warehouse_name, SUM(credits_used) AS credits
+FROM snowflake.account_usage.warehouse_metering_history
+WHERE start_time &gt;= DATEADD(day, -30, CURRENT_TIMESTAMP())
+GROUP BY 1 ORDER BY 2 DESC;
+
+-- Most expensive queries (compute attributed per query; excludes idle time)
+SELECT query_id, warehouse_name, user_name, query_tag, credits_attributed_compute
+FROM snowflake.account_usage.query_attribution_history
+WHERE start_time &gt;= DATEADD(day, -7, CURRENT_TIMESTAMP())
+ORDER BY credits_attributed_compute DESC LIMIT 20;
+
+-- Serverless spend by feature
+SELECT service_type, SUM(credits_used) AS credits
+FROM snowflake.account_usage.metering_daily_history
+WHERE usage_date &gt;= DATEADD(day, -30, CURRENT_DATE())
+GROUP BY 1 ORDER BY 2 DESC;
+
+-- Storage hogs, including Time Travel and Fail-safe
+SELECT table_catalog, table_schema, table_name,
+       active_bytes/1e9 AS active_gb, time_travel_bytes/1e9 AS tt_gb, failsafe_bytes/1e9 AS fs_gb
+FROM snowflake.account_usage.table_storage_metrics
+ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
+
+  <h4>Levers</h4>
+  <ul>
+    <li><b>Right-size</b> warehouses per workload, and test whether a smaller size is nearly as fast.</li>
+    <li><b>Auto-suspend</b> 60s for batch work; consolidate many tiny warehouses that never get to suspend.</li>
+    <li><b>Schedule sensibly</b>: does that dashboard really need hourly refreshes overnight?</li>
+    <li><b>Transient tables</b> for staging and rebuildable data (no Fail-safe), and short <code>DATA_RETENTION_TIME_IN_DAYS</code> on high-churn tables.</li>
+    <li><b>Query tags</b> and per-team warehouses for <b>chargeback</b>.</li>
+    <li>Review serverless features: is automatic clustering or search optimization paying for itself?</li>
+  </ul>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>A cost dashboard in Snowflake or the Snowsight cost management page, with weekly anomaly checks.</li>
+    <li>Separate dev and prod resource monitors, with tighter quotas and statement timeouts in dev.</li>
+    <li>dbt: <code>query_tag</code> per model, and a smaller warehouse for most models with a larger one only for the heavy few.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Full reload of a huge permanent table every day.</b> Each reload pushes the old data into Time Travel and then 7 days of Fail-safe, so storage can be many times the table size. Use transient tables, incremental loads, or shorter retention.</div>
+  <div class="callout bad"><b>SUSPEND_IMMEDIATE on a production ETL warehouse</b> can kill the nightly load at 100% quota. Pick actions per environment.</div>
+  <div class="callout warn"><b>Optimising the wrong thing.</b> Shaving 10% off a query that costs 2 credits a month doesn't matter. Start from the top-N cost list.</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. The Snowflake bill went up 40% this month. Walk me through your investigation.</summary><p>A top-down breakdown: bucket → warehouse or service → queries or jobs → what changed (new pipeline, bigger size, schedule, data volume); then fix and add guardrails.</p></details>
+  <details><summary>Q2. What are resource monitors, and what can't they do?</summary><p>Quotas and triggers on warehouses; they don't cover serverless (use Budgets).</p></details>
+  <details><summary>Q3. How do you allocate Snowflake cost to teams?</summary><p>Warehouse per team, query tags, query attribution history, object tags.</p></details>
+  <details><summary>Q4. What contributes to storage cost besides the data itself?</summary><p>Time Travel, Fail-safe, clones diverging from their source, stages.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E13.1: Spoken answer</div>
+    <p>Answer Q1 out loud in under 2 minutes, top-down. End with one guardrail you'd add.</p>
+    <details><summary>Hint</summary><p>Compute, serverless, storage or cloud services first: which bucket grew?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E13.2: Design guardrails</div>
+    <p>Design resource monitors and warehouse settings for: prod ETL, prod BI, dev (10 engineers), and data science ad hoc. Say which trigger actions you'd pick for each and why.</p>
+    <details><summary>Hint</summary><p>What's worse for each workload: overspending, or the job being stopped?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E13.3: Storage mystery</div>
+    <p>A 2 TB staging table is fully reloaded every night (<code>CREATE OR REPLACE</code> / <code>INSERT OVERWRITE</code>). Storage shows about 30 TB for it. Explain why and give two fixes.</p>
+    <details><summary>Hint</summary><p>Where does the replaced data go, and for how many days in total?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E13.4: Idle cost</div>
+    <p>A Medium BI warehouse with <code>AUTO_SUSPEND = 3600</code> is used for about 10 minutes at the start of every hour, 24 hours a day. Estimate daily credits now vs with a 5-minute auto-suspend.</p>
+    <details><summary>Hint</summary><p>With a 1-hour suspend, does it <i>ever</i> suspend?</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t14" data-track="1" data-title="14. Search Optimization, QAS & materialized views" data-phase="Phase 3 · Performance & cost">
+  <h2>14. Search Optimization, Query Acceleration &amp; Materialized Views</h2>
+  <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+
+  <h3>What it is</h3>
+  <p>Three paid accelerators for specific query shapes. All are <b>Enterprise edition</b> features and all add <b>serverless cost</b>, so the skill is matching the right one to the problem, or deciding none is needed.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Problem</th><th>Feature</th><th>How it helps</th></tr>
+    <tr><td>Find a needle: <code>WHERE email = 'x@y.com'</code> on billions of rows, high-cardinality column</td><td><b>Search Optimization Service (SOS)</b></td><td>Builds a search access path so Snowflake skips micro-partitions that can't contain the value. Also supports substring/LIKE, VARIANT fields and geo.</td></tr>
+    <tr><td>Range filters on the same column all the time (dates)</td><td><b>Clustering key</b> (Topic 2)</td><td>Physically co-locates similar values for better min/max pruning</td></tr>
+    <tr><td>Occasional huge ad hoc scans that hog the warehouse</td><td><b>Query Acceleration Service (QAS)</b></td><td>Offloads parts of eligible queries (big scans + filters/aggregations) to shared serverless compute</td></tr>
+    <tr><td>The same expensive aggregation on one table, queried constantly</td><td><b>Materialized view</b></td><td>Pre-computed result kept current automatically; the optimizer can use it even when you query the base table</td></tr>
+  </table></div>
+
+  <h3>How it works</h3>
+  <pre><code>-- Search optimization: estimate first, then enable on specific columns and methods
+SELECT SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS('core.events', 'EQUALITY(user_email)');
+ALTER TABLE core.events ADD SEARCH OPTIMIZATION ON EQUALITY(user_email), SUBSTRING(page_url);
+
+-- Query acceleration: per warehouse, with a cap on how much extra compute
+ALTER WAREHOUSE adhoc_wh SET
+  ENABLE_QUERY_ACCELERATION = TRUE
+  QUERY_ACCELERATION_MAX_SCALE_FACTOR = 8;
+SELECT PARSE_JSON(SYSTEM$ESTIMATE_QUERY_ACCELERATION('&lt;query_id&gt;'));
+SELECT * FROM snowflake.account_usage.query_acceleration_eligible
+ORDER BY eligible_query_acceleration_time DESC LIMIT 20;
+
+-- Materialized view: single table, no joins
+CREATE MATERIALIZED VIEW mart.mv_daily_events AS
+SELECT event_date, event_type, COUNT(*) AS cnt
+FROM core.events
+GROUP BY event_date, event_type;</code></pre>
+  <div class="callout"><b>Materialized view limits:</b> one base table (no joins), no window functions, no non-deterministic functions, a limited set of aggregates. When you need joins, look at dynamic tables (Topic 9) or a dbt-built table.</div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>SOS on a customer-support lookup table ("find all events for this email") turns minutes into seconds.</li>
+    <li>QAS on the data science warehouse, so one monster query doesn't force everyone onto a bigger size.</li>
+    <li>MVs are less common now. Many teams prefer dynamic tables or dbt tables for transparency and join support.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Turning SOS on for whole tables "just in case".</b> Maintenance and storage costs grow with every column. Enable it per column, per access pattern, after estimating.</div>
+  <div class="callout bad"><b>MVs on tables that change constantly.</b> Maintenance runs on every change and the serverless cost adds up.</div>
+  <div class="callout warn"><b>Using any of these to cover up a bad query</b>, such as a non-prunable filter or an exploding join. Fix the query first (Topic 11).</div>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. Clustering key vs search optimization: what's the difference?</summary><p>Range pruning via physical layout vs point lookups via a search access path; cost models.</p></details>
+  <details><summary>Q2. What is the Query Acceleration Service, and when does it help?</summary><p>Eligible large scans; outlier queries; the scale factor cap.</p></details>
+  <details><summary>Q3. Materialized view vs dynamic table vs a regular table built by dbt?</summary><p>Joins, freshness, cost, transparency.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E14.1: Explain it back</div>
+    <p>In your own words, explain the difference between a clustering key and search optimization to a teammate deciding which to use.</p>
+    <details><summary>Hint</summary><p>What does the typical query's WHERE clause look like in each case?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E14.2: Match the feature</div>
+    <p>Pick the best fix (or "none, fix the query") for each: (a) support agents look up orders by tracking number in a 5B-row table; (b) a daily dashboard filters the last 30 days of a 4B-row table; (c) one analyst's monthly full-history scan slows the shared warehouse; (d) a homepage tile runs the same COUNT by status on one table every minute; (e) a query filters <code>WHERE YEAR(order_ts) = 2026</code> and scans everything.</p>
+    <details><summary>Hint</summary><p>Point lookup, range, outlier scan, repeated aggregate, bad filter.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E14.3: The over-eager platform team</div>
+    <p>A team enabled search optimization on every column of the 50 largest tables. Two months later serverless costs are up 60%. How do you work out which ones to keep, and what policy would you put in place?</p>
+    <details><summary>Hint</summary><p>Compare cost (SOS history views) with benefit (queries that actually use it, and the time saved).</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="cap3" data-track="0" data-title="Phase 3 capstone: slow & expensive" data-phase="Phase 3 · Performance & cost">
+  <h2>Phase 3 capstone: "slow and expensive"</h2>
+  <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag">Scenario question</span></div>
+  <p><b>The prompt:</b> "Our executive sales dashboard takes 45 seconds to load every Monday morning, and our Snowflake bill grew 35% in the last quarter. You've just joined the team. What do you do in your first two weeks?"</p>
+  <div class="callout"><b>Practise R.E.A.D.:</b> there are two problems here (latency and cost) that may or may not be related. Ask clarifying questions, then show a <i>method</i> (measure → find the top contributors → fix → guardrails), not a list of features.</div>
+  <details><summary>Hint: clues hidden in the prompt</summary><p>"Monday morning" → concurrency or a cold cache. "every" → repeatable, so the cause is measurable. "grew 35% in a quarter" → compare buckets month over month and look for what changed. "first two weeks" → prioritise: quick wins vs deeper fixes.</p></details>
+  <p><i>We'll do this as a mock round after the Phase 3 exercises.</i></p>
 </section>
 
 <div id="noResults" class="hidden">No matches. Try a different word.</div>
