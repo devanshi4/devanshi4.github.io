@@ -275,10 +275,10 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
     <a class="station st-src" href="#ch-sources"><span class="dot"></span><span class="card"><b>Sources</b><span class="what">Where data is created</span><small>Postgres app database, Stripe, website events, files<br>Chapter 6</small></span></a>
     <a class="station st-ing" href="#ch-ingest"><span class="dot"></span><span class="card"><b>Ingest</b><span class="what">Copy it out</span><small>Fivetran, Python scripts, Kafka<br>Chapters 7, 15</small></span></a>
     <a class="station st-sto" href="#ch-storage"><span class="dot"></span><span class="card"><b>Store</b><span class="what">Keep it safely</span><small>S3 data lake, Snowflake warehouse<br>Chapters 8, 9</small></span></a>
-    <a class="station st-tra" href="#ch-model"><span class="dot"></span><span class="card"><b>Transform</b><span class="what">Make it useful</span><small>Data modeling, dbt, SQL, Spark<br>Chapters 10, 11, 16</small></span></a>
+    <a class="station st-tra" href="#ch-model"><span class="dot"></span><span class="card"><b>Transform</b><span class="what">Make it useful</span><small>Data modeling, dbt, SQL, Spark<br>Chapters 10, 11, 16, 23</small></span></a>
     <a class="station st-ser" href="#ch-bi"><span class="dot"></span><span class="card"><b>Serve</b><span class="what">Put it to work</span><small>Power BI, machine learning, reverse ETL<br>Chapter 14</small></span></a>
   </div>
-  <a class="opsband" href="#ch-orch"><b>Operate</b><span>runs underneath every stage: Airflow schedules it, tests check it, Git versions it, roles protect it. Chapters 12, 13, 17, 18.</span></a>
+  <a class="opsband" href="#ch-orch"><b>Operate</b><span>runs underneath every stage: Airflow schedules it, tests check it, Git versions it, roles protect it. Chapters 12, 13, 17, 18, 24.</span></a>
 
   <div class="howto">
     <div>
@@ -2810,7 +2810,7 @@ ORDER BY credits DESC;</code></pre>
   <div class="ba">
     <div><b>Before this</b>Every stage and tool, one chapter at a time.</div>
     <div class="now"><b>This chapter</b>The complete system end to end, including failures and changes.</div>
-    <div><b>After this</b>Practise explaining it out loud, then go deeper on each tool.</div>
+    <div><b>After this</b>Part 9 (the engineering toolbox) and Part 10 (thinking like a senior engineer).</div>
   </div>
 
   <h3>A normal day</h3>
@@ -2867,7 +2867,1313 @@ ORDER BY credits DESC;</code></pre>
   </div>
 </section>
 
-<section class="chapter" id="ch-glossary" data-num="" data-part="Part 8 · Putting it together" data-short="Glossary" data-stage="all" data-track="0">
+
+<!-- ================= PART 9 ================= -->
+<section class="chapter" id="ch-python" data-num="20" data-part="Part 9 · Engineering toolbox" data-short="Python for data engineering" data-stage="foundation">
+  <p class="ch-num">Chapter 20 · Engineering toolbox</p>
+  <h2>Python for data engineering</h2>
+  <p class="lede">SQL moves data inside the warehouse. Python moves it everywhere else: ingestion scripts, Airflow DAGs, Spark jobs and API calls are all Python, so a little goes a long way.</p>
+  <div class="ba">
+    <div><b>Before this</b>SQL (Chapter 5), and the Python ingestion script in Chapter 7.</div>
+    <div class="now"><b>This chapter</b>The Python a data engineer actually uses: data structures, functions, files, JSON, errors, pandas, environments and talking to Snowflake.</div>
+    <div><b>After this</b>Chapter 21: running that code from the terminal and inside containers.</div>
+  </div>
+
+  <h3>What it is, and why data engineers use it</h3>
+  <p><b>Python</b> is a general-purpose programming language that's easy to read and has a library for almost everything. SQL can only work on tables inside a database. Python can talk to anything: APIs, files, cloud services, Slack, and other tools.</p>
+  <div class="tw"><table>
+    <tr><th>Where Python appears</th><th>What it does there</th><th>Chapter</th></tr>
+    <tr><td>Ingestion scripts</td><td>Call APIs with <code>requests</code>, write files to S3 with <code>boto3</code></td><td>7</td></tr>
+    <tr><td>Airflow</td><td>Every DAG is a Python file</td><td>12</td></tr>
+    <tr><td>Spark</td><td>PySpark jobs process huge datasets</td><td>16</td></tr>
+    <tr><td>Snowflake</td><td>The connector runs SQL from Python; Snowpark runs Python inside Snowflake</td><td>9</td></tr>
+    <tr><td>Glue and automation</td><td>Alerts, small checks, file handling, admin scripts</td><td>13, 18</td></tr>
+  </table></div>
+
+  <h3>The building blocks</h3>
+<pre><code class="language-python"># Variables and basic types
+order_id = 1042            # int: whole number
+amount = 38.00             # float: decimal (approximate, so careful with money)
+status = "placed"          # str: text
+is_test = False            # bool: True or False
+
+# A list: an ordered collection
+statuses = ["placed", "paid", "shipped"]
+
+# A dict: key → value pairs, exactly like a JSON object
+order = {"order_id": 1042, "customer_id": 501, "total_cents": 3800, "status": "placed"}
+print(order["total_cents"] / 100)      # 38.0
+
+# A list of dicts is how Python usually holds rows of a table
+orders = [
+    {"order_id": 1042, "total_cents": 3800, "status": "placed"},
+    {"order_id": 1043, "total_cents": 2400, "status": "cancelled"},
+]</code></pre>
+  <p>The connection to the rest of the pipeline: an API's JSON response becomes a dict in Python, and a list of dicts is a table you can write to a file or load into a database.</p>
+
+  <h3>Functions, loops and conditions</h3>
+<pre><code class="language-python">def to_dollars(cents):                          # (1)
+    """Convert an amount in cents to dollars."""
+    return cents / 100
+
+valid = []
+for o in orders:                                # (2)
+    if o["status"] != "cancelled":              # (3)
+        valid.append({**o, "total": to_dollars(o["total_cents"])})   # (4)
+
+# The same thing in one line, as a "list comprehension"   (5)
+valid = [{**o, "total": to_dollars(o["total_cents"])}
+         for o in orders if o["status"] != "cancelled"]</code></pre>
+  <ol class="steps">
+    <li>A <b>function</b> packages logic under a name so it can be reused and tested. The text in triple quotes is a docstring describing it.</li>
+    <li>A <code>for</code> loop runs the indented code once for each item.</li>
+    <li><code>if</code> runs code only when a condition is true. This is like SQL's <code>WHERE</code>.</li>
+    <li><code>{**o, "total": …}</code> makes a copy of the dict with one extra key, like adding a column.</li>
+    <li>A list comprehension is a compact loop that builds a new list. You'll see them constantly in real code.</li>
+  </ol>
+
+  <h3>Files and JSON</h3>
+<pre><code class="language-python">import csv
+import json
+
+with open("orders.json") as f:                       # JSON Lines: one object per line
+    orders = [json.loads(line) for line in f]
+
+with open("orders_clean.csv", "w", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=["order_id", "total"])
+    writer.writeheader()
+    for o in orders:
+        writer.writerow({"order_id": o["order_id"], "total": o["total_cents"] / 100})</code></pre>
+  <p><code>with open(…)</code> closes the file automatically, even if an error happens. <code>json.loads</code> turns a JSON string into a dict, and <code>json.dumps</code> does the reverse.</p>
+
+  <h3>Errors and logging: failing loudly</h3>
+<pre><code class="language-python">import logging
+import requests
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("ingest")
+
+try:
+    resp = requests.get("https://api.example-payments.com/v1/charges", timeout=30)
+    resp.raise_for_status()
+    log.info("Fetched %d charges", len(resp.json()["data"]))
+except requests.RequestException as e:
+    log.error("API call failed: %s", e)
+    raise          # re-raise, so the script exits with an error and Airflow marks the task failed</code></pre>
+  <p>An <b>exception</b> is Python's way of signalling an error. <code>try</code>/<code>except</code> catches it so you can log something useful, but in pipelines you almost always <b>re-raise</b>. A script that hides an error and finishes "successfully" lets bad or missing data flow downstream without anyone noticing.</p>
+
+  <h3>pandas: tables inside Python</h3>
+  <p><b>pandas</b> is a library that gives Python a table type called a <b>DataFrame</b>: rows and named columns, like a SQL table in memory.</p>
+<pre><code class="language-python">import pandas as pd
+
+df = pd.read_json("orders.json", lines=True)                 # (1) load into a DataFrame
+df = df[df["status"] != "cancelled"]                         # (2) filter rows (WHERE)
+df["total"] = df["total_cents"] / 100                        # (3) add a column
+df["order_date"] = pd.to_datetime(df["created_at"]).dt.date
+daily = df.groupby("order_date", as_index=False)["total"].sum()   # (4) GROUP BY
+daily.to_parquet("daily_sales.parquet", index=False)         # (5) write Parquet (needs pyarrow)</code></pre>
+  <div class="tw"><table>
+    <tr><th>SQL</th><th>pandas</th></tr>
+    <tr><td><code>SELECT a, b</code></td><td><code>df[["a", "b"]]</code></td></tr>
+    <tr><td><code>WHERE status = 'paid'</code></td><td><code>df[df["status"] == "paid"]</code></td></tr>
+    <tr><td><code>GROUP BY x</code> + <code>SUM(y)</code></td><td><code>df.groupby("x")["y"].sum()</code></td></tr>
+    <tr><td><code>JOIN … ON id</code></td><td><code>df.merge(other, on="id", how="left")</code></td></tr>
+    <tr><td><code>ORDER BY y DESC</code></td><td><code>df.sort_values("y", ascending=False)</code></td></tr>
+  </table></div>
+  <div class="warn"><b>pandas runs on one machine, in memory</b><p>It's great for megabytes up to a few gigabytes. For bigger data, push the work to the warehouse (SQL, dbt) or to Spark (Chapter 16).</p></div>
+
+  <h3>Talking to Snowflake from Python</h3>
+<pre><code class="language-python">import os
+import snowflake.connector
+
+conn = snowflake.connector.connect(                          # (1)
+    account=os.environ["SNOWFLAKE_ACCOUNT"],
+    user=os.environ["SNOWFLAKE_USER"],
+    password=os.environ["SNOWFLAKE_PASSWORD"],               # key-pair auth in production
+    role="REPORTER",
+    warehouse="REPORTING_WH",
+    database="ANALYTICS",
+)
+cur = conn.cursor()
+cur.execute(                                                 # (2)
+    "SELECT order_id, amount_paid FROM marts.fct_orders WHERE customer_id = %s",
+    (501,),
+)
+for order_id, amount_paid in cur.fetchall():                 # (3)
+    print(order_id, amount_paid)
+conn.close()</code></pre>
+  <ol class="steps">
+    <li>Connect using the same role and warehouse rules from Chapter 9. Credentials come from environment variables, not from the code.</li>
+    <li>Pass values as <b>parameters</b> (<code>%s</code>), not by pasting them into the SQL string. This prevents SQL injection and quoting bugs.</li>
+    <li>Each result row comes back as a tuple that you can unpack into variables.</li>
+  </ol>
+
+  <h3>Environments and packages</h3>
+  <p>Libraries are installed with <b>pip</b>. A <b>virtual environment</b> keeps each project's libraries separate, so upgrading pandas for one project doesn't break another.</p>
+<pre><code class="language-bash">python -m venv .venv               # create an isolated environment
+source .venv/bin/activate          # use it (Windows: .venv\Scripts\activate)
+pip install requests pandas pyarrow snowflake-connector-python
+pip freeze &gt; requirements.txt      # record the exact versions installed
+pip install -r requirements.txt    # recreate the same environment anywhere else</code></pre>
+  <p><code>requirements.txt</code> is the hand-off to production: Airflow workers and Docker images (Chapter 21) install exactly these versions.</p>
+
+  <h3>Testing your functions</h3>
+<pre><code class="language-python"># test_transform.py: run with the command  pytest
+from transform import to_dollars
+
+def test_to_dollars():
+    assert to_dollars(3800) == 38.0</code></pre>
+  <p>A <b>unit test</b> checks one small piece of logic. It's the Python equivalent of a dbt test, and CI (Chapter 17) runs it on every pull request.</p>
+
+  <div class="kitchen"><b>In the kitchen</b>SQL is cooking at the stove, inside the kitchen. Python is the kitchen runner: it phones suppliers, carries crates between rooms, writes the labels, and rings the bell when something goes wrong.</div>
+
+  <h3>How Python connects to the rest of the pipeline</h3>
+  <ul>
+    <li><b>Sources and ingestion:</b> <code>requests</code> for APIs, <code>boto3</code> for S3 (Chapter 7).</li>
+    <li><b>Orchestration:</b> Airflow DAGs and tasks are Python functions (Chapter 12).</li>
+    <li><b>Processing:</b> PySpark (Chapter 16), Snowpark, and dbt Python models, which run on Snowpark.</li>
+    <li><b>Packaging:</b> requirements files and Docker images (Chapter 21).</li>
+  </ul>
+
+  <h3>Common mistakes</h3>
+  <ul>
+    <li>Passwords and keys written in the code.</li>
+    <li><code>except: pass</code>, which silently swallows errors.</li>
+    <li>Loading a 50 GB table into pandas.</li>
+    <li>Using floats for money: keep cents as integers or use <code>Decimal</code>.</li>
+    <li>Installing libraries globally with no virtual environment or requirements file.</li>
+    <li>Building SQL with f-strings from outside values instead of using parameters.</li>
+  </ul>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Python</dt><dd>A general-purpose programming language widely used for scripting, automation and data work.</dd>
+    <dt>List</dt><dd>An ordered collection of values in Python, written with square brackets.</dd>
+    <dt>Dictionary (dict)</dt><dd>A Python collection of key → value pairs, shaped like a JSON object.</dd>
+    <dt>Function</dt><dd>A named, reusable block of code that takes inputs and returns a result.</dd>
+    <dt>Exception</dt><dd>Python's signal that an error happened. It stops the program unless caught.</dd>
+    <dt>Library (package)</dt><dd>Reusable code you install, such as pandas or requests.</dd>
+    <dt>pip</dt><dd>Python's tool for installing libraries.</dd>
+    <dt>Virtual environment</dt><dd>An isolated set of installed libraries for one project.</dd>
+    <dt>requirements.txt</dt><dd>A file listing a project's libraries and versions so the environment can be recreated.</dd>
+    <dt>pandas</dt><dd>A Python library for working with tables (DataFrames) in memory.</dd>
+    <dt>DataFrame</dt><dd>A table of rows and named columns in pandas or Spark.</dd>
+    <dt>Query parameter</dt><dd>A value passed separately from the SQL text, which prevents injection and quoting bugs.</dd>
+    <dt>Unit test</dt><dd>A small automated check that one function behaves as expected.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Write a function that takes a list of order dicts and returns the total dollars of orders that aren't cancelled.</li>
+      <li>Why re-raise an exception in a pipeline script instead of logging it and carrying on?</li>
+      <li>When would you stop using pandas and use Snowflake or Spark instead?
+        <details class="hint"><summary>Hint</summary><p>Think about memory on one machine versus a cluster or warehouse.</p></details></li>
+      <li>Explain what a virtual environment is to a teammate who has never used one.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-docker" data-num="21" data-part="Part 9 · Engineering toolbox" data-short="Command line and Docker" data-stage="ops">
+  <p class="ch-num">Chapter 21 · Engineering toolbox</p>
+  <h2>The command line and Docker: where your code runs</h2>
+  <p class="lede">Pipelines don't run on your laptop. They run on servers, started from a terminal or inside containers. The command line and Docker let you run, debug and ship the same code everywhere.</p>
+  <div class="ba">
+    <div><b>Before this</b>Python scripts (Chapter 20) and dbt commands (Chapter 11).</div>
+    <div class="now"><b>This chapter</b>The terminal, environment variables, exit codes, and packaging code into Docker containers.</div>
+    <div><b>After this</b>Chapter 22: the cloud servers and services those containers run on.</div>
+  </div>
+
+  <h3>The command line</h3>
+  <p>The <b>terminal</b> (or <b>shell</b>, usually bash or zsh) is a text interface for running programs. Servers rarely have a screen, so this is how engineers work with them.</p>
+<pre><code class="language-bash">pwd                                  # where am I?
+cd ~/brewly_dbt                      # go to the project folder
+ls -la                               # list files, including hidden ones like .env
+head -n 5 data/orders.csv            # first 5 lines of a file
+wc -l data/orders.csv                # count lines (rows plus header)
+grep -c "cancelled" data/orders.csv  # count lines containing "cancelled"
+tail -f logs/dbt.log                 # follow a log as it grows (Ctrl+C to stop)
+cat data/orders.csv | grep 1042      # a pipe (|) sends one command's output into the next
+dbt build &gt; build.log                # &gt; saves output to a file</code></pre>
+
+  <h3>Environment variables: configuration outside the code</h3>
+<pre><code class="language-bash">export SNOWFLAKE_USER="svc_ingest"    # set a variable for this terminal session
+echo $SNOWFLAKE_USER                  # read it back
+python ingest_charges.py             # the script reads it with os.environ["SNOWFLAKE_USER"]</code></pre>
+  <p>Secrets and settings live in <b>environment variables</b> so the same code runs in dev and prod with different values, and passwords never go into Git. Locally people keep them in a <code>.env</code> file, which must be listed in <code>.gitignore</code>.</p>
+
+  <h3>Exit codes: how tools know a step failed</h3>
+  <p>Every command finishes with an <b>exit code</b>: <code>0</code> means success, and anything else means failure.</p>
+<pre><code class="language-bash">dbt build
+echo $?        # prints the last command's exit code: 0 if every model and test passed, 1 if not</code></pre>
+  <p>This number is the hand-off between tools. Airflow's BashOperator (Chapter 12) marks the task failed when the exit code isn't 0. That's how a failing dbt test stops the Power BI refresh. A script that prints an error but exits with 0 breaks that chain.</p>
+
+  <h3>Docker: the problem it solves</h3>
+  <p>"It works on my machine." Your laptop has Python 3.12 and pandas 2.2; the server has Python 3.9 and no pandas. A <b>container</b> packages your code together with the exact runtime and libraries it needs, so it runs the same everywhere.</p>
+  <ul>
+    <li><b>Docker</b> is the most common tool for building and running containers.</li>
+    <li>An <b>image</b> is the packaged snapshot: a template, built from a recipe file called a <b>Dockerfile</b>.</li>
+    <li>A <b>container</b> is a running instance of an image. One image can run as many containers.</li>
+    <li>A <b>registry</b> stores images so servers can download them: Docker Hub, AWS ECR, Azure Container Registry.</li>
+  </ul>
+
+  <h3>Walkthrough: containerising the ingestion script</h3>
+  <p class="file">Dockerfile</p>
+<pre><code>FROM python:3.12-slim                                  # (1) start from an official Python image
+
+WORKDIR /app                                           # (2) the working folder inside the container
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt     # (3) install libraries
+
+COPY ingest_charges.py .                               # (4) add our code
+
+CMD ["python", "ingest_charges.py"]                    # (5) what runs when the container starts</code></pre>
+  <ol class="steps">
+    <li>Every image builds on a base image. <code>slim</code> versions are small, so they download faster and carry less to patch.</li>
+    <li>Commands after this run inside <code>/app</code>.</li>
+    <li>Install the exact libraries from <code>requirements.txt</code> (Chapter 20). It's copied <i>before</i> the code because Docker caches each step: changing your script won't trigger a slow reinstall.</li>
+    <li>Copy the script in. Never copy <code>.env</code> or keys into an image, because anyone with the image can read them.</li>
+    <li>The default command. When the script finishes, the container stops and passes on the script's exit code.</li>
+  </ol>
+<pre><code class="language-bash">docker build -t brewly-ingest:1.0 .                     # build an image named brewly-ingest, version 1.0
+docker run --rm -e PAYMENTS_API_KEY="$PAYMENTS_API_KEY" brewly-ingest:1.0   # run it once, passing a secret in
+docker images                                           # list images on this machine
+docker ps                                               # list running containers
+docker push 123456789012.dkr.ecr.ap-south-1.amazonaws.com/brewly-ingest:1.0   # upload to a registry</code></pre>
+
+  <h3>How containers run in production</h3>
+  <div class="flow">
+    <div class="nd st-ops"><b>Git</b><span>Code and Dockerfile</span></div>
+    <div class="nd st-ops"><b>CI</b><span>Builds the image, runs tests</span></div>
+    <div class="nd st-ops"><b>Registry</b><span>Stores brewly-ingest:1.0</span></div>
+    <div class="nd st-ops"><b>Airflow</b><span>Starts the container on ECS or Kubernetes, passing secrets in</span></div>
+    <div class="nd st-ing"><b>Container</b><span>Runs the script, exits 0 or 1</span></div>
+  </div>
+  <ul>
+    <li><b>Kubernetes</b> is a system that runs and manages many containers across many machines. Airflow's KubernetesPodOperator starts a container per task.</li>
+    <li>dbt and Airflow themselves usually run in containers too.</li>
+    <li><b>Docker Compose</b> starts several containers together from one file, for example Airflow plus its Postgres database on your laptop for local development.</li>
+  </ul>
+
+  <div class="kitchen"><b>In the kitchen</b>A container is a meal-kit box: the recipe and every exact ingredient packed together, so any kitchen can make the dish the same way. The image is the kit's design; each container is one box being cooked.</div>
+
+  <h3>How this connects to the pipeline</h3>
+  <ul>
+    <li><b>Exit codes</b> link scripts, dbt and Airflow's success and failure logic.</li>
+    <li><b>Environment variables</b> carry secrets from a secrets manager (Chapter 22) into containers.</li>
+    <li><b>CI/CD</b> (Chapter 17) builds and publishes images automatically.</li>
+  </ul>
+
+  <h3>Common mistakes</h3>
+  <ul>
+    <li>Copying secrets or <code>.env</code> files into images.</li>
+    <li>Using the <code>latest</code> tag in production, so you don't know which version is running.</li>
+    <li>Huge images: a full OS base, build tools left in, no <code>--no-cache-dir</code>.</li>
+    <li>Scripts that catch errors and still exit 0.</li>
+  </ul>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Terminal (shell)</dt><dd>A text interface for running commands, such as bash or zsh.</dd>
+    <dt>Pipe</dt><dd>The | symbol, which sends one command's output into another command.</dd>
+    <dt>Environment variable</dt><dd>A named value set outside the program, used for configuration and secrets.</dd>
+    <dt>Exit code</dt><dd>The number a command returns when it ends: 0 for success, anything else for failure.</dd>
+    <dt>Docker</dt><dd>A tool for building and running containers.</dd>
+    <dt>Container</dt><dd>A running, isolated package of code plus everything it needs to run.</dd>
+    <dt>Image</dt><dd>A packaged snapshot that containers are started from.</dd>
+    <dt>Dockerfile</dt><dd>The recipe file describing how to build an image.</dd>
+    <dt>Container registry</dt><dd>A service that stores and serves images, such as Docker Hub or AWS ECR.</dd>
+    <dt>Image tag</dt><dd>A version label on an image, such as brewly-ingest:1.0.</dd>
+    <dt>Kubernetes</dt><dd>A system that runs and manages many containers across many machines.</dd>
+    <dt>Docker Compose</dt><dd>A tool to start several related containers together from one file.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Why does the exit code matter to Airflow? What goes wrong if a script exits 0 after an error?</li>
+      <li>What's the difference between an image and a container?</li>
+      <li>Why is <code>requirements.txt</code> copied before the code in the Dockerfile?</li>
+      <li>Where should <code>PAYMENTS_API_KEY</code> come from when the container runs in production?
+        <details class="hint"><summary>Hint</summary><p>Not from the image and not from Git. Chapter 22 covers secrets managers.</p></details></li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-cloud" data-num="22" data-part="Part 9 · Engineering toolbox" data-short="Cloud fundamentals" data-stage="foundation">
+  <p class="ch-num">Chapter 22 · Engineering toolbox</p>
+  <h2>Cloud fundamentals: the services your data passes through</h2>
+  <p class="lede">Almost every modern pipeline runs in a public cloud. You don't need to be a cloud engineer, but you do need to know the handful of services your data passes through, and how permissions connect them.</p>
+  <div class="ba">
+    <div><b>Before this</b>Containers package your code (Chapter 21).</div>
+    <div class="now"><b>This chapter</b>Regions, identity and permissions, storage, compute, networking and managed data services, with AWS, Azure and Google equivalents.</div>
+    <div><b>After this</b>Part 10: thinking like a senior engineer, starting with advanced SQL patterns.</div>
+  </div>
+
+  <h3>What it is</h3>
+  <p><b>Cloud computing</b> means renting servers, storage, databases and other services over the internet and paying for what you use. The three big providers are <b>Amazon Web Services (AWS)</b>, <b>Microsoft Azure</b> and <b>Google Cloud (GCP)</b>. Snowflake and Databricks themselves run on top of these.</p>
+  <p><b>Why teams use it:</b> no hardware to buy, capacity in minutes, and managed services where the provider runs the database, Kafka cluster or Airflow for you. <b>The trade-off:</b> costs can grow quietly, and permissions need real care.</p>
+
+  <h3>Regions and availability zones</h3>
+  <ul>
+    <li>A <b>region</b> is a geographic location, such as <code>ap-south-1</code> (Mumbai) or <code>eu-west-1</code> (Ireland).</li>
+    <li>An <b>availability zone</b> is a separate data centre within a region. Spreading across zones survives one building failing.</li>
+    <li>Why it matters for data: <b>latency</b>, <b>data residency laws</b> (some data must stay in a country), and <b>cost</b>. Moving data out of a region (<b>egress</b>) is charged, so Brewly keeps its S3 bucket and Snowflake account in the same region.</li>
+  </ul>
+
+  <h3>Identity and access: IAM</h3>
+  <p><b>IAM</b> (Identity and Access Management) decides who, or what, can do which actions on which resources. It's the thread connecting every service in the pipeline.</p>
+  <ul>
+    <li>An <b>IAM user</b> is a person or app with long-term credentials. Avoid giving these to apps.</li>
+    <li>An <b>IAM role</b> is a set of permissions that a service can <i>temporarily assume</i>. Containers, Lambda functions and even Snowflake assume roles, so there are no long-lived keys to leak.</li>
+    <li>An <b>IAM policy</b> is a JSON document listing allowed actions on resources.</li>
+  </ul>
+  <p class="file">Policy: let Snowflake read Brewly's landing bucket</p>
+<pre><code class="language-json">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:GetObjectVersion"],
+      "Resource": "arn:aws:s3:::brewly-landing/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::brewly-landing"
+    }
+  ]
+}</code></pre>
+  <ol class="steps">
+    <li><code>Effect</code>, <code>Action</code> and <code>Resource</code>: <i>allow</i> these actions on that thing.</li>
+    <li>An <b>ARN</b> (Amazon Resource Name) is the unique ID of a resource. <code>brewly-landing/*</code> means every file in the bucket; the bare bucket ARN is needed for listing.</li>
+    <li>It allows reading and listing only: no writing, no deleting, no other buckets. That's least privilege.</li>
+    <li>This is what sits behind Snowflake's <b>storage integration</b> (Chapter 9). Snowflake gets an AWS identity, your IAM role trusts that identity and carries this policy, and the stage uses the integration. The result: Snowflake can read exactly this bucket, and no keys exist anywhere.</li>
+  </ol>
+
+  <h3>Compute options</h3>
+  <div class="tw"><table>
+    <tr><th>Service (AWS)</th><th>What it is</th><th>Data engineering use</th></tr>
+    <tr><td>EC2</td><td>Virtual servers you manage yourself</td><td>Self-hosted tools; less common now</td></tr>
+    <tr><td>Lambda</td><td>Runs a small function when an event happens; up to 15 minutes; pay per use</td><td>React to a file landing in S3</td></tr>
+    <tr><td>ECS / Fargate</td><td>Runs containers without managing servers</td><td>Brewly's ingestion containers</td></tr>
+    <tr><td>EKS</td><td>Managed Kubernetes</td><td>Large container platforms, Airflow on Kubernetes</td></tr>
+    <tr><td>EMR, Glue</td><td>Managed Spark</td><td>Big data processing (Chapter 16)</td></tr>
+  </table></div>
+  <p class="file">A Lambda function that runs whenever a file lands in S3</p>
+<pre><code class="language-python">import urllib.parse
+
+def handler(event, context):
+    for record in event["Records"]:                                # one record per new file
+        bucket = record["s3"]["bucket"]["name"]
+        key = urllib.parse.unquote_plus(record["s3"]["object"]["key"])
+        print(f"New file landed: s3://{bucket}/{key}")
+        # e.g. check the file name, then notify the team or start a pipeline
+    return {"status": "ok"}</code></pre>
+  <p>This is <b>event-driven</b> processing: S3 sends an event, and AWS runs the function. Snowpipe's auto-ingest works on the same idea.</p>
+
+  <h3>The same services across clouds</h3>
+  <div class="tw"><table>
+    <tr><th>Purpose</th><th>AWS</th><th>Azure</th><th>Google Cloud</th></tr>
+    <tr><td>Object storage</td><td>S3</td><td>Blob Storage / ADLS Gen2</td><td>Cloud Storage</td></tr>
+    <tr><td>Data warehouse</td><td>Redshift</td><td>Synapse / Fabric</td><td>BigQuery</td></tr>
+    <tr><td>Managed Spark</td><td>EMR, Glue</td><td>Databricks, Synapse Spark</td><td>Dataproc</td></tr>
+    <tr><td>Orchestration</td><td>MWAA (managed Airflow), Step Functions</td><td>Data Factory</td><td>Cloud Composer (managed Airflow)</td></tr>
+    <tr><td>Streaming</td><td>Kinesis, MSK (Kafka)</td><td>Event Hubs</td><td>Pub/Sub</td></tr>
+    <tr><td>Serverless functions</td><td>Lambda</td><td>Azure Functions</td><td>Cloud Run functions</td></tr>
+    <tr><td>Secrets</td><td>Secrets Manager</td><td>Key Vault</td><td>Secret Manager</td></tr>
+    <tr><td>Identity</td><td>IAM</td><td>Microsoft Entra ID + RBAC</td><td>Cloud IAM</td></tr>
+    <tr><td>Logs and monitoring</td><td>CloudWatch</td><td>Azure Monitor</td><td>Cloud Monitoring</td></tr>
+  </table></div>
+
+  <h3>Networking, secrets and cost: the essentials</h3>
+  <ul>
+    <li>A <b>VPC</b> (virtual private cloud) is your private network inside the cloud. Production databases usually sit in private parts of it, not on the public internet, so Fivetran connects through an SSH tunnel or a private link.</li>
+    <li><b>Security groups</b> are firewall rules saying which machines can talk to which ports. Snowflake <b>network policies</b> similarly restrict which IP addresses can log in.</li>
+    <li>A <b>secrets manager</b> stores API keys and passwords encrypted. Airflow and containers fetch them at runtime.</li>
+    <li><b>Cost:</b> pay per use, egress fees, idle servers and clusters. Tag every resource (<code>team=data</code>, <code>pipeline=nightly</code>) so the bill can be split by owner.</li>
+  </ul>
+
+  <h3>Brewly's cloud picture</h3>
+  <div class="flow">
+    <div class="nd st-src"><b>RDS Postgres</b><span>Private network</span></div>
+    <div class="nd st-ing"><b>Fivetran</b><span>Via SSH tunnel</span></div>
+    <div class="nd st-sto"><b>Snowflake</b><span>AWS, same region as S3</span></div>
+  </div>
+  <div class="flow">
+    <div class="nd st-ops"><b>MWAA (Airflow)</b><span>Schedules the run</span></div>
+    <div class="nd st-ing"><b>ECS Fargate container</b><span>IAM role; key from Secrets Manager</span></div>
+    <div class="nd st-sto"><b>S3 landing</b><span>Read by Snowflake via its IAM role</span></div>
+  </div>
+  <p class="cap">IAM roles connect every arrow, and CloudWatch collects the logs.</p>
+
+  <div class="kitchen"><b>In the kitchen</b>The cloud is renting a fully equipped commercial kitchen by the hour. IAM is the key-card system: each staff member's card opens only the doors their job needs.</div>
+
+  <h3>Common mistakes</h3>
+  <ul>
+    <li>Long-lived access keys in code, Git or Slack.</li>
+    <li>Wildcard policies: <code>"Action": "s3:*"</code> on <code>"Resource": "*"</code>.</li>
+    <li>Public buckets.</li>
+    <li>Storage and warehouse in different regions, which costs egress fees and adds latency.</li>
+    <li>Clusters and servers left running, and resources with no tags.</li>
+  </ul>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Cloud computing</dt><dd>Renting computing services over the internet and paying for what you use.</dd>
+    <dt>Region</dt><dd>A geographic area where a cloud provider runs data centres.</dd>
+    <dt>Availability zone</dt><dd>An isolated data centre within a region.</dd>
+    <dt>IAM</dt><dd>Identity and Access Management: who or what can do which actions on which resources.</dd>
+    <dt>IAM role</dt><dd>A set of permissions that a service or user assumes temporarily, with no long-lived keys.</dd>
+    <dt>IAM policy</dt><dd>A JSON document that allows or denies actions on resources.</dd>
+    <dt>ARN</dt><dd>Amazon Resource Name: the unique identifier of an AWS resource.</dd>
+    <dt>Serverless function</dt><dd>Code that runs on demand when an event happens, without managing servers (AWS Lambda).</dd>
+    <dt>Event-driven</dt><dd>Processing that starts automatically when something happens, such as a file arriving.</dd>
+    <dt>VPC</dt><dd>Virtual private cloud: your isolated private network inside a cloud provider.</dd>
+    <dt>Security group</dt><dd>Firewall rules controlling network traffic to cloud resources.</dd>
+    <dt>Secrets manager</dt><dd>A service that stores passwords and keys encrypted and hands them to authorised apps.</dd>
+    <dt>Egress</dt><dd>Data leaving a cloud region or provider, which is usually charged.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Why should an ingestion container use an IAM role rather than an access key?</li>
+      <li>Read the policy above: what can Snowflake do, and what can't it do?</li>
+      <li>Why put the S3 bucket and the Snowflake account in the same region?</li>
+      <li>What are the Azure and Google Cloud equivalents of S3 and of managed Airflow?
+        <details class="hint"><summary>Hint</summary><p>The comparison table has both rows.</p></details></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= PART 10 ================= -->
+<section class="chapter" id="ch-sqlpatterns" data-num="23" data-part="Part 10 · Thinking like a senior engineer" data-short="Advanced SQL patterns" data-stage="tra">
+  <p class="ch-num">Chapter 23 · Thinking like a senior engineer</p>
+  <h2>Advanced SQL patterns: nine shapes behind most interview questions</h2>
+  <p class="lede">Most "hard" SQL questions are one of a few patterns in disguise. Once you can recognise the pattern from the wording, the query almost writes itself. This chapter teaches you to spot the pattern, not memorise answers.</p>
+  <div class="ba">
+    <div><b>Before this</b>SQL essentials and window functions (Chapter 5), and dbt models (Chapter 11).</div>
+    <div class="now"><b>This chapter</b>Nine reusable patterns: latest row, top N, running totals, previous row, streaks, sessions, pivots, filling missing days and "never happened".</div>
+    <div><b>After this</b>Chapter 24: patterns at the pipeline level, such as re-runs, backfills and late data.</div>
+  </div>
+
+  <h3>First, how to read the question</h3>
+  <p>Under pressure, people jump straight to typing SQL. Slow the first minute down with <b>R.E.A.D.</b>, the same framework as the Snowflake handbook:</p>
+  <ol class="steps">
+    <li><b>Restate</b> the question in your own words: "So for each customer, you want their most recent order?"</li>
+    <li><b>Examine the data:</b> what is one row in the input (its <b>grain</b>), and what should one row of the output be? Picture three or four sample rows, including an awkward one with a null, a tie or a duplicate.</li>
+    <li><b>Approach in words</b> before code: "First rank orders per customer by date, then keep rank 1."</li>
+    <li><b>Do it and check:</b> write the query in small CTEs, then run your awkward sample row through it in your head.</li>
+  </ol>
+
+  <h3>Clue words: which pattern is this?</h3>
+  <div class="tw"><table>
+    <tr><th>If the question says…</th><th>The pattern</th><th>Main tool</th></tr>
+    <tr><td>latest, most recent, current, remove duplicates</td><td>1. Latest row per key</td><td><code>ROW_NUMBER()</code> + <code>QUALIFY</code></td></tr>
+    <tr><td>top 3 per, best in each, highest per</td><td>2. Top N per group</td><td><code>DENSE_RANK()</code> or <code>ROW_NUMBER()</code></td></tr>
+    <tr><td>running, cumulative, so far, rolling, 7-day average</td><td>3. Running totals and moving averages</td><td><code>SUM()</code> / <code>AVG() OVER (… ROWS …)</code></td></tr>
+    <tr><td>previous, next, since last, change from</td><td>4. Compare with the previous row</td><td><code>LAG()</code> / <code>LEAD()</code></td></tr>
+    <tr><td>consecutive, streak, in a row</td><td>5. Gaps and islands</td><td>Date minus <code>ROW_NUMBER()</code></td></tr>
+    <tr><td>session, visit, inactivity</td><td>6. Sessionization</td><td><code>LAG()</code> + running <code>SUM()</code></td></tr>
+    <tr><td>as columns, side by side, per status</td><td>7. Pivot</td><td><code>COUNT_IF</code> / <code>SUM(CASE …)</code></td></tr>
+    <tr><td>every day including zeros, missing days</td><td>8. Date spine</td><td><code>GENERATOR</code> + <code>LEFT JOIN</code></td></tr>
+    <tr><td>never, without, haven't, missing from</td><td>9. Anti-join</td><td><code>NOT EXISTS</code></td></tr>
+  </table></div>
+
+  <div class="note"><b>A quick reminder about window functions</b><p>A <b>window function</b> calculates across a group of related rows <i>without</i> collapsing them into one row the way <code>GROUP BY</code> does. <code>PARTITION BY</code> says which rows belong together (like a group), and <code>ORDER BY</code> inside <code>OVER (…)</code> says their order within that group.</p></div>
+
+  <h3>Pattern 1: the latest row per key (deduplication)</h3>
+  <p><b>The situation:</b> the supplier's daily price file is appended into <code>raw.files.product_prices</code>, so each product has many rows. You want the current price per product.</p>
+<pre><code class="language-sql">SELECT product_id, price, updated_at
+FROM raw.files.product_prices
+QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY product_id                    -- (1)
+          ORDER BY updated_at DESC, _loaded_at DESC  -- (2)
+        ) = 1;                                       -- (3)</code></pre>
+  <ol class="steps">
+    <li>Number the rows separately for each product.</li>
+    <li>Newest first. The second column is a <b>tiebreaker</b>: if two rows have the same <code>updated_at</code>, the one loaded last wins. Without a tiebreaker, the "winner" can change from run to run.</li>
+    <li><b>QUALIFY</b> filters on a window function's result, the way <code>HAVING</code> filters on an aggregate. It exists in Snowflake, BigQuery and Databricks. In Postgres or SQL Server, put the <code>ROW_NUMBER()</code> in a CTE and filter with <code>WHERE rn = 1</code>.</li>
+  </ol>
+  <p>The three ranking functions treat ties differently. For scores of 100, 90, 90 and 80:</p>
+  <div class="tw"><table>
+    <tr><th>Score</th><th>ROW_NUMBER</th><th>RANK</th><th>DENSE_RANK</th></tr>
+    <tr><td>100</td><td>1</td><td>1</td><td>1</td></tr>
+    <tr><td>90</td><td>2</td><td>2</td><td>2</td></tr>
+    <tr><td>90</td><td>3</td><td>2</td><td>2</td></tr>
+    <tr><td>80</td><td>4</td><td>4</td><td>3</td></tr>
+  </table></div>
+  <p><code>ROW_NUMBER</code> always gives unique numbers, so use it to keep exactly one row. <code>RANK</code> leaves gaps after ties; <code>DENSE_RANK</code> doesn't.</p>
+
+  <h3>Pattern 2: top N per group</h3>
+  <p><b>The question:</b> "Show the top 3 products by revenue in each city."</p>
+<pre><code class="language-sql">WITH product_city AS (                          -- (1) aggregate first
+    SELECT c.city, o.product_id, SUM(o.order_total) AS revenue
+    FROM stg_orders o
+    JOIN stg_customers c ON c.customer_id = o.customer_id
+    GROUP BY c.city, o.product_id
+)
+SELECT city, product_id, revenue
+FROM product_city
+QUALIFY DENSE_RANK() OVER (PARTITION BY city ORDER BY revenue DESC) &lt;= 3   -- (2)
+ORDER BY city, revenue DESC;</code></pre>
+  <ol class="steps">
+    <li>Get to the right grain first, one row per city and product, and only then rank. Ranking raw order rows is a common mistake.</li>
+    <li>With <code>DENSE_RANK</code>, two products tied for third both appear, so you may get more than 3 rows. That's a question to ask the interviewer: "If there's a tie, should I return both?"</li>
+  </ol>
+
+  <h3>Pattern 3: running totals and moving averages</h3>
+<pre><code class="language-sql">WITH daily AS (
+    SELECT order_date, SUM(amount_paid) AS revenue
+    FROM fct_orders
+    GROUP BY order_date
+)
+SELECT
+    order_date,
+    revenue,
+    SUM(revenue) OVER (ORDER BY order_date
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total,   -- (1)
+    AVG(revenue) OVER (ORDER BY order_date
+        ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)         AS avg_7_day        -- (2)
+FROM daily
+ORDER BY order_date;</code></pre>
+  <ol class="steps">
+    <li>The <b>window frame</b> (<code>ROWS BETWEEN …</code>) says which rows to include: everything from the first row up to this one. Write the frame explicitly. The default frame when there's an <code>ORDER BY</code> is a <code>RANGE</code> frame, which treats tied dates as one step and can surprise you.</li>
+    <li>This row plus the 6 before it makes 7 rows. <b>The trap:</b> <code>ROWS</code> counts rows, not days. If a day had no orders it's missing from <code>daily</code>, so "7 rows" quietly covers 8 or more days. Fill the missing days first with a date spine (Pattern 8).</li>
+  </ol>
+
+  <h3>Pattern 4: compare with the previous row</h3>
+  <p><b>The question:</b> "For each order, how many days since that customer's previous order?"</p>
+<pre><code class="language-sql">SELECT
+    customer_id,
+    order_id,
+    order_date,
+    LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS prev_order_date,
+    DATEDIFF(day,
+             LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date, order_id),
+             order_date) AS days_since_prev
+FROM fct_orders;</code></pre>
+  <p><code>LAG</code> reads a value from the previous row in the window, and <code>LEAD</code> reads from the next one. A customer's first order has no previous row, so it gets <code>NULL</code>. Say what that means aloud ("NULL means first order") rather than hiding it.</p>
+
+  <h3>Pattern 5: gaps and islands (streaks)</h3>
+  <p><b>The question:</b> "Find every stretch of 2 or more consecutive days when a product was out of stock." The table <code>daily_stock(product_id, stock_date, units_on_hand)</code> has one row per product per day.</p>
+  <p><b>The trick:</b> number the stockout days 1, 2, 3… and subtract that number from the date. Days in an unbroken run all produce the <i>same</i> result, so that result works as a group id for the streak. Here is one product:</p>
+  <div class="tw"><table>
+    <tr><th>Stockout date</th><th>Row number</th><th>Date minus row number</th><th>Island</th></tr>
+    <tr><td>Mar 3</td><td>1</td><td>Mar 2</td><td>A</td></tr>
+    <tr><td>Mar 4</td><td>2</td><td>Mar 2</td><td>A</td></tr>
+    <tr><td>Mar 5</td><td>3</td><td>Mar 2</td><td>A</td></tr>
+    <tr><td>Mar 8</td><td>4</td><td>Mar 4</td><td>B</td></tr>
+    <tr><td>Mar 9</td><td>5</td><td>Mar 4</td><td>B</td></tr>
+  </table></div>
+  <p>The gap on Mar 6–7 makes the result jump, which starts a new island: A is Mar 3–5 (3 days) and B is Mar 8–9 (2 days).</p>
+<pre><code class="language-sql">WITH stockout_days AS (
+    SELECT product_id, stock_date
+    FROM daily_stock
+    WHERE units_on_hand = 0                                        -- (1)
+),
+grouped AS (
+    SELECT
+        product_id,
+        stock_date,
+        DATEADD(day,
+                -ROW_NUMBER() OVER (PARTITION BY product_id ORDER BY stock_date),
+                stock_date) AS island_id                           -- (2)
+    FROM stockout_days
+)
+SELECT
+    product_id,
+    MIN(stock_date) AS stockout_start,
+    MAX(stock_date) AS stockout_end,
+    COUNT(*)        AS days_out                                    -- (3)
+FROM grouped
+GROUP BY product_id, island_id
+HAVING COUNT(*) &gt;= 2
+ORDER BY days_out DESC;</code></pre>
+  <ol class="steps">
+    <li>Keep only the days that matter (the "land").</li>
+    <li>Date minus row number gives the island id, exactly as in the table above.</li>
+    <li>Each island collapses to one row with its start, end and length.</li>
+  </ol>
+  <div class="warn"><b>This relies on one row per key per day</b><p>If a product had two rows for the same day, the row numbers would run ahead of the dates and break the islands. Remove duplicates first (Pattern 1), or use <code>DENSE_RANK()</code> in place of <code>ROW_NUMBER()</code>.</p></div>
+
+  <h3>Pattern 6: sessionization</h3>
+  <p><b>The question:</b> "Group website events into sessions, where a session ends after more than 30 minutes of inactivity."</p>
+<pre><code class="language-sql">WITH flagged AS (
+    SELECT
+        user_id,
+        event_id,
+        event_at,
+        CASE
+            WHEN LAG(event_at) OVER (PARTITION BY user_id ORDER BY event_at) IS NULL THEN 1
+            WHEN DATEDIFF(second,
+                          LAG(event_at) OVER (PARTITION BY user_id ORDER BY event_at),
+                          event_at) &gt; 30 * 60 THEN 1
+            ELSE 0
+        END AS is_new_session                                       -- (1)
+    FROM stg_web_events
+)
+SELECT
+    user_id,
+    event_id,
+    event_at,
+    SUM(is_new_session) OVER (PARTITION BY user_id ORDER BY event_at, event_id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS session_number  -- (2)
+FROM flagged;</code></pre>
+  <ol class="steps">
+    <li>Mark 1 wherever a new session starts: the user's first event, or a gap of more than 30 minutes. Compare in seconds. In Snowflake, <code>DATEDIFF(minute, …)</code> counts minute <i>boundaries</i> crossed, so 10:00:59 to 10:01:00 counts as 1 minute.</li>
+    <li>A running sum of those flags numbers the sessions 1, 2, 3… per user. "Flag the start, then running-sum the flags" is a pattern worth remembering on its own.</li>
+  </ol>
+
+  <h3>Pattern 7: pivot (rows into columns)</h3>
+<pre><code class="language-sql">SELECT
+    order_date,
+    COUNT(*)                                          AS orders,
+    COUNT_IF(order_status = 'shipped')                AS shipped,
+    COUNT_IF(order_status = 'cancelled')              AS cancelled,
+    SUM(CASE WHEN order_status = 'shipped'
+             THEN amount_paid ELSE 0 END)             AS shipped_revenue
+FROM fct_orders
+GROUP BY order_date
+ORDER BY order_date;</code></pre>
+  <p>This is <b>conditional aggregation</b>: each column aggregates only the rows that meet its condition. <code>COUNT_IF</code> is a Snowflake shortcut; <code>SUM(CASE WHEN … THEN 1 ELSE 0 END)</code> works in every database. Snowflake also has a <code>PIVOT</code> keyword, but the CASE version is easier to read and change.</p>
+
+  <h3>Pattern 8: a date spine (filling missing days)</h3>
+  <p>Days with no orders simply don't appear in <code>fct_orders</code>, so charts skip them and moving averages go wrong. A <b>date spine</b> is a table with one row for every date, and you join your data onto it.</p>
+<pre><code class="language-sql">WITH spine AS (
+    SELECT DATEADD(day,
+                   ROW_NUMBER() OVER (ORDER BY SEQ4()) - 1,
+                   '2026-01-01'::date) AS day                     -- (1)
+    FROM TABLE(GENERATOR(ROWCOUNT =&gt; 365))
+),
+daily AS (
+    SELECT order_date, SUM(amount_paid) AS revenue
+    FROM fct_orders
+    GROUP BY order_date
+)
+SELECT s.day, COALESCE(d.revenue, 0) AS revenue                   -- (2)
+FROM spine s
+LEFT JOIN daily d ON d.order_date = s.day
+ORDER BY s.day;</code></pre>
+  <ol class="steps">
+    <li><code>GENERATOR</code> makes 365 empty rows, and the row number turns them into 365 dates. <code>SEQ4()</code> alone can skip numbers, so it's wrapped in <code>ROW_NUMBER()</code> to get a gap-free 0, 1, 2…</li>
+    <li>The <code>LEFT JOIN</code> keeps every date. Days with no orders get <code>NULL</code>, which <code>COALESCE</code> turns into 0. In dbt, the <code>dbt_utils.date_spine</code> macro builds the spine for you, and many teams keep a permanent <code>dim_date</code> table.</li>
+  </ol>
+
+  <h3>Pattern 9: anti-join ("never happened")</h3>
+  <p><b>The question:</b> "Which customers have never placed an order?"</p>
+<pre><code class="language-sql">SELECT c.customer_id, c.email
+FROM stg_customers c
+WHERE NOT EXISTS (
+    SELECT 1 FROM stg_orders o
+    WHERE o.customer_id = c.customer_id
+);</code></pre>
+  <div class="warn"><b>The NOT IN trap</b><p><code>WHERE customer_id NOT IN (SELECT customer_id FROM stg_orders)</code> returns <i>no rows at all</i> if any <code>customer_id</code> in orders is <code>NULL</code>. Comparing with NULL gives "unknown", which is never true. Use <code>NOT EXISTS</code>, or a <code>LEFT JOIN</code> with <code>WHERE o.order_id IS NULL</code>.</p></div>
+
+  <div class="kitchen"><b>In the kitchen</b>An experienced chef doesn't learn 500 recipes. They learn the techniques (braise, emulsify, reduce) and recognise which one a dish needs. These nine patterns are your techniques; interview questions are the dishes.</div>
+
+  <h3>Where these patterns live in the pipeline</h3>
+  <ul>
+    <li><b>Pattern 1</b> is in nearly every staging model. Append-style loads (Chapter 7) and at-least-once streams (Chapter 15) create duplicates.</li>
+    <li><b>Patterns 3, 4 and 8</b> are in marts that Power BI reads (Chapter 14): trends, growth and "days since".</li>
+    <li><b>Patterns 5 and 6</b> turn raw events into business ideas, such as stockout periods and visits.</li>
+    <li><b>Pattern 9</b> is the logic behind relationship tests and "orphan" checks (Chapter 13).</li>
+  </ul>
+
+  <h3>Common mistakes</h3>
+  <ul>
+    <li>Ranking before aggregating, so you rank the wrong grain.</li>
+    <li>No tiebreaker in <code>ORDER BY</code>, so the results aren't deterministic.</li>
+    <li>Relying on the default window frame.</li>
+    <li>Moving averages over data with missing days.</li>
+    <li><code>NOT IN</code> on a column that can contain NULLs.</li>
+    <li>Typing before saying the approach out loud.</li>
+  </ul>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Grain</dt><dd>What exactly one row represents, for example one order or one product per day.</dd>
+    <dt>QUALIFY</dt><dd>A clause that filters rows on the result of a window function.</dd>
+    <dt>ROW_NUMBER</dt><dd>A window function giving each row in a partition a unique sequential number.</dd>
+    <dt>RANK</dt><dd>A window function where tied rows share a rank and the next rank is skipped.</dd>
+    <dt>DENSE_RANK</dt><dd>A window function where tied rows share a rank with no gaps afterwards.</dd>
+    <dt>Tiebreaker</dt><dd>An extra ORDER BY column that makes the ordering unique and repeatable.</dd>
+    <dt>Window frame</dt><dd>The set of rows a window function looks at for the current row, set with ROWS or RANGE BETWEEN.</dd>
+    <dt>LAG / LEAD</dt><dd>Window functions that read a value from the previous or next row.</dd>
+    <dt>Moving average</dt><dd>The average over a sliding window, such as the last 7 days.</dd>
+    <dt>Gaps and islands</dt><dd>A technique for finding unbroken runs ("islands") in ordered data.</dd>
+    <dt>Sessionization</dt><dd>Grouping events into sessions separated by periods of inactivity.</dd>
+    <dt>Conditional aggregation</dt><dd>Aggregates that count or sum only rows meeting a condition, used to pivot rows into columns.</dd>
+    <dt>Date spine</dt><dd>A table with one row per date, used to fill in days that have no data.</dd>
+    <dt>Anti-join</dt><dd>Returning rows from one table that have no match in another, usually with NOT EXISTS.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Which pattern is this, and why: "For each store, show the employee with the highest sales last month"?</li>
+      <li>You have <code>logins(user_id, login_date)</code>. Find users who logged in on 3 or more consecutive days. Say your approach before writing SQL.
+        <details class="hint"><summary>Hint</summary><p>It's Pattern 5. What could break the date-minus-row-number trick if a user logs in twice on the same day?</p></details></li>
+      <li>A teammate's 7-day moving average jumps strangely after public holidays. What's the likely cause, and how would you fix it?</li>
+      <li>Why does <code>NOT IN</code> sometimes return zero rows when you know some customers have no orders?</li>
+      <li>What's the difference between <code>RANK</code> and <code>DENSE_RANK</code>? When would the difference change your answer?
+        <details class="hint"><summary>Hint</summary><p>Think about a "top 3" question where two rows tie for second place.</p></details></li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-patterns" data-num="24" data-part="Part 10 · Thinking like a senior engineer" data-short="Pipeline design patterns" data-stage="ing tra ops">
+  <p class="ch-num">Chapter 24 · Thinking like a senior engineer</p>
+  <h2>Pipeline design patterns: re-runs, backfills, late data and failures</h2>
+  <p class="lede">Any pipeline works on a good day. What separates a junior from a senior engineer is designing for the bad days: the re-run, the missing week, the late file, the column that suddenly changes, and the 3 a.m. failure.</p>
+  <div class="ba">
+    <div><b>Before this</b>Ingestion (Chapter 7), dbt (Chapter 11), Airflow (Chapter 12) and data quality (Chapter 13).</div>
+    <div class="now"><b>This chapter</b>Patterns that keep pipelines correct when things go wrong: idempotency, logical dates, backfills, late data, quarantine, schema changes, retries and incident response.</div>
+    <div><b>After this</b>Chapter 25: making the same pipeline fast and cheap.</div>
+  </div>
+
+  <h3>1. Idempotency: safe to run twice</h3>
+  <p>A job is <b>idempotent</b> if running it twice gives the same result as running it once. It matters because jobs <i>will</i> be re-run: Airflow retries a failed task, someone clicks "clear", or a backfill replays last month.</p>
+  <p class="file">Not idempotent</p>
+<pre><code class="language-sql">INSERT INTO marts.daily_sales (order_date, revenue)
+SELECT order_date, SUM(amount_paid)
+FROM marts.fct_orders
+WHERE order_date = CURRENT_DATE - 1          -- the day before whenever it happens to run
+GROUP BY order_date;</code></pre>
+  <p>Two problems. Run it twice and yesterday's revenue appears twice. Run it late, after a failure over the weekend, and it calculates the wrong day, because <code>CURRENT_DATE</code> means "when the job ran", not "which day this run is for".</p>
+  <p class="file">Idempotent: replace exactly one day</p>
+<pre><code class="language-sql">BEGIN;                                                         -- (1)
+DELETE FROM marts.daily_sales WHERE order_date = '2026-03-14'; -- (2)
+INSERT INTO marts.daily_sales (order_date, revenue)
+SELECT order_date, SUM(amount_paid)
+FROM marts.fct_orders
+WHERE order_date = '2026-03-14'
+GROUP BY order_date;
+COMMIT;                                                        -- (3)</code></pre>
+  <ol class="steps">
+    <li>A <b>transaction</b> groups the statements so they succeed or fail together.</li>
+    <li>Delete the day's rows first, then rebuild them. Running it again deletes and rebuilds the same rows, so the result is identical.</li>
+    <li>Nobody ever sees the table halfway through, with the day deleted but not yet re-inserted.</li>
+  </ol>
+  <p>Other idempotent options: <code>MERGE</code> on a unique key (what dbt incremental models with <code>unique_key</code> do), or rebuilding the whole table (<code>CREATE OR REPLACE</code>, dbt's <code>table</code> materialization) when it's small enough.</p>
+
+  <h3>2. Parameterise by the logical date</h3>
+  <p>The fix for <code>CURRENT_DATE</code> is to tell each run which day it's for. Airflow gives every scheduled run a <b>logical date</b>, the date of the data interval it covers, available in templates as <code>{{ ds }}</code> (format <code>YYYY-MM-DD</code>).</p>
+<pre><code class="language-python">dbt_daily_sales = BashOperator(
+    task_id="dbt_daily_sales",
+    bash_command=(
+        "cd /opt/brewly_dbt &amp;&amp; "
+        "dbt build --select daily_sales --vars '{\"run_date\": \"{{ ds }}\"}'"   # (1)
+    ),
+)</code></pre>
+<pre><code class="language-sql">-- models/marts/daily_sales.sql
+{{ config(materialized='incremental', unique_key='order_date') }}       -- (2)
+
+select order_date, sum(amount_paid) as revenue
+from {{ ref('fct_orders') }}
+where order_date = '{{ var("run_date") }}'                               -- (3)
+group by order_date</code></pre>
+  <ol class="steps">
+    <li>Airflow fills in <code>{{ ds }}</code> (for example <code>2026-03-14</code>) and passes it to dbt as a variable.</li>
+    <li><code>unique_key='order_date'</code> makes dbt replace that day's row instead of adding a second one, so the model is idempotent.</li>
+    <li>The model processes exactly the day it's told to. Re-running March 14th next Tuesday still processes March 14th.</li>
+  </ol>
+
+  <h3>3. Backfills: re-processing the past</h3>
+  <p>A <b>backfill</b> re-runs a pipeline for past dates: after fixing a bug, adding a new column, or recovering from an outage. It's safe only if the pipeline is idempotent and parameterised by date. That's why patterns 1 and 2 come first.</p>
+<pre><code class="language-bash"># Airflow 2: run the DAG for each day in the range
+airflow dags backfill -s 2026-03-01 -e 2026-03-07 brewly_nightly
+
+# Airflow 3: backfills are created and run by the scheduler
+airflow backfill create --dag-id brewly_nightly --from-date 2026-03-01 --to-date 2026-03-07
+
+# dbt: rebuild an incremental model from scratch
+dbt build --select fct_page_views --full-refresh</code></pre>
+  <p>Before a big backfill, check three things: how much compute it will use (a year of daily runs is 365 runs), whether it should run in parallel or one day at a time, and who needs to know that numbers will change.</p>
+
+  <h3>4. Late-arriving data: the lookback window</h3>
+  <p>A customer browses the Brewly app on a train with no signal, and the app sends those events two days later. The incremental model from Chapter 11 only takes events newer than the latest one already loaded, so it skips these late events forever.</p>
+<pre><code class="language-sql">{{ config(materialized='incremental', unique_key='event_id') }}
+
+select event_id, user_id, event_type, event_at
+from {{ ref('stg_web_events') }}
+
+{% if is_incremental() %}
+  -- reprocess the last 3 days on every run, to catch late arrivals
+  where event_at &gt; (select dateadd(day, -3, max(event_at)) from {{ this }})
+{% endif %}</code></pre>
+  <p>The <b>lookback window</b> re-reads a few days on every run. Rows already loaded are matched on <code>unique_key</code> and updated, not duplicated. Choose the window from evidence: if 99.9% of events arrive within 2 days, 3 days is safe. Anything later than that needs a backfill. A longer window means more re-processing each night, so it's a correctness versus cost trade-off.</p>
+
+  <h3>5. Quarantine bad rows instead of failing everything</h3>
+  <p>One broken row shouldn't block a million good ones, but it shouldn't vanish silently either. Send bad rows to a <b>quarantine table</b> (also called a <b>dead-letter table</b>) with the reason, and keep going.</p>
+<pre><code class="language-sql">-- models/staging/stg_charges_rejected.sql
+select
+    *,
+    case
+        when order_id is null then 'missing order_id'
+        when amount is null   then 'missing amount'
+        when amount &lt; 0       then 'negative amount'
+    end                 as reject_reason,
+    current_timestamp() as rejected_at
+from {{ source('stripe', 'charges') }}
+where order_id is null or amount is null or amount &lt; 0</code></pre>
+  <p><code>stg_charges</code> uses the opposite filter, so every row goes to exactly one of the two models. Then add a test that <b>warns</b> when a few rows are rejected and <b>fails</b> when a lot are, since that usually means the source changed. Streaming has the same idea: Kafka consumers send unreadable messages to a dead-letter topic (Chapter 15).</p>
+
+  <h3>6. Schema changes</h3>
+  <p>Sources change shape without warning: a new column, a renamed column, a type change. This is called <b>schema drift</b>, and the way you handle it is <b>schema evolution</b>.</p>
+  <ul>
+    <li><b>New columns:</b> Fivetran adds them to raw tables automatically. dbt incremental models can follow with <code>on_schema_change='append_new_columns'</code>. The default, <code>ignore</code>, silently leaves them out.</li>
+    <li><b>Renamed or removed columns:</b> breaking changes. Staging models are your shock absorber: fix the rename in one staging model and everything downstream keeps working.</li>
+    <li><b>Protect your consumers:</b> a dbt <b>model contract</b> (<code>contract: {enforced: true}</code> with column names and types in YAML) makes the build fail if a mart's shape would change, before Power BI finds out.</li>
+  </ul>
+
+  <h3>7. Retries with exponential backoff</h3>
+  <p>Some failures are temporary: a network blip, or an API saying "too many requests". Retrying immediately makes it worse, so wait longer each time. That's <b>exponential backoff</b>: 2, 4, 8, 16 seconds, plus a little randomness (<b>jitter</b>) so many workers don't all retry at the same moment.</p>
+<pre><code class="language-python">import random
+import time
+import requests
+
+RETRYABLE = {429, 500, 502, 503, 504}                       # (1)
+
+def get_with_retry(url, attempts=5, **kwargs):
+    for attempt in range(1, attempts + 1):
+        try:
+            resp = requests.get(url, timeout=30, **kwargs)
+        except (requests.ConnectionError, requests.Timeout):
+            resp = None                                     # (2)
+        if resp is not None and resp.status_code not in RETRYABLE:
+            resp.raise_for_status()                         # (3)
+            return resp
+        if attempt == attempts:
+            raise RuntimeError(f"gave up on {url} after {attempts} attempts")   # (4)
+        time.sleep(2 ** attempt + random.random())          # (5)</code></pre>
+  <ol class="steps">
+    <li>429 means "slow down" and 5xx means the server had a problem. Both are worth retrying.</li>
+    <li>A connection error or timeout is also temporary, so we try again.</li>
+    <li>Anything else either succeeded (return it) or is a permanent error, like 401 "wrong API key" or 404 "not found". Retrying those just wastes time, so raise immediately.</li>
+    <li>After the last attempt, fail loudly so Airflow marks the task failed and alerts someone.</li>
+    <li>Wait 2, 4, 8, 16 seconds, plus up to 1 second of jitter. Some APIs send a <code>Retry-After</code> header saying exactly how long to wait; respect it when it's there.</li>
+  </ol>
+  <p>Airflow adds a second layer at the task level: <code>retries=3</code>, <code>retry_delay</code> and <code>retry_exponential_backoff=True</code>. Retries are only safe because the task is idempotent, so the patterns support each other.</p>
+
+  <h3>8. When it breaks anyway: incident response</h3>
+  <p>An <b>incident</b> is any event that makes data wrong, late or unavailable for its users.</p>
+  <div class="flow">
+    <div class="nd st-ops"><b>Detect</b><span>Alert, failed test, or a user message</span></div>
+    <div class="nd st-ops"><b>Assess</b><span>Which tables, reports and people are affected?</span></div>
+    <div class="nd st-ops"><b>Communicate</b><span>"Revenue dashboard is stale; next update 10:00"</span></div>
+    <div class="nd st-ops"><b>Mitigate</b><span>Stop the damage: pause the refresh, roll back</span></div>
+    <div class="nd st-ops"><b>Fix and backfill</b><span>Root cause, then re-run the affected dates</span></div>
+    <div class="nd st-ops"><b>Postmortem</b><span>Blameless: what failed, and what prevents a repeat</span></div>
+  </div>
+  <p>Notice that <b>communicate</b> comes before the fix. Stakeholders forgive a delay they were told about far more readily than a wrong number they found themselves. A <b>blameless postmortem</b> focuses on the system ("why did no test catch this?"), not on who made the mistake.</p>
+  <p>Teams describe reliability with three related terms:</p>
+  <ul>
+    <li><b>SLI</b> (service level indicator): what you measure, for example the time the marts finish each night.</li>
+    <li><b>SLO</b> (service level objective): your internal target for it, for example "marts ready by 07:00 on 99% of days".</li>
+    <li><b>SLA</b> (service level agreement): a promise made to users, sometimes with consequences if missed. Keep the SLO stricter than the SLA so you have a safety margin.</li>
+  </ul>
+
+  <h3>Choosing a load pattern</h3>
+  <div class="tw"><table>
+    <tr><th>Pattern</th><th>How it works</th><th>Good for</th><th>Watch out for</th></tr>
+    <tr><td>Full refresh</td><td>Rebuild everything each run</td><td>Small tables, dimensions</td><td>Cost and run time as data grows</td></tr>
+    <tr><td>Append</td><td>Add new rows only</td><td>Immutable events and logs</td><td>Duplicates on re-runs; needs dedupe</td></tr>
+    <tr><td>Upsert (MERGE)</td><td>Insert new rows, update changed ones by key</td><td>Facts that change, such as order status</td><td>Needs a reliable unique key</td></tr>
+    <tr><td>Delete + insert a partition</td><td>Replace one date at a time</td><td>Daily aggregates, backfills</td><td>Must be one transaction</td></tr>
+    <tr><td>SCD Type 2 (snapshot)</td><td>Keep every version with valid-from and valid-to</td><td>History of dimensions (Chapter 10)</td><td>Table grows; queries need "current" filters</td></tr>
+  </table></div>
+
+  <div class="kitchen"><b>In the kitchen</b>A well-run kitchen expects bad days. Recipes give the same dish however many times they're followed (idempotent). Late deliveries still get logged against the right day (logical date). Spoiled ingredients go to a labelled bin, not into the soup (quarantine). And when a dish goes out wrong, the head chef tells the dining room first, then fixes the process (incident response).</div>
+
+  <h3>Common mistakes</h3>
+  <ul>
+    <li><code>CURRENT_DATE</code> inside transformation logic.</li>
+    <li>Plain <code>INSERT</code> jobs that duplicate on retry.</li>
+    <li>Incremental models with no lookback, so late data is lost forever.</li>
+    <li>Filtering bad rows out silently with no record of them.</li>
+    <li>Retrying permanent errors, or retrying with no wait between attempts.</li>
+    <li>Fixing an incident silently, so users don't know which numbers to distrust.</li>
+  </ul>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Idempotent</dt><dd>Gives the same result whether it runs once or many times.</dd>
+    <dt>Transaction</dt><dd>A group of database statements that succeed or fail together.</dd>
+    <dt>Logical date</dt><dd>The date of the data a pipeline run is responsible for, as opposed to when it actually ran. Airflow exposes it as {{ ds }}.</dd>
+    <dt>Backfill</dt><dd>Running a pipeline for past dates to fill in or correct historical data.</dd>
+    <dt>Late-arriving data</dt><dd>Records that reach the warehouse after the period they belong to has already been processed.</dd>
+    <dt>Lookback window</dt><dd>Extra recent days an incremental job re-processes each run to catch late data.</dd>
+    <dt>Quarantine table</dt><dd>A table that holds rejected rows with the reason they failed (also called a dead-letter table).</dd>
+    <dt>Schema drift</dt><dd>Unexpected changes to a source's columns or types.</dd>
+    <dt>Model contract</dt><dd>A dbt setting that enforces a model's column names and types, failing the build if they change.</dd>
+    <dt>Exponential backoff</dt><dd>Waiting longer after each failed retry: 2, 4, 8 seconds, and so on.</dd>
+    <dt>Jitter</dt><dd>Random extra delay added to retries so many clients don't retry at the same moment.</dd>
+    <dt>Incident</dt><dd>Any event that makes data wrong, late or unavailable to its users.</dd>
+    <dt>Blameless postmortem</dt><dd>A written review after an incident that focuses on fixing the system, not blaming people.</dd>
+    <dt>SLO</dt><dd>Service level objective: an internal reliability target, such as "ready by 07:00 on 99% of days".</dd>
+    <dt>SLA</dt><dd>Service level agreement: a reliability promise made to users or customers.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Explain idempotency to a non-engineer in one or two sentences, with an example.</li>
+      <li>The nightly job failed Friday to Sunday. On Monday you re-run it three times. What goes wrong if the SQL uses <code>CURRENT_DATE - 1</code>?</li>
+      <li>How would you choose the length of a lookback window? What do you trade off?
+        <details class="hint"><summary>Hint</summary><p>What evidence would tell you how late events usually arrive? What does each extra day cost?</p></details></li>
+      <li>Why shouldn't the retry function retry a 401 error?</li>
+      <li>The revenue dashboard showed double revenue for two hours this morning. Walk through your first 30 minutes.
+        <details class="hint"><summary>Hint</summary><p>Use the incident flow. Who do you tell, and when, relative to finding the cause?</p></details></li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-perf" data-num="25" data-part="Part 10 · Thinking like a senior engineer" data-short="Performance and cost" data-stage="sto tra ser">
+  <p class="ch-num">Chapter 25 · Thinking like a senior engineer</p>
+  <h2>Performance and cost across the whole pipeline</h2>
+  <p class="lede">In the cloud, slow and expensive are usually the same problem: Snowflake bills every second a warehouse runs, so a query that runs 10 times longer costs 10 times more. This chapter gives you one way of thinking that works at every stage.</p>
+  <div class="ba">
+    <div><b>Before this</b>Snowflake (Chapter 9), dbt (Chapter 11), Spark (Chapter 16), and the cost basics in Chapter 18.</div>
+    <div class="now"><b>This chapter</b>Four principles, how to find what's slow, and the specific fixes at each stage: Snowflake, dbt, Spark, ingestion and Power BI.</div>
+    <div><b>After this</b>Chapter 26: putting everything together in a system design interview.</div>
+  </div>
+
+  <h3>Four principles that cover almost every fix</h3>
+  <div class="tw"><table>
+    <tr><th>Principle</th><th>What it means</th><th>Examples</th></tr>
+    <tr><td><b>Read less</b></td><td>Only touch the data you need</td><td>Filters that allow pruning, selecting only needed columns, incremental models, partition filters in Spark</td></tr>
+    <tr><td><b>Move less</b></td><td>Avoid shuffling data between machines or onto disk</td><td>Aggregate before joining, broadcast small tables, avoid spilling, keep storage and compute in one region</td></tr>
+    <tr><td><b>Do work once</b></td><td>Don't recompute what hasn't changed</td><td>Incremental models, materialising logic that many models reuse, the result cache, Power BI Import</td></tr>
+    <tr><td><b>Right-size</b></td><td>Match compute to the job</td><td>Warehouse size, auto-suspend, separate warehouses per workload, multi-cluster for many users</td></tr>
+  </table></div>
+
+  <h3>Snowflake: micro-partitions and pruning</h3>
+  <p>Snowflake automatically splits every table into <b>micro-partitions</b>, small chunks of roughly 50–500 MB of uncompressed data. For each chunk it records the minimum and maximum value of every column. When your filter can't match a chunk's range, Snowflake skips it without reading it. That skipping is called <b>pruning</b>, and it's the single biggest performance lever in Snowflake.</p>
+  <p class="file">Harder to prune</p>
+<pre><code class="language-sql">SELECT SUM(amount_paid)
+FROM marts.fct_orders
+WHERE TO_CHAR(order_date, 'YYYY-MM') = '2026-03';    -- the column is wrapped in a function</code></pre>
+  <p class="file">Prunes well</p>
+<pre><code class="language-sql">SELECT SUM(amount_paid)
+FROM marts.fct_orders
+WHERE order_date &gt;= '2026-03-01'
+  AND order_date &lt;  '2026-04-01';                   -- a plain range on the raw column</code></pre>
+  <p>Both return the same number. The second compares the raw column directly with the stored min and max values, so Snowflake can skip every chunk outside March. Wrapping a column in a function often stops it from using those values. Check the result in the <b>query profile</b>: compare <i>Partitions scanned</i> with <i>Partitions total</i>.</p>
+  <p>Pruning works best when rows with similar values sit in the same chunks. Data loaded day by day is naturally grouped by date. For very large tables filtered on a column the data isn't naturally sorted by, you can set a <b>clustering key</b>:</p>
+<pre><code class="language-sql">ALTER TABLE marts.fct_page_views CLUSTER BY (event_date);</code></pre>
+  <p>Snowflake then reorganises the table in the background, which costs credits. It's worth it only for big tables (hundreds of gigabytes and up) that are queried often with the same filter and currently prune badly. It's not a default for every table.</p>
+
+  <h3>Reading the query profile</h3>
+  <p>The <b>query profile</b> is Snowflake's diagram of how a query ran, step by step, with time and row counts. These signals point straight to the fix:</p>
+  <div class="tw"><table>
+    <tr><th>What you see</th><th>What it means</th><th>What to try</th></tr>
+    <tr><td>Partitions scanned close to partitions total</td><td>No pruning: reading the whole table</td><td>Filter on the raw column; check clustering</td></tr>
+    <tr><td>Bytes spilled to local or remote storage</td><td>The warehouse ran out of memory and used disk (<b>spilling</b>)</td><td>Reduce data earlier (filter, aggregate), or use a bigger warehouse</td></tr>
+    <tr><td>A join outputs far more rows than it receives</td><td>An <b>exploding join</b>: duplicate keys multiply rows</td><td>Check the grain; aggregate or dedupe before joining</td></tr>
+    <tr><td>Long queued time before the query starts</td><td>Too many queries for the warehouse at once</td><td>Multi-cluster warehouse, or separate warehouses per workload</td></tr>
+    <tr><td>Most time in one huge sort or window step</td><td>Sorting far more data than needed</td><td>Filter first; avoid <code>ORDER BY</code> in intermediate models</td></tr>
+  </table></div>
+
+  <h3>The exploding join: slow <i>and</i> wrong</h3>
+<pre><code class="language-sql">-- Order 1042 has two charges: one failed attempt, then a success.
+SELECT o.order_id, o.order_total, c.amount
+FROM stg_orders o
+JOIN stg_charges c ON c.order_id = o.order_id;
+-- Order 1042 now appears twice, so SUM(o.order_total) counts its $38 twice.</code></pre>
+  <p>Joining two tables at different grains multiplies rows. That makes queries slower and numbers wrong. The fix is what <code>fct_orders</code> does in Chapter 11: aggregate charges to one row per order <i>first</i>, then join. A dbt <code>unique</code> test on <code>fct_orders.order_id</code> catches this if it ever comes back.</p>
+
+  <h3>Scale up or scale out?</h3>
+  <ul>
+    <li><b>Scale up</b> (a bigger warehouse) when <b>one query</b> is slow, especially if it spills. Each size doubles the compute and the cost per hour. A query that spilled can finish more than twice as fast on the next size up, so it may even cost less.</li>
+    <li><b>Scale out</b> (a multi-cluster warehouse, an Enterprise edition feature) when <b>many queries are queueing</b>, for example 200 analysts at 9 a.m. A bigger single warehouse doesn't fix queueing nearly as well as adding clusters.</li>
+    <li>This distinction comes up in interviews a lot: size is for <i>complexity</i>, clusters are for <i>concurrency</i>.</li>
+  </ul>
+
+  <h3>Finding what's expensive</h3>
+<pre><code class="language-sql">SELECT query_id,
+       warehouse_name,
+       user_name,
+       total_elapsed_time / 1000               AS seconds,
+       bytes_scanned / POWER(1024, 3)          AS gb_scanned,
+       partitions_scanned,
+       partitions_total,
+       bytes_spilled_to_remote_storage
+FROM snowflake.account_usage.query_history
+WHERE start_time &gt;= DATEADD(day, -7, CURRENT_TIMESTAMP())
+ORDER BY total_elapsed_time DESC
+LIMIT 20;</code></pre>
+  <p>The 20 slowest queries of the last week. Usually a handful of queries cause most of the cost, so fix those first. <code>ACCOUNT_USAGE</code> views can lag by up to about 45 minutes.</p>
+
+  <h3>dbt</h3>
+  <ul>
+    <li><b>Find the slow models:</b> <code>target/run_results.json</code> records each model's run time, and dbt Cloud shows it as a chart.</li>
+    <li><b>Big, growing fact tables</b> should be incremental with a lookback (Chapter 24), not rebuilt every night.</li>
+    <li><b>Long chains of views</b> recompute everything on every query. Materialise heavily used marts as tables.</li>
+    <li><b>Logic reused by many models:</b> build it once as a table. An <code>ephemeral</code> model is pasted into every model that uses it, so it's recomputed each time.</li>
+    <li><b>Parallelism and CI:</b> <code>threads</code> in <code>profiles.yml</code> runs independent models at the same time, and slim CI (<code>state:modified+</code>, Chapter 17) builds only what changed.</li>
+  </ul>
+
+  <h3>Spark</h3>
+<pre><code class="language-python">from pyspark.sql import functions as F
+
+page_views = (spark.read.parquet("s3://brewly-lake/silver/page_views/")
+              .filter(F.col("dt") &gt;= "2026-03-01"))                         # (1)
+pages_dim = spark.read.parquet("s3://brewly-lake/silver/dim_pages/")         # a few thousand rows
+
+joined = page_views.join(F.broadcast(pages_dim), on="page_id", how="left")   # (2)
+
+(joined.repartition(32)                                                      # (3)
+       .write.mode("overwrite")
+       .parquet("s3://brewly-lake/gold/page_views_enriched/"))</code></pre>
+  <ol class="steps">
+    <li>Filter on the partition column (<code>dt</code> folders, Chapter 8) so Spark only reads the folders it needs: partition pruning.</li>
+    <li>A <b>broadcast join</b> sends a copy of the small table to every machine, so the big table never has to be shuffled across the network. Spark does this automatically for tables under about 10 MB; the hint forces it.</li>
+    <li>Control the number of output files. Thousands of tiny files (the <b>small files problem</b>) make every later read slow. Lakehouse tables can be compacted with commands like Delta's <code>OPTIMIZE</code>.</li>
+  </ol>
+  <p><b>Data skew</b> is when one key has far more rows than the others. For example, one bot <code>user_id</code> has 40% of all events, so one machine does most of the work while the rest wait. Spark's adaptive query execution (on by default in recent versions) can split skewed partitions. Otherwise, filter the outlier or "salt" the key.</p>
+
+  <h3>Ingestion</h3>
+  <ul>
+    <li><b>File size:</b> for <code>COPY INTO</code> and Snowpipe, files of roughly 100–250 MB compressed load most efficiently. Millions of tiny files add overhead; one giant file can't be loaded in parallel.</li>
+    <li><b>File format:</b> Parquet is columnar, compressed and typed, so it's smaller and faster than CSV or JSON for large data.</li>
+    <li><b>Extract incrementally:</b> CDC and watermarks (Chapter 7) instead of full dumps every night. Fivetran bills on monthly active rows, so syncing only changes also saves money.</li>
+  </ul>
+
+  <h3>Power BI</h3>
+  <ul>
+    <li><b>Import</b> is fastest for users, because visuals read Power BI's compressed in-memory copy.</li>
+    <li><b>Remove columns nobody uses</b>, especially <b>high-cardinality</b> ones with many unique values, like IDs and exact timestamps. They compress badly and bloat the model.</li>
+    <li><b>Star schema</b> (Chapter 10): Power BI is designed for it and DAX runs fastest on it.</li>
+    <li><b>Incremental refresh</b> reloads only recent partitions, such as the last 7 days, instead of years of history every night.</li>
+    <li><b>DirectQuery</b> sends a query to Snowflake for every visual on every click. Use it only where you need live data, and give it its own warehouse so you can see and cap its cost.</li>
+  </ul>
+
+  <h3>A tuning routine you can say in an interview</h3>
+  <ol class="steps">
+    <li><b>Measure:</b> find what's actually slow or expensive (query history, dbt run times, Spark UI). Don't guess.</li>
+    <li><b>Find the top contributors:</b> usually a few queries or models cause most of the cost.</li>
+    <li><b>Read the profile:</b> pruning? spilling? exploding join? queueing?</li>
+    <li><b>Change one thing</b> and measure again, so you know what helped.</li>
+    <li><b>Add guardrails:</b> resource monitors, query timeouts (<code>STATEMENT_TIMEOUT_IN_SECONDS</code>), and alerts on cost per day.</li>
+  </ol>
+
+  <h3>Worked example: the nightly run that tripled</h3>
+  <p><i>(Illustrative numbers.)</i> Brewly's nightly dbt run grew from 20 minutes to 70 over six months, and the CEO's dashboard was now late.</p>
+  <ol class="steps">
+    <li><b>Measure:</b> <code>run_results.json</code> shows <code>fct_page_views</code> takes 48 of the 70 minutes.</li>
+    <li><b>Diagnose:</b> it's a <code>table</code> model, rebuilt from two years of events (about 3 billion rows) every night, though only yesterday's events are new. The profile shows a full scan plus spilling to remote storage.</li>
+    <li><b>Fix:</b> make it incremental with a 3-day lookback and <code>unique_key='event_id'</code>. Most dashboards filter on <code>event_date</code>, so add a clustering key on it.</li>
+    <li><b>Result:</b> the model drops to about 6 minutes and the run to about 25. Then add a dbt test on row counts and an alert if the run passes 40 minutes.</li>
+  </ol>
+  <p>Notice the shape of the story: <b>symptom → measurement → cause → fix → result with numbers → guardrail</b>. That shape is exactly what interviewers want when they ask "tell me about a time you improved performance."</p>
+
+  <div class="note"><b>Going deeper</b><p>Your <a href="https://claude.ai/artifact/AiHdaXWX5WQphApA3CqF1h">Snowflake DE Handbook</a> covers the query profile, caching, cost controls and search optimization in interview depth (Topics 11–14).</p></div>
+
+  <div class="kitchen"><b>In the kitchen</b>A slow kitchen rarely needs more chefs first. It needs prep done once in the morning instead of for every order (do work once), ingredients stored next to the station that uses them (move less), and only what the dish needs pulled from the fridge (read less). Then, if the queue is still long, add a second line (scale out).</div>
+
+  <h3>Common mistakes</h3>
+  <ul>
+    <li>Sizing up the warehouse before reading the query profile.</li>
+    <li>Wrapping filter columns in functions.</li>
+    <li>Adding clustering keys to small tables.</li>
+    <li><code>SELECT *</code> in marts and Power BI models.</li>
+    <li>Rebuilding huge tables every night.</li>
+    <li>Making several changes at once, so you don't know which one helped.</li>
+  </ul>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Micro-partition</dt><dd>Snowflake's automatic storage chunk (roughly 50–500 MB uncompressed), with min and max values recorded for each column.</dd>
+    <dt>Pruning</dt><dd>Skipping chunks of data that can't match a query's filter, so they're never read.</dd>
+    <dt>Clustering key</dt><dd>A column or columns Snowflake keeps a large table organised by, to improve pruning.</dd>
+    <dt>Query profile</dt><dd>Snowflake's step-by-step diagram of how a query ran, with time and row counts per step.</dd>
+    <dt>Spilling</dt><dd>When a warehouse runs out of memory and writes intermediate data to disk, which is much slower.</dd>
+    <dt>Exploding join</dt><dd>A join that multiplies rows because keys are duplicated on one or both sides (also called fan-out).</dd>
+    <dt>Scale up</dt><dd>Using a bigger warehouse or machine to make a single heavy job faster.</dd>
+    <dt>Scale out</dt><dd>Adding more clusters or machines to handle more jobs at the same time.</dd>
+    <dt>Multi-cluster warehouse</dt><dd>A Snowflake warehouse that adds clusters automatically when queries start queueing.</dd>
+    <dt>Broadcast join</dt><dd>A Spark join that copies a small table to every machine to avoid shuffling the big one.</dd>
+    <dt>Data skew</dt><dd>An uneven spread of data where a few keys hold most of the rows, overloading some workers.</dd>
+    <dt>Small files problem</dt><dd>Too many tiny files, which makes reading slow because of per-file overhead.</dd>
+    <dt>High cardinality</dt><dd>A column with many unique values, such as IDs or exact timestamps.</dd>
+    <dt>Incremental refresh</dt><dd>A Power BI feature that refreshes only recent partitions of a table.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Explain pruning to someone who has never heard of micro-partitions.</li>
+      <li>The query profile shows heavy spilling to remote storage. What are two different ways to fix it?</li>
+      <li>At 9 a.m. dashboards are slow, but each query is fast once it starts. Bigger warehouse or multi-cluster? Why?
+        <details class="hint"><summary>Hint</summary><p>Look at the difference between queued time and execution time.</p></details></li>
+      <li>Revenue doubled after someone added a join to the payments table. What happened, and how would a test have caught it?</li>
+      <li>Tell the "nightly run that tripled" story in your own words in under 90 seconds, using the symptom → result shape.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="chapter" id="ch-design" data-num="26" data-part="Part 10 · Thinking like a senior engineer" data-short="System design interviews" data-stage="all">
+  <p class="ch-num">Chapter 26 · Thinking like a senior engineer</p>
+  <h2>System design interviews: designing a pipeline out loud</h2>
+  <p class="lede">"Design a data platform for…" is the question where everything in this handbook comes together. There's no single right answer. The interviewer is watching <i>how you think</i>: whether you ask good questions, make reasoned choices and see trade-offs.</p>
+  <div class="ba">
+    <div><b>Before this</b>Every stage, tool and pattern in Chapters 1–25.</div>
+    <div class="now"><b>This chapter</b>A step-by-step method, quick estimates, a fully worked Brewly design, trade-offs, and how to talk about your own projects.</div>
+    <div><b>After this</b>Practice: pick a prompt below and answer it out loud. I'll play the interviewer.</div>
+  </div>
+
+  <h3>The 7-step method (for a 45-minute interview)</h3>
+  <div class="tw"><table>
+    <tr><th>Step</th><th>What you do</th><th>Time</th></tr>
+    <tr><td>1. Clarify</td><td>Ask about users, decisions, freshness, volume, sources and constraints. Write down assumptions.</td><td>5–8 min</td></tr>
+    <tr><td>2. Estimate</td><td>Rough numbers: rows per day, size per year, peak rate.</td><td>2–3 min</td></tr>
+    <tr><td>3. Sketch end to end</td><td>One simple flow: sources → ingest → store → transform → serve.</td><td>5 min</td></tr>
+    <tr><td>4. Go stage by stage</td><td>For each stage, the tool you'd use and <i>why</i>, and what you rejected.</td><td>10–15 min</td></tr>
+    <tr><td>5. Reliability and quality</td><td>Failures, re-runs, late data, tests, monitoring, backfills (Chapter 24).</td><td>5 min</td></tr>
+    <tr><td>6. Security, governance and cost</td><td>PII, access, cost drivers and controls (Chapter 18).</td><td>3–5 min</td></tr>
+    <tr><td>7. Trade-offs and next steps</td><td>What you'd change at 10 times the scale, and what you'd build first.</td><td>3–5 min</td></tr>
+  </table></div>
+
+  <h3>Step 1: the clarifying questions</h3>
+  <p>Every answer changes the design, which is why you ask before drawing anything.</p>
+  <ul>
+    <li><b>Who uses it, and for what decision?</b> A finance report needs exact numbers; a marketing trend can be approximate.</li>
+    <li><b>How fresh must it be?</b> Seconds, minutes, hourly or daily? This decides batch versus streaming more than anything else.</li>
+    <li><b>How much data, and how fast is it growing?</b></li>
+    <li><b>Where does the data come from?</b> A database (CDC), APIs, files or events? Do we own the source?</li>
+    <li><b>Do we need history?</b> For example, the customer's city at the time of each order (SCD Type 2, Chapter 10).</li>
+    <li><b>Is there sensitive data?</b> PII, payment data, data residency rules.</li>
+    <li><b>What already exists?</b> The current stack, team skills, budget.</li>
+  </ul>
+  <p>The first three are about what the business needs, called <b>functional requirements</b>. Freshness, scale, reliability, security and cost are <b>non-functional requirements</b>: not what the system does, but how well it must do it.</p>
+
+  <h3>Step 2: back-of-envelope estimates</h3>
+  <p>A <b>back-of-envelope estimate</b> is a quick, rounded calculation to get the order of magnitude right. You're not after precision; you're checking whether this is megabytes or petabytes.</p>
+  <div class="tw"><table>
+    <tr><th>Quantity</th><th>Working</th><th>Result</th></tr>
+    <tr><td>Events per day</td><td>Given</td><td>400,000</td></tr>
+    <tr><td>Size per day</td><td>400,000 × 1 KB</td><td>≈ 400 MB</td></tr>
+    <tr><td>Size per year</td><td>400 MB × 365</td><td>≈ 146 GB raw, much less once compressed</td></tr>
+    <tr><td>Average rate</td><td>400,000 ÷ 86,400 seconds</td><td>≈ 5 events per second</td></tr>
+    <tr><td>Peak rate</td><td>Assume 10 times the average</td><td>≈ 50 events per second</td></tr>
+  </table></div>
+  <p>The conclusion matters more than the numbers: <i>this is small</i>. Snowflake handles it easily, and a 50-node Spark cluster would be over-engineering. Saying that out loud scores points.</p>
+
+  <h3>Worked example: Brewly's live inventory and daily profit</h3>
+  <p><b>The prompt:</b> "Brewly now ships from 6 fulfilment centres. Operations managers want to see stock levels live, so they can reorder before running out. Finance wants a daily profit report by centre."</p>
+  <p><b>Clarifying answers</b> (from the interviewer): 6 centres and about 400 products. "Live" means within about 2 minutes. Stock levels sit in the shop's Postgres database, in an <code>inventory</code> table updated on every sale and delivery. Finance needs exact numbers by 07:00, reconciled with Stripe. Each manager should see only their own centre.</p>
+  <p><b>The key insight:</b> these are two different freshness needs, so use <b>two paths</b> instead of forcing one design to do both.</p>
+  <p class="file">The live path (minutes)</p>
+  <div class="flow">
+    <div class="nd st-src"><b>Postgres</b><span>inventory table</span></div>
+    <div class="nd st-ing"><b>Debezium (CDC)</b><span>Reads every change from the database log</span></div>
+    <div class="nd st-ing"><b>Kafka</b><span>Topic: inventory_<wbr>changes</span></div>
+    <div class="nd st-sto"><b>Snowpipe Streaming</b><span>Via the Snowflake Kafka connector</span></div>
+    <div class="nd st-tra"><b>Dynamic table</b><span>Latest stock per centre and product</span></div>
+    <div class="nd st-ser"><b>Live dashboard</b><span>DirectQuery, filtered by centre (RLS)</span></div>
+  </div>
+<pre><code class="language-sql">-- simplified: assumes the connector has landed message fields as columns
+CREATE OR REPLACE DYNAMIC TABLE analytics.live.stock_levels
+  TARGET_LAG = '1 minute'                        -- (1)
+  WAREHOUSE  = live_wh                           -- (2)
+AS
+SELECT centre_id, product_id, units_on_hand, updated_at
+FROM raw.cdc.inventory_changes
+QUALIFY ROW_NUMBER() OVER (PARTITION BY centre_id, product_id
+                           ORDER BY updated_at DESC) = 1;   -- (3)</code></pre>
+  <ol class="steps">
+    <li>Snowflake keeps the result at most about a minute behind its source.</li>
+    <li>A dedicated, X-Small warehouse, so the cost of "live" is visible on its own.</li>
+    <li>CDC delivers every version of every row, so this is Pattern 1 from Chapter 23: keep the latest row per centre and product.</li>
+  </ol>
+  <p class="file">The batch path (daily)</p>
+  <div class="flow">
+    <div class="nd st-src"><b>Postgres + Stripe</b><span>Orders, costs, payments</span></div>
+    <div class="nd st-ing"><b>Fivetran</b><span>01:00 sync</span></div>
+    <div class="nd st-tra"><b>dbt</b><span>staging → fct_orders → profit mart, with tests</span></div>
+    <div class="nd st-ser"><b>Power BI</b><span>Import refresh at 06:30</span></div>
+  </div>
+  <p class="cap">Airflow orchestrates the batch path: sync, then dbt build, then the Power BI refresh only if the tests pass.</p>
+  <p><b>Reliability:</b> the live path tolerates duplicates because the dynamic table keeps only the latest row, and an alert fires if the newest <code>updated_at</code> is more than 5 minutes old. The batch path is idempotent (incremental with <code>unique_key</code>), has freshness tests, and reconciles revenue against Stripe totals.</p>
+  <p><b>Security:</b> row-level security so each manager sees only their centre, and masking on customer emails.</p>
+  <p><b>Cost, and the trade-off to say out loud:</b> a 1-minute target lag keeps <code>live_wh</code> running nearly all day. An X-Small uses 1 credit per hour, so roughly 720 credits a month. "Would 5 or 10 minutes be enough? If so, the warehouse could suspend between refreshes and this cost drops a lot." Asking that is exactly the kind of thinking interviewers want.</p>
+  <p><b>At 10 times the scale:</b> the batch path barely changes. The live path might add Kafka partitions, and the dynamic table could move to incremental refresh on a larger warehouse.</p>
+
+  <h3>Common trade-offs to explain both sides of</h3>
+  <div class="tw"><table>
+    <tr><th>Choice</th><th>Option A</th><th>Option B</th><th>Decide with</th></tr>
+    <tr><td>Freshness</td><td>Batch: simple, cheap, easy to re-run</td><td>Streaming: fresh, but more parts and harder to debug</td><td>The decision the data supports: does anyone act within minutes?</td></tr>
+    <tr><td>Ingestion</td><td>Managed tool (Fivetran): fast to set up, paid per row</td><td>Custom code: flexible, cheap to run, yours to maintain</td><td>Number of sources, team size, whether a connector exists</td></tr>
+    <tr><td>Processing</td><td>Warehouse SQL (dbt): simple, one place</td><td>Spark or lakehouse: huge or unstructured data, ML</td><td>Data volume and type, team skills</td></tr>
+    <tr><td>Serving</td><td>Import: fast for users, data as of the last refresh</td><td>DirectQuery: live, but slower and pays per click</td><td>Freshness need and table size</td></tr>
+    <tr><td>Materialization</td><td>View: always current, recomputed on every read</td><td>Table or incremental: fast reads, needs refreshing</td><td>How often it's read versus how often it changes</td></tr>
+  </table></div>
+
+  <h3>What interviewers listen for, and red flags</h3>
+  <div class="tw"><table>
+    <tr><th>Strong signals</th><th>Red flags</th></tr>
+    <tr><td>Asks clarifying questions before designing</td><td>Jumps straight to naming tools</td></tr>
+    <tr><td>States assumptions and rough numbers</td><td>"Real-time everything" without asking if it's needed</td></tr>
+    <tr><td>Explains <i>why</i>, and what was rejected</td><td>A list of buzzwords with no reasons</td></tr>
+    <tr><td>Starts simple, then scales the design</td><td>Over-engineers a small problem</td></tr>
+    <tr><td>Covers failures, data quality and re-runs</td><td>Only describes the happy path</td></tr>
+    <tr><td>Checks in: "Should I go deeper on ingestion or serving?"</td><td>Designs silently for 10 minutes</td></tr>
+  </table></div>
+
+  <h3>The other design question: "Walk me through a pipeline you built"</h3>
+  <p>For 3–5 years of experience this is often the most important question in the whole interview. Use a fixed shape so you never ramble:</p>
+  <ol class="steps">
+    <li><b>Context</b> (1 sentence): the business and the problem. "Finance closed the month by hand from five spreadsheets."</li>
+    <li><b>Architecture</b> (draw it): sources → ingest → store → transform → serve → orchestration.</li>
+    <li><b>Your part:</b> what <i>you</i> designed or built, not "we".</li>
+    <li><b>A hard problem:</b> one real difficulty (late data, duplicates, a slow model) and how you solved it.</li>
+    <li><b>The result, with a number:</b> "Month-end close went from 4 days to 1."</li>
+    <li><b>What you'd change:</b> shows you reflect and keep learning.</li>
+  </ol>
+
+  <h3>Practice prompts (no solutions here: try them first)</h3>
+  <ol>
+    <li>A ride-hailing company needs to calculate drivers' daily payouts accurately, including trips adjusted after the fact.</li>
+    <li>An online shop wants clicks on product recommendations analysed within 5 minutes, to switch off bad recommendations quickly.</li>
+    <li>Migrate 200 nightly SQL scripts from an on-premise SQL Server to Snowflake and dbt without breaking any reports.</li>
+    <li>Marketing wants one customer view combining the app database, Salesforce and a support ticket tool.</li>
+    <li>10,000 coffee machines send a temperature reading every 10 seconds. Alert on failing machines and report monthly uptime.</li>
+  </ol>
+  <div class="note"><b>How to practise with me</b><p>Tell me which prompt you're attempting. I'll answer your clarifying questions as the interviewer, then give feedback on both your design and how you explained it.</p></div>
+
+  <div class="kitchen"><b>In the kitchen</b>Designing a restaurant isn't choosing the fanciest oven. You first ask how many guests, what menu, and how fast they need to be served. A café and a banquet hall need very different kitchens, and both can be right.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>System design interview</dt><dd>An open-ended interview where you design a system out loud and explain your trade-offs.</dd>
+    <dt>Functional requirement</dt><dd>What a system must do, for example "show daily profit by centre".</dd>
+    <dt>Non-functional requirement</dt><dd>How well a system must do it: freshness, scale, reliability, security, cost.</dd>
+    <dt>Back-of-envelope estimate</dt><dd>A quick, rounded calculation to find the rough size of a problem.</dd>
+    <dt>Throughput</dt><dd>How much data a system processes per unit of time, such as events per second.</dd>
+    <dt>Debezium</dt><dd>An open-source CDC tool that reads a database's change log and publishes each change to Kafka.</dd>
+    <dt>Target lag</dt><dd>How far behind its sources a Snowflake dynamic table is allowed to be.</dd>
+    <dt>Trade-off</dt><dd>A choice where gaining one benefit costs another, such as freshness versus cost.</dd>
+    <dt>Assumption</dt><dd>Something you decide to treat as true so you can proceed, stated out loud in an interview.</dd>
+  </dl>
+
+  <div class="check">
+    <h3>Check your understanding</h3>
+    <ol>
+      <li>Name four clarifying questions you'd ask before designing anything, and how each answer could change the design.</li>
+      <li>Estimate storage for 2 million events a day at 2 KB each over 3 years. Say your working out loud.
+        <details class="hint"><summary>Hint</summary><p>Start with the size per day, then per year. Round freely.</p></details></li>
+      <li>Why does the worked example use two paths instead of streaming everything?</li>
+      <li>Give an example where streaming is the <i>wrong</i> choice, and explain why.</li>
+      <li>Tell the story of your own most recent pipeline using the six-step shape, in about 2 minutes.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ================= REFERENCE ================= -->
+<section class="chapter" id="ch-glossary" data-num="" data-part="Reference" data-short="Glossary" data-stage="all" data-track="0">
   <p class="ch-num">Reference</p>
   <h2>Glossary</h2>
   <p class="lede">Every key term from every chapter, in alphabetical order. Each entry links back to the chapter where it's explained. This list is built automatically from the chapters.</p>
