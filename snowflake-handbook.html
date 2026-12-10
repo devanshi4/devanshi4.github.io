@@ -91,6 +91,71 @@ mark{background:var(--mark);color:inherit}
   .bar{width:70px}
   header.top h1{font-size:.95rem}
 }
+/* teaching components */
+.lede{font-size:1.02rem;color:var(--muted);margin:2px 0 14px;max-width:75ch}
+.ba{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px;margin:0 0 14px}
+.ba>div{padding:10px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:.9rem;line-height:1.5}
+.ba .now{background:var(--accent-soft);border-color:var(--accent)}
+.ba b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.ba .now b{color:var(--accent)}
+.plain{border-left:4px solid var(--good);background:var(--good-soft);padding:10px 14px;border-radius:6px;margin:12px 0}
+.plain>b:first-child{display:block;margin-bottom:2px}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:2px 0 9px 36px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:1px;width:25px;height:25px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:.78rem;display:grid;place-items:center}
+dl.terms{display:grid;grid-template-columns:minmax(120px,210px) 1fr;border-top:1px solid var(--line);margin:8px 0}
+dl.terms dt,dl.terms dd{margin:0;padding:7px 10px;border-bottom:1px solid var(--line)}
+dl.terms dt{font-weight:600;background:var(--bg)}
+h4{font-size:.98rem;margin:18px 0 6px}
+.timeline{list-style:none;padding:0;margin:10px 0;border-top:1px solid var(--line)}
+.timeline>li{display:grid;grid-template-columns:62px 1fr;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.timeline .t{font-weight:700;font-variant-numeric:tabular-nums}
+.timeline p{margin:3px 0 0}
+.pill{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 8px;border-radius:99px;margin-right:6px;white-space:nowrap}
+.pill.res{background:var(--good-soft);color:var(--good)}
+.pill.meta{background:var(--accent-soft);color:var(--accent)}
+.pill.wh{background:var(--warn-soft);color:var(--warn)}
+.pill.cold{background:var(--line);color:var(--muted)}
+.ladder{list-style:none;padding:0;margin:14px 0;display:grid;gap:26px}
+.ladder>li{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.ladder .ask,.ladder .yes{padding:10px 12px;border-radius:8px;border:1px solid var(--line);font-size:.92rem;line-height:1.5}
+.ladder .ask{background:var(--panel);border-top:3px solid var(--accent)}
+.ladder .yes{background:var(--good-soft)}
+.ladder .ask b,.ladder .yes b{display:block}
+.ladder .arr{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.ladder>li:not(:last-child)::after{content:"no ↓";position:absolute;left:18px;bottom:-23px;font-size:.8rem;color:var(--muted)}
+.mp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.mp .p{padding:8px 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:.78rem;line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.mp .p b{display:block;font-family:system-ui,sans-serif;font-size:.85rem}
+.mp .p em{display:block;font-style:normal;font-family:system-ui,sans-serif;font-size:.75rem;margin-top:3px;color:var(--muted)}
+.mp .p.hit{border-color:var(--good);background:var(--good-soft)}
+.mp .p.hit em{color:var(--good);font-weight:700}
+.mp .p.skip{opacity:.55}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.cmp>div{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg)}
+.cmp h5{margin:0 0 6px;font-size:.9rem}
+.cmp .ln{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+.cmp .c{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.75rem;padding:2px 6px;border-radius:4px;background:var(--accent-soft)}
+.cmp .c.g{background:var(--good-soft)}.cmp .c.w{background:var(--warn-soft)}
+.cmp .c.new{outline:1px dashed var(--warn);background:var(--warn-soft)}
+.cmp p{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+.flowx{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:24px;margin:12px 0}
+.flowx>div{position:relative;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:9px 11px;background:var(--panel);font-size:.86rem;line-height:1.45}
+.flowx>div b{display:block;font-size:.92rem}
+.flowx>div span{color:var(--muted)}
+.flowx>div:not(:last-child)::after{content:"→";position:absolute;right:-18px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.flowx>div.g{border-top-color:var(--good)}.flowx>div.w{border-top-color:var(--warn)}.flowx>div.r{border-top-color:var(--bad)}
+@media (max-width:820px){
+  .ba,.cmp{grid-template-columns:1fr}
+  dl.terms{grid-template-columns:1fr}
+  dl.terms dt{border-bottom:0;padding-bottom:2px}
+  .ladder>li{grid-template-columns:1fr;gap:4px}
+  .ladder>li:not(:last-child)::after{left:auto;right:12px}
+  .mp{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .flowx{grid-auto-flow:row;gap:22px}
+  .flowx>div:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-20px;transform:translateX(-50%)}
+  .timeline>li{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -116,6 +181,7 @@ mark{background:var(--mark);color:inherit}
   <ul class="log">
     <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
     <li><b>Session 2 (6 Dec 2026):</b> Added notes for Phase 2 (Topics 5–10: loading &amp; pipelines) and Phase 3 (Topics 11–14: performance &amp; cost), plus two capstone scenarios. Exercises to be done together.</li>
+    <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. Added a "what to study next" note to the roadmap.</li>
   </ul>
 </section>
 
@@ -133,6 +199,15 @@ mark{background:var(--mark);color:inherit}
     <tr><td><b>5. Ecosystem</b></td><td>18. External &amp; Iceberg tables<br>19. UDFs, stored procedures &amp; Snowpark<br>20. dbt on Snowflake &amp; CI/CD</td><td>Modern-stack questions, often tied to your resume.</td></tr>
     <tr><td><b>6. SQL problem solving</b></td><td>21. Interview SQL patterns: window functions, QUALIFY, dedup, gaps &amp; islands, sessionization</td><td>Live coding rounds. Practised throughout, not just at the end.</td></tr>
     <tr><td><b>7. Mock interviews</b></td><td>Concept rounds, SQL rounds, design rounds</td><td>One question at a time, with feedback on content and delivery.</td></tr>
+  </table></div>
+  <p>Topic 21's SQL patterns are covered step by step in your Data Engineering Handbook, <a href="https://claude.ai/artifact/TLKHBaTnpemkRefuv45zew">Chapter 23: Advanced SQL patterns</a>.</p>
+  <h3>Beyond this handbook: what else to study</h3>
+  <p>You asked: "I have handbooks for dbt, AWS, Airflow and CI/CD, I'm comfortable with SQL and can do PySpark. What else should I focus on?" In priority order for a data engineering interview with 3–5 years' experience:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Priority</th><th>Topics</th></tr>
+    <tr><td><b>High:</b> asked about most</td><td>Data modeling (Kimball, star schema, SCD types, Data Vault) · Spark internals and performance tuning · Kafka and streaming (including Spark Structured Streaming) · Lakehouse table formats (Delta Lake, Apache Iceberg) · Databricks · Data pipeline system design · Data quality and observability</td></tr>
+    <tr><td><b>Medium:</b> sets you apart</td><td>Terraform · Docker and Kubernetes basics · Python engineering (OOP, pytest, packaging) · Data governance (catalogs, lineage, PII) · CDC tools (Debezium, Fivetran, AWS DMS) · Cost optimization across Snowflake, AWS and Spark</td></tr>
+    <tr><td><b>Good to have</b></td><td>A second cloud (Azure Data Factory and Synapse, or Google BigQuery) · Semantic layer and BI · Linux and shell scripting · Behavioural (STAR) stories about your own projects</td></tr>
   </table></div>
 </section>
 
@@ -201,11 +276,19 @@ mark{background:var(--mark);color:inherit}
 <!-- ===================================================== -->
 <section class="topic" id="t1" data-track="1" data-title="1. Architecture & virtual warehouses" data-phase="Phase 1 · Foundations">
   <h2>1. Architecture &amp; Virtual Warehouses</h2>
-  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-active">In progress</span>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Snowflake is a database split into three separate parts: where the data is kept, what does the work, and a "brain" that coordinates the two. Almost every interview answer about speed, cost or design comes down to which of these parts is doing the work.</p>
+  <div class="ba">
+    <div><b>Before this</b>Basic SQL, and the idea of a data warehouse: a database built for analysing data rather than for running an app.</div>
+    <div class="now"><b>This topic</b>The three layers, virtual warehouses (sizing, billing, scaling), what happens when you run a query, and the three caches.</div>
+    <div><b>After this</b>Topic 2: how the storage layer is organised into micro-partitions, and how Snowflake skips data it doesn't need.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Think of a big library. The books are kept once, on shelves in one building: that's <b>storage</b>. People do their work in reading rooms: those are <b>warehouses</b>. You can open as many reading rooms as you like, each with its own staff, and close them when nobody's using them. The front desk is <b>cloud services</b>: it checks your library card, knows exactly which shelf holds what, and keeps photocopies of answers it has already looked up.</div>
 
   <h3>What it is</h3>
-  <p>Snowflake splits a database into <b>three independent layers</b>:</p>
+  <p>Snowflake splits the database into <b>three independent layers</b>:</p>
   <svg class="diagram" viewBox="0 0 640 300" role="img" aria-label="Three-layer architecture: cloud services on top, several virtual warehouses in the middle, shared storage at the bottom">
     <rect class="layer" x="10" y="10" width="620" height="62" rx="8"/>
     <text x="24" y="36" font-weight="600">Cloud Services — "the brain"</text>
@@ -226,23 +309,58 @@ mark{background:var(--mark);color:inherit}
     <text x="24" y="244" font-weight="600">Storage — "the memory" (one shared copy of the data)</text>
     <text x="24" y="266" class="small">cloud object storage (S3 / Azure Blob / GCS) · columnar, compressed, immutable micro-partitions</text>
   </svg>
+  <h4>Storage: the memory</h4>
   <ul>
-    <li><b>Storage</b> — all table data lives once, in cloud object storage, as compressed columnar files called <i>micro-partitions</i>. You pay for TB stored.</li>
-    <li><b>Compute (virtual warehouses)</b> — clusters of machines that actually execute queries. You can have many; they all read the same storage. You pay credits per second while they run (60-second minimum each time one starts).</li>
-    <li><b>Cloud services</b> — the coordinator: authentication, parsing/optimising SQL, keeping metadata (which file holds which value ranges), managing transactions, and the result cache.</li>
+    <li>All table data lives in the cloud provider's <b>object storage</b>: S3 on AWS, Blob Storage on Azure, Cloud Storage on Google Cloud. Snowflake manages these files; you never see or touch them.</li>
+    <li>Each table is cut into many small files called <b>micro-partitions</b>. Inside each one, data is stored column by column and compressed. <a href="#t2">Topic 2</a> covers them in detail.</li>
+    <li>Micro-partitions are <b>immutable</b>: never edited in place. Changing one row writes a new version of its micro-partition. That's what makes Time Travel and cloning possible (<a href="#t4">Topic 4</a>).</li>
+    <li>You pay a monthly fee per terabyte stored, after compression.</li>
   </ul>
-  <p>Snowflake calls this <b>"multi-cluster, shared data"</b>: shared-disk style (one copy of data) + shared-nothing style (MPP compute clusters that each work independently).</p>
+  <h4>Compute: the muscle</h4>
+  <ul>
+    <li>A <b>virtual warehouse</b> is a cluster of servers (CPU, memory and fast local SSD disk) that runs your queries. Despite the name, it has nothing to do with "data warehouse": it's just compute.</li>
+    <li>You can create as many warehouses as you like. They all read the <i>same</i> storage, but they don't share CPU or memory, so a heavy job on one can never slow down another.</li>
+    <li>You pay in <b>credits</b> for every second a warehouse is running, with a minimum of 60 seconds each time it starts. A suspended warehouse costs nothing.</li>
+  </ul>
+  <h4>Cloud services: the brain</h4>
+  <ul>
+    <li>Always on, and run entirely by Snowflake. It handles <b>login</b> and checks what your role is allowed to see.</li>
+    <li>It <b>parses and optimises</b> SQL: it turns your query into a plan of steps for the warehouse.</li>
+    <li>It keeps <b>metadata</b> about every micro-partition (how many rows, and the smallest and largest value in each column). The optimiser uses this to skip files.</li>
+    <li>It manages <b>transactions</b>, so a reader never sees half-finished changes, and it stores the <b>result cache</b>.</li>
+    <li>It's only billed if its use in a day is more than 10% of that day's warehouse usage, which rarely happens.</li>
+  </ul>
+  <p>Snowflake describes this as <b>"multi-cluster, shared data"</b>. It combines the two classic designs:</p>
+  <ul>
+    <li>Like <b>shared-disk</b> systems, there's one central copy of the data, which keeps it simple.</li>
+    <li>Like <b>shared-nothing</b> systems (Teradata, classic Redshift), each warehouse is a set of servers working in parallel, each with its own local disk. That makes it fast.</li>
+    <li>Unlike shared-nothing, you never have to redistribute data across machines when you add compute.</li>
+  </ul>
 
   <h3>Why it exists</h3>
-  <p>In a traditional warehouse (Teradata, on-prem Oracle, older Redshift), storage and compute were tied to the same machines. That caused real pain:</p>
+  <p>In a traditional warehouse (Teradata, on-premise Oracle, older Redshift), storage and compute lived on the same machines. That caused real pain:</p>
   <ul>
-    <li>The 2 AM batch load and the 9 AM CEO dashboard <b>fought over the same CPUs</b>.</li>
-    <li>Needing more storage meant buying more compute too (and vice versa).</li>
-    <li>Scaling meant resizing/redistributing data — hours of downtime.</li>
+    <li>The 2 a.m. batch load and the 9 a.m. CEO dashboard <b>fought over the same CPUs</b>.</li>
+    <li>Needing more storage meant buying more compute too, and the other way round.</li>
+    <li>Scaling meant resizing the cluster and redistributing data: hours of downtime.</li>
+    <li>You paid for enough hardware to handle the busiest hour, all day, every day.</li>
   </ul>
-  <p>Separating them means: <b>scale compute without moving data, isolate workloads, and pay for compute only when it runs.</b></p>
+  <p>Separating the layers means you can <b>scale compute without moving data, isolate workloads from each other, and pay for compute only while it runs.</b></p>
 
-  <h3>How it works — warehouses in practice</h3>
+  <h3>What happens when you run a query</h3>
+  <p>Follow one query, <code>SELECT region, SUM(amount) FROM sales WHERE sale_ts &gt;= '2026-12-01' GROUP BY region;</code>, through the three layers:</p>
+  <ol class="steps">
+    <li><b>You send the SQL.</b> Your session has a <b>role</b>, which decides what you're allowed to read, and a <b>warehouse</b>, which decides what compute runs it.</li>
+    <li><b>Cloud services checks permissions.</b> If your role can't read <code>sales</code>, you get an error before any compute starts.</li>
+    <li><b>Cloud services checks the result cache.</b> Has exactly this query run in the last 24 hours, with <code>sales</code> unchanged since? If so, the saved answer comes straight back. No warehouse is used.</li>
+    <li><b>The optimiser plans the work using metadata.</b> It knows the earliest and latest <code>sale_ts</code> in every micro-partition, so it can rule out the files that can't hold December sales. This is <b>pruning</b> (<a href="#t2">Topic 2</a>). A few queries, such as <code>SELECT COUNT(*) FROM sales</code>, can be answered from metadata alone.</li>
+    <li><b>The warehouse runs the plan.</b> If it was suspended and <code>AUTO_RESUME</code> is on, it starts, usually within seconds. Its servers split the remaining micro-partitions between them. Each file is read from the server's local SSD if it's already there, otherwise fetched from remote storage.</li>
+    <li><b>The servers filter, join and aggregate in memory.</b> If memory runs out, they write temporary data to local disk, then to remote storage. This is <b>spilling</b>, and it's much slower (<a href="#t11">Topic 11</a>).</li>
+    <li><b>The result comes back to you</b> and is saved in the result cache for next time.</li>
+  </ol>
+  <div class="callout">Keep these seven steps in mind. Almost every performance or cost question is about one of them: permissions (2), caching (3 and 5), pruning (4), warehouse size and spilling (5–6).</div>
+
+  <h3>Virtual warehouses in practice</h3>
   <pre><code>CREATE WAREHOUSE etl_wh
   WAREHOUSE_SIZE      = 'LARGE'
   AUTO_SUSPEND        = 60      -- seconds idle before it shuts off
@@ -258,27 +376,97 @@ CREATE WAREHOUSE bi_wh
 
 ALTER WAREHOUSE etl_wh SET WAREHOUSE_SIZE = 'XLARGE';   -- scale UP, takes effect for new queries
 USE WAREHOUSE bi_wh;</code></pre>
+  <ol class="steps">
+    <li><code>etl_wh</code> is for big nightly jobs. <code>AUTO_SUSPEND = 60</code> switches it off after one idle minute, so you only pay while jobs run. <code>INITIALLY_SUSPENDED</code> stops it starting (and billing) the moment it's created.</li>
+    <li><code>bi_wh</code> serves dashboards. It's Small, because dashboard queries are light, but can grow to 4 clusters when many people use it at once. It waits 5 minutes before suspending, for a reason explained in the caches section below.</li>
+    <li><code>ALTER … SET WAREHOUSE_SIZE</code> changes the size. Queries already running finish on the old size; new queries use the new one.</li>
+    <li><code>USE WAREHOUSE</code> picks which warehouse your session's queries run on.</li>
+  </ol>
   <div class="table-wrap"><table>
     <tr><th>Size</th><th>XS</th><th>S</th><th>M</th><th>L</th><th>XL</th><th>2XL</th></tr>
     <tr><td>Credits / hour</td><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td></tr>
   </table></div>
-  <p>Each step up <b>doubles</b> compute and doubles the credit rate. If a query parallelises well, it finishes roughly twice as fast → often about the <i>same total cost</i>, just sooner.</p>
+  <h4>How billing works</h4>
+  <ul>
+    <li>You pay credits per second <b>while the warehouse is running</b>, including idle time before it auto-suspends.</li>
+    <li>Every time it starts, the first <b>60 seconds</b> are billed even if the query takes 5 seconds. After that it's per second.</li>
+    <li>Worked example: a Small warehouse (2 credits/hour) runs a job for 6 minutes, then waits 1 minute before suspending. That's 7 minutes of running time: 2 × 7 ÷ 60 ≈ 0.23 credits. What a credit costs in money depends on your Snowflake edition and region.</li>
+    <li>Each size up <b>doubles</b> the servers and the credits per hour. If the work splits evenly across servers, the query finishes in about half the time, so the cost is about the same, just sooner. If it doesn't split well, you pay double for little gain. Exercise E1.5 is about exactly that.</li>
+  </ul>
 
-  <h4>Scale up vs scale out — the key distinction</h4>
+  <h4>Scale up vs scale out: the key distinction</h4>
   <div class="table-wrap"><table>
     <tr><th></th><th>Scale UP (bigger size)</th><th>Scale OUT (multi-cluster)</th></tr>
     <tr><td>Fixes</td><td>One <b>heavy/complex</b> query is slow (big joins, spilling to disk)</td><td><b>Many</b> queries are queueing (concurrency)</td></tr>
     <tr><td>How</td><td><code>WAREHOUSE_SIZE</code></td><td><code>MIN/MAX_CLUSTER_COUNT</code> (Enterprise edition+)</td></tr>
     <tr><td>Example</td><td>Nightly 2-billion-row fact build</td><td>200 analysts open dashboards at 9 AM Monday</td></tr>
   </table></div>
+  <p>A <b>multi-cluster warehouse</b> is several identical clusters behind one name. Each cluster can only run so many queries at once; extra queries wait in a <b>queue</b>. When queries start queueing, Snowflake starts another cluster, up to <code>MAX_CLUSTER_COUNT</code>, and shuts the extras down when the rush is over. The <b>scaling policy</b> decides how eagerly it does this:</p>
+  <ul>
+    <li><b>Standard</b> starts a new cluster as soon as queries begin to queue. It favours speed.</li>
+    <li><b>Economy</b> only starts one if there's enough work to keep it busy for several minutes. It favours cost and accepts some queueing.</li>
+  </ul>
 
-  <h4>Three caches (a favourite interview topic)</h4>
+  <h3 id="t1-caches">The three caches (a favourite interview topic)</h3>
+  <p>"What are the three caches, and how are they different?" This was your question in Session 3, and interviewers ask it constantly. The trick is to stop thinking of them as three similar things. Each one remembers a different <i>kind</i> of thing, in a different layer.</p>
+  <p>A <b>cache</b> is a saved copy of something you already fetched or worked out, kept somewhere quicker to reach, so the next time is faster. Snowflake needs caches for two reasons:</p>
+  <ul>
+    <li>Storage is <b>remote</b>: data sits in S3, across a network from the warehouse, and fetching it is the slowest part of most queries.</li>
+    <li>Compute <b>costs money per second</b>, so not having to compute something at all is the biggest saving there is.</li>
+  </ul>
+
+  <h4>What each one remembers</h4>
+  <ul>
+    <li><b>Result cache: finished answers.</b> The final result of every query, kept in cloud services. In the library, it's a photocopy of an answer someone already looked up.</li>
+    <li><b>Metadata: facts about the stored files.</b> For each micro-partition: how many rows, and the smallest and largest value in every column, also kept in cloud services. It's the index at the back of the book: it tells you where things are and how much there is, without opening the pages.</li>
+    <li><b>Warehouse cache: copies of the raw data.</b> The micro-partitions a warehouse recently read, kept on that warehouse's own SSD and memory. It's the books you've already carried to your desk in the reading room.</li>
+  </ul>
+
+  <h4>The order Snowflake checks them</h4>
+  <ol class="ladder">
+    <li><div class="ask"><b>1. Result cache</b>Has exactly this query run in the last 24 hours, on data that hasn't changed since?</div><span class="arr">yes →</span><div class="yes"><b>Return the saved answer</b>No warehouse runs; no warehouse credits are used.</div></li>
+    <li><div class="ask"><b>2. Metadata</b>Can the answer be worked out from the facts about each file? For example <code>SELECT COUNT(*) FROM sales</code> or <code>SELECT MAX(sale_ts) FROM sales</code>.</div><span class="arr">yes →</span><div class="yes"><b>Answer from metadata</b>No table data is read at all.</div></li>
+    <li><div class="ask"><b>3. Run it on the warehouse</b>Metadata still helps by ruling out micro-partitions that can't match (pruning). For each one left: is it already on this warehouse's SSD?</div><span class="arr">yes →</span><div class="yes"><b>Read it locally (warehouse cache)</b>Much faster. If not, fetch it from remote storage and keep a copy for next time.</div></li>
+  </ol>
+
+  <h4>A morning on BI_WH, minute by minute</h4>
+  <p>Priya is an analyst. <code>BI_WH</code> has <code>AUTO_SUSPEND = 600</code> (10 minutes). Times are illustrative.</p>
+  <ul class="timeline">
+    <li><span class="t">08:55</span><div><span class="pill cold">Nothing cached</span>BI_WH is suspended, so its SSD is empty.</div></li>
+    <li><span class="t">09:00</span><div><span class="pill cold">Cold run</span><b>Priya runs the sales-by-region query</b> for December.<p>It's not in the result cache. The warehouse resumes and fetches the December micro-partitions from remote storage: 14 seconds. Afterwards the result is saved in the result cache, and those micro-partitions now sit on BI_WH's SSD.</p></div></li>
+    <li><span class="t">09:03</span><div><span class="pill res">Result cache</span><b>She refreshes the same dashboard tile.</b><p>Exactly the same SQL, and <code>sales</code> hasn't changed, so the saved answer comes back in 0.1 seconds. The warehouse does no work.</p></div></li>
+    <li><span class="t">09:06</span><div><span class="pill wh">Warehouse cache</span><b>She narrows the filter to 5–31 December.</b><p>Different SQL, so there's no saved answer. But every micro-partition it needs was read at 09:00 and is still on the SSD: 2 seconds.</p></div></li>
+    <li><span class="t">09:16</span><div><span class="pill cold">Cache lost</span><b>Nobody has used BI_WH for 10 minutes.</b><p>It auto-suspends, its servers are released, and the SSD copies are gone.</p></div></li>
+    <li><span class="t">09:30</span><div><span class="pill res">Result cache</span><b>She re-runs her 09:06 query.</b><p>The warehouse is suspended, but the result cache lives in cloud services, not in the warehouse. Same SQL, unchanged data: 0.1 seconds, and the warehouse doesn't even start.</p></div></li>
+    <li><span class="t">09:40</span><div><span class="pill cold">Cold run</span><b>She asks something new: sales by product.</b><p>No saved answer, and the SSD copies were lost at 09:16. The warehouse resumes cold and fetches from remote storage again: about 12 seconds.</p></div></li>
+  </ul>
+
+  <h4>Side by side</h4>
   <div class="table-wrap"><table>
-    <tr><th>Cache</th><th>Lives in</th><th>What it does</th><th>Gotcha</th></tr>
-    <tr><td><b>Result cache</b></td><td>Cloud services</td><td>Exact same query, underlying data unchanged → returns stored result, no warehouse needed. Kept 24h (extended on reuse, up to 31 days).</td><td>Query text must match; non-deterministic functions like <code>CURRENT_TIMESTAMP()</code> break it.</td></tr>
-    <tr><td><b>Metadata cache</b></td><td>Cloud services</td><td>Answers things like <code>COUNT(*)</code>, <code>MIN/MAX</code> of a column from micro-partition stats — no scanning.</td><td>Only for simple aggregates on the whole table.</td></tr>
-    <tr><td><b>Warehouse (local disk) cache</b></td><td>Each warehouse's SSD</td><td>Keeps recently read micro-partitions so repeat scans are faster.</td><td><b>Lost when the warehouse suspends.</b> Not shared across warehouses.</td></tr>
+    <tr><th></th><th>Result cache</th><th>Metadata</th><th>Warehouse cache</th></tr>
+    <tr><td><b>Remembers</b></td><td>Final query results</td><td>Facts about each micro-partition: row count, min and max per column, and more</td><td>Copies of micro-partitions (raw column data) recently read</td></tr>
+    <tr><td><b>Lives in</b></td><td>Cloud services</td><td>Cloud services</td><td>The warehouse's SSD and memory</td></tr>
+    <tr><td><b>Who benefits</b></td><td>Anyone running the identical query whose role can read the same tables, on any warehouse, even when it's suspended</td><td>Every query: it's also what makes pruning work</td><td>Only queries on that same warehouse, but <i>any</i> query that needs the same data</td></tr>
+    <tr><td><b>How long</b></td><td>24 hours, renewed each time it's reused, up to 31 days</td><td>Always kept up to date automatically</td><td>Until the warehouse suspends; old data is also pushed out as the disk fills</td></tr>
+    <tr><td><b>What stops it working</b></td><td>The table's data changes; the query text is different; the query uses functions like <code>CURRENT_TIMESTAMP()</code> or <code>RANDOM()</code>; reuse is switched off</td><td>Only simple questions (row counts, min, max) can be answered from it alone</td><td>The warehouse suspends; the query runs on a different warehouse</td></tr>
+    <tr><td><b>Cost when it helps</b></td><td>No warehouse credits</td><td>No data read</td><td>Warehouse still runs (and costs), but finishes faster</td></tr>
   </table></div>
+  <div class="callout warn"><b>Metadata isn't really a "cache".</b> The other two are temporary copies; metadata is always kept, as part of how Snowflake stores tables. Interviewers still call it the "metadata cache", so use the name, but showing you know the difference is a good sign.</div>
+
+  <h4>How to tell which one answered a query</h4>
+  <ul>
+    <li><b>Result cache:</b> the query profile shows a single <b>QUERY RESULT REUSE</b> step.</li>
+    <li><b>Metadata:</b> the profile shows a <b>METADATA-BASED RESULT</b> step.</li>
+    <li><b>Warehouse cache:</b> look at <b>Percentage scanned from cache</b> in the profile's statistics (also <code>percentage_scanned_from_cache</code> in query history).</li>
+  </ul>
+
+  <h4>Why this matters for real decisions</h4>
+  <ul>
+    <li><b>Auto-suspend is a trade-off.</b> Suspending quickly saves credits but throws away the warehouse cache. BI warehouses often wait 5–10 minutes so dashboard clicks stay fast; batch warehouses suspend after 60 seconds.</li>
+    <li><b>Send all dashboard users to one warehouse,</b> so they share one warm cache instead of warming several.</li>
+    <li><b>Keep dashboard SQL identical and deterministic,</b> with no <code>CURRENT_TIMESTAMP()</code>, so repeat views hit the result cache.</li>
+    <li><b>Benchmark honestly.</b> When testing whether a query got faster, switch the result cache off (<code>ALTER SESSION SET USE_CACHED_RESULT = FALSE</code>) and compare runs that are equally warm. <a href="#t12">Topic 12</a> covers this in depth.</li>
+  </ul>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -288,11 +476,38 @@ USE WAREHOUSE bi_wh;</code></pre>
     <li><b>Resource monitors</b> attached to warehouses to alert/suspend at credit quotas (covered in Topic 13).</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 2</b> explains the micro-partitions and metadata behind pruning (step 4).</li>
+    <li><b>Topic 4</b> builds on immutable micro-partitions: Time Travel and zero-copy cloning.</li>
+    <li><b>Topic 6</b> introduces <b>serverless</b> compute, which Snowflake runs for you instead of your warehouses.</li>
+    <li><b>Topics 11–13</b> use this topic's ideas to diagnose slow queries, caching and cost.</li>
+    <li><b>Topic 15</b> covers the roles checked in step 2.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>"Query is slow → make warehouse bigger."</b> First check the Query Profile: is it scanning far too many partitions (a pruning problem, fix the filter/clustering), spilling to disk (size up helps), or queueing (scale out, not up)?</div>
   <div class="callout bad"><b>One giant warehouse for everything.</b> No isolation, no cost visibility, and it's never idle so it never suspends.</div>
   <div class="callout warn"><b>AUTO_SUSPEND too low on BI warehouses</b> — saves a few credits but kills the local cache and adds resume latency. <b>Too high</b> — paying for idle minutes. It's a trade-off you should be able to discuss.</div>
   <div class="callout warn"><b>Forgetting the 60-second minimum</b> — many tiny queries that each wake a suspended warehouse are billed at least 1 minute each start.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Storage layer</dt><dd>Where all table data lives, once, in cloud object storage, as micro-partitions.</dd>
+    <dt>Virtual warehouse</dt><dd>A cluster of servers that runs queries. It's compute only, not a "data warehouse".</dd>
+    <dt>Cloud services layer</dt><dd>Snowflake's always-on coordinator: login, permissions, query planning, metadata, transactions and the result cache.</dd>
+    <dt>Credit</dt><dd>Snowflake's unit of compute billing. An X-Small warehouse uses 1 credit per hour, and each size up doubles it.</dd>
+    <dt>Auto-suspend / auto-resume</dt><dd>Settings that switch a warehouse off after a set number of idle seconds, and back on when a query arrives.</dd>
+    <dt>Scale up</dt><dd>Making a warehouse bigger to speed up heavy individual queries.</dd>
+    <dt>Scale out</dt><dd>Adding clusters (multi-cluster warehouse) so more queries can run at the same time.</dd>
+    <dt>Queueing</dt><dd>Queries waiting for a warehouse because it's already busy with others.</dd>
+    <dt>Scaling policy</dt><dd>Standard (add clusters quickly, favour speed) or Economy (add them reluctantly, favour cost).</dd>
+    <dt>Pruning</dt><dd>Skipping micro-partitions that can't contain matching rows, using metadata. See Topic 2.</dd>
+    <dt>Spilling</dt><dd>A warehouse running out of memory and writing temporary data to disk, which is much slower.</dd>
+    <dt>Result cache</dt><dd>Saved final results of queries, kept 24 hours in cloud services and reused when the same query runs on unchanged data.</dd>
+    <dt>Metadata</dt><dd>Facts Snowflake keeps about every micro-partition (row count, min and max per column), used for pruning and for answering simple aggregates.</dd>
+    <dt>Warehouse cache</dt><dd>Copies of recently read micro-partitions on a warehouse's local SSD. Lost when the warehouse suspends. Also called the local disk cache.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. Explain Snowflake's architecture.</summary><p>Use the 5-step framework. Hit: 3 layers, separation of storage &amp; compute, what each layer does, one real example of workload isolation, one trade-off (cost discipline). <i>Your practice answer will be recorded here.</i></p></details>
@@ -341,22 +556,577 @@ USE WAREHOUSE bi_wh;</code></pre>
 </section>
 
 <!-- ===================================================== -->
-<!-- Planned topics (filled in as we cover them) -->
 <section class="topic" id="t2" data-track="1" data-title="2. Micro-partitions, pruning & clustering" data-phase="Phase 1 · Foundations">
-  <h2>2. Micro-partitions, pruning &amp; clustering</h2>
-  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
-  <p><i>Coming next.</i></p>
+  <h2>2. Micro-partitions, Pruning &amp; Clustering</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Snowflake has no indexes. Instead it stores each table as thousands of small files and keeps notes about what's in each one, so a query can skip most of them. How well that skipping works decides how fast, and how cheap, most of your queries are.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 1: the storage layer, the metadata kept in cloud services, and the "pruning" step when a query runs.</div>
+    <div class="now"><b>This topic</b>What a micro-partition is, columnar storage, how pruning works, what clustering means, and when a clustering key is worth paying for.</div>
+    <div><b>After this</b>Topic 3: the kinds of tables and views those micro-partitions belong to. Topic 11 shows pruning in the query profile.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Picture an archive room with thousands of boxes of receipts. Every box has a label: "3–5 March, amounts $2 to $480". To find receipts from 4 March, you only open the boxes whose label covers 4 March. That's <b>pruning</b>. If receipts had been thrown into boxes at random, every label would say "1 January–31 December" and you'd have to open every box. <b>Clustering</b> means packing the boxes so each one covers a narrow range.</div>
+
+  <h3>What it is</h3>
+  <h4>Micro-partitions</h4>
+  <ul>
+    <li>Snowflake automatically splits every table into <b>micro-partitions</b>: files that each hold a group of rows, about 50–500 MB of data before compression (much smaller once compressed).</li>
+    <li>They're created <b>as data arrives</b>: each load or insert adds new micro-partitions in the order the rows came in. You don't choose their size or boundaries, and there's nothing to maintain.</li>
+    <li>They're <b>immutable</b>. Changing a row means writing a new micro-partition and retiring the old one (more on the cost of that below, and in <a href="#t4">Topic 4</a>).</li>
+  </ul>
+  <h4>Columnar storage inside each micro-partition</h4>
+  <p>Inside a micro-partition, data is stored <b>column by column</b>, not row by row. Here are the same three orders laid out both ways:</p>
+  <div class="cmp">
+    <div><h5>Row storage (like Postgres)</h5>
+      <div class="ln"><span class="c">1042</span><span class="c">Pune</span><span class="c">38.00</span><span class="c">2026-03-04</span></div>
+      <div class="ln"><span class="c">1043</span><span class="c">Delhi</span><span class="c">24.00</span><span class="c">2026-03-04</span></div>
+      <div class="ln"><span class="c">1044</span><span class="c">Pune</span><span class="c">51.50</span><span class="c">2026-03-05</span></div>
+      <p>Good for an app that reads or writes one whole order at a time.</p></div>
+    <div><h5>Column storage (Snowflake)</h5>
+      <div class="ln"><span class="c">1042</span><span class="c">1043</span><span class="c">1044</span></div>
+      <div class="ln"><span class="c g">Pune</span><span class="c g">Delhi</span><span class="c g">Pune</span></div>
+      <div class="ln"><span class="c w">38.00</span><span class="c w">24.00</span><span class="c w">51.50</span></div>
+      <div class="ln"><span class="c">2026-03-04</span><span class="c">2026-03-04</span><span class="c">2026-03-05</span></div>
+      <p>Good for analysis: a query that needs only <code>city</code> and <code>amount</code> reads just those two columns.</p></div>
+  </div>
+  <p>Two benefits follow. Queries <b>read only the columns they use</b> (selecting 3 columns of an 80-column table reads a small fraction of the data), and values in one column look alike, so they <b>compress</b> very well.</p>
+  <h4>Metadata about every micro-partition</h4>
+  <p>For each micro-partition, cloud services records the <b>range of values</b> (minimum and maximum) in every column, plus the number of distinct values, the number of nulls and the row count. These are the "labels on the boxes", and they're what makes pruning possible.</p>
+
+  <h3>Why it exists</h3>
+  <p>Traditional databases make lookups fast with structures you design and maintain yourself: indexes in Postgres, partitioning schemes in Oracle, sort and distribution keys in Redshift. On huge tables loaded all day, designing and maintaining those is a lot of work, and getting them wrong is expensive.</p>
+  <p>Snowflake's answer is automatic: small partitions plus metadata, so it can skip data <b>with no maintenance at all</b>, as long as the data is organised in a way that matches how you filter it.</p>
+
+  <h3>How pruning works, step by step</h3>
+  <p>A small <code>orders</code> table loaded once a day has six micro-partitions. Because each day's orders arrived together, each micro-partition covers a narrow range of dates:</p>
+  <p><code>SELECT SUM(amount) FROM orders WHERE order_date = '2026-03-04';</code></p>
+  <div class="mp">
+    <div class="p skip"><b>MP1</b>1–2 Mar<em>skipped</em></div>
+    <div class="p skip"><b>MP2</b>2–3 Mar<em>skipped</em></div>
+    <div class="p hit"><b>MP3</b>3–4 Mar<em>read</em></div>
+    <div class="p hit"><b>MP4</b>4–5 Mar<em>read</em></div>
+    <div class="p skip"><b>MP5</b>5–6 Mar<em>skipped</em></div>
+    <div class="p skip"><b>MP6</b>6–7 Mar<em>skipped</em></div>
+  </div>
+  <ol class="steps">
+    <li>Cloud services reads the metadata: the minimum and maximum <code>order_date</code> of each micro-partition.</li>
+    <li>4 March can only be in MP3 and MP4, because no other range includes it. The other four are <b>pruned</b>: never read at all.</li>
+    <li>The warehouse reads just the <code>order_date</code> and <code>amount</code> columns of MP3 and MP4, filters to 4 March and sums.</li>
+    <li>On a real table with 10,000 micro-partitions, a one-day filter might read 30. The query profile shows this as <b>Partitions scanned: 30, Partitions total: 10,000</b> (<a href="#t11">Topic 11</a>).</li>
+  </ol>
+  <p>Now filter the same table on a different column: <code>WHERE customer_id = 501</code>. Customers order on every day, so every micro-partition holds a wide spread of customer IDs:</p>
+  <div class="mp">
+    <div class="p hit"><b>MP1</b>id 3–99,870<em>must read</em></div>
+    <div class="p hit"><b>MP2</b>id 1–99,912<em>must read</em></div>
+    <div class="p hit"><b>MP3</b>id 8–99,640<em>must read</em></div>
+    <div class="p hit"><b>MP4</b>id 2–99,991<em>must read</em></div>
+    <div class="p hit"><b>MP5</b>id 5–99,703<em>must read</em></div>
+    <div class="p hit"><b>MP6</b>id 1–99,857<em>must read</em></div>
+  </div>
+  <p>Customer 501 could be in any of them, so nothing is pruned and the whole table is read. Same table, same metadata. The difference is <b>whether the rows are organised by the column you filter on</b>.</p>
+
+  <h3>Clustering: how well-organised a table is</h3>
+  <ul>
+    <li><b>Clustering</b> describes how well rows with similar values in a column sit together in the same micro-partitions.</li>
+    <li><b>Natural clustering:</b> tables loaded over time are automatically well clustered by date or timestamp, as in the first example. They're <i>not</i> clustered by customer, product or anything else.</li>
+    <li><b>Overlap</b> is when several micro-partitions' ranges include the same value. <b>Clustering depth</b> is how many micro-partitions overlap at a given value: a depth of 1–2 means pruning works well, and a depth close to the total number of micro-partitions means it barely works at all.</li>
+  </ul>
+  <h4>What stops pruning, even on a well-clustered column</h4>
+  <ul>
+    <li><b>Wrapping the column in a function:</b> <code>WHERE TO_CHAR(order_date, 'YYYY-MM') = '2026-03'</code>. Snowflake has min and max of <code>order_date</code>, not of that expression. Write a plain range instead: <code>WHERE order_date &gt;= '2026-03-01' AND order_date &lt; '2026-04-01'</code>.</li>
+    <li><b>A leading wildcard:</b> <code>LIKE 'abc%'</code> can use the min/max range, but <code>LIKE '%abc'</code> can't.</li>
+    <li><b>Filtering on a field inside JSON</b> that isn't stored as a proper column (<a href="#t7">Topic 7</a>).</li>
+    <li><b>Filtering on the other table in a join.</b> Snowflake can sometimes prune using join results while the query runs, but a direct filter on the big table is more reliable.</li>
+  </ul>
+
+  <h3>Clustering keys: organising a table on purpose</h3>
+  <p>If a very large table is mostly filtered on a column it isn't naturally ordered by, you can ask Snowflake to keep it organised by that column:</p>
+  <pre><code>ALTER TABLE events CLUSTER BY (TO_DATE(event_ts), event_type);          -- (1) (2)
+
+SELECT SYSTEM$CLUSTERING_INFORMATION('events',
+                                     '(TO_DATE(event_ts), event_type)');  -- (3)
+
+ALTER TABLE events SUSPEND RECLUSTER;                                    -- (4)
+ALTER TABLE events RESUME RECLUSTER;
+ALTER TABLE events DROP CLUSTERING KEY;</code></pre>
+  <ol class="steps">
+    <li>Defining a <b>clustering key</b> switches on <b>Automatic Clustering</b>: a serverless background service that rewrites micro-partitions so rows with similar key values end up together. You don't schedule it, but it's billed in credits for the rewriting it does.</li>
+    <li><code>TO_DATE(event_ts)</code> instead of <code>event_ts</code>: a raw timestamp has millions of distinct values (<b>high cardinality</b>), which makes keeping it sorted very expensive for little gain. Clustering by the day is cheap and matches how people filter.</li>
+    <li>This returns JSON describing how well the table is clustered on those columns: the total number of micro-partitions, the <code>average_overlaps</code>, the <code>average_depth</code>, and a histogram of depths. Lower depth is better.</li>
+    <li>You can pause and resume the background service (for example during a big backfill), or remove the key entirely.</li>
+  </ol>
+  <h4>When a clustering key is worth it</h4>
+  <ul>
+    <li>The table is <b>very large</b>: typically multiple terabytes. Small tables prune fine or scan quickly anyway.</li>
+    <li>Queries <b>consistently filter on the same columns</b>, and the query profile shows poor pruning on them.</li>
+    <li>The table is <b>read far more often than it changes</b>. Every change can make the service rewrite micro-partitions, so a table updated every few minutes can cost a lot to keep clustered.</li>
+    <li>Choose <b>low-to-medium cardinality</b> columns (dates rather than timestamps), at most 3–4 of them, usually with the lowest-cardinality column first.</li>
+  </ul>
+  <h4>Alternatives</h4>
+  <ul>
+    <li><b>Sort when loading:</b> for a table rebuilt in full, <code>INSERT … SELECT … ORDER BY</code> organises it once, for free. dbt's <code>cluster_by</code> config on Snowflake adds this sort and sets a clustering key.</li>
+    <li><b>Search optimization</b> for finding a few rows by a high-cardinality value, such as one <code>user_id</code> (<a href="#t14">Topic 14</a>).</li>
+  </ul>
+
+  <h3>The cost of changing rows</h3>
+  <p>Because micro-partitions are immutable, <code>UPDATE orders SET status = 'shipped' WHERE order_id = 1042</code> rewrites the <i>whole</i> micro-partition that holds order 1042, every row in it, not just one row. The old version is kept for Time Travel (<a href="#t4">Topic 4</a>). A thousand single-row updates spread across the table can rewrite a thousand micro-partitions. That's why Snowflake pipelines apply changes in <b>batches</b>, for example one <code>MERGE</code> per load (<a href="#t10">Topic 10</a>), rather than row by row.</p>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Fact tables are filtered by date almost everywhere: dashboards, dbt incremental models, ad-hoc queries. That works because loading over time clusters them by date naturally.</li>
+    <li>A multi-terabyte events table that's mostly queried by <code>event_date</code> and <code>event_type</code> gets a clustering key on <code>(TO_DATE(event_ts), event_type)</code>, and its clustering cost is reviewed monthly.</li>
+    <li>When a query is slow, the first number to check in the profile is <b>partitions scanned versus partitions total</b>.</li>
+    <li>Dashboard filters are designed around the columns the table is organised by.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> pruning is step 4 of a query's life, and metadata is one of the three "caches".</li>
+    <li><b>Topic 4:</b> immutable micro-partitions are what make Time Travel and cloning possible.</li>
+    <li><b>Topics 7 and 10:</b> JSON fields and MERGE both affect pruning and rewriting.</li>
+    <li><b>Topics 11, 13 and 14:</b> pruning in the query profile, the cost of Automatic Clustering, and search optimization for lookups.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Adding clustering keys to every table.</b> Small tables gain nothing, and you pay for the background rewriting.</div>
+  <div class="callout bad"><b>Clustering on a raw timestamp or an ID.</b> High cardinality makes it expensive to maintain. Use an expression like <code>TO_DATE(ts)</code>, or search optimization for ID lookups.</div>
+  <div class="callout warn"><b>Wrapping filter columns in functions</b>, then wondering why a date filter scans the whole table.</div>
+  <div class="callout warn"><b>Clustering a table that changes every few minutes.</b> The background service never finishes, and its cost can exceed the warehouse savings.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Micro-partition</dt><dd>A file holding a group of a table's rows (about 50–500 MB before compression), stored by column, created automatically and never edited in place.</dd>
+    <dt>Columnar storage</dt><dd>Storing data column by column, so queries read only the columns they use and data compresses well.</dd>
+    <dt>Immutable</dt><dd>Never changed once written. A change creates a new version instead.</dd>
+    <dt>Pruning</dt><dd>Skipping micro-partitions whose min/max metadata shows they can't contain matching rows.</dd>
+    <dt>Partitions scanned / total</dt><dd>Query profile figures showing how many micro-partitions were read out of how many exist.</dd>
+    <dt>Clustering</dt><dd>How well rows with similar values in a column are grouped into the same micro-partitions.</dd>
+    <dt>Natural clustering</dt><dd>The organisation a table gets from the order rows are loaded in, usually by date.</dd>
+    <dt>Clustering depth</dt><dd>How many micro-partitions overlap at a value. Lower means better pruning.</dd>
+    <dt>Clustering key</dt><dd>Columns or expressions you ask Snowflake to keep a table organised by.</dd>
+    <dt>Automatic Clustering</dt><dd>The serverless background service that rewrites micro-partitions to maintain a clustering key, billed in credits.</dd>
+    <dt>Cardinality</dt><dd>How many distinct values a column has. IDs and timestamps are high; dates and statuses are low.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. What is a micro-partition?</summary><p>Size, columnar layout, created automatically in load order, immutable, and the metadata kept about each one.</p></details>
+  <details><summary>Q2. Snowflake has no indexes. How does it find data quickly?</summary><p>Pruning with min/max metadata, reading only the needed columns, natural clustering, and clustering keys or search optimization when that isn't enough.</p></details>
+  <details><summary>Q3. When would you add a clustering key, and how would you choose the columns?</summary><p>Table size, consistent filter patterns, evidence of poor pruning, read versus change frequency, cardinality, and the ongoing cost.</p></details>
+  <details><summary>Q4. How do you check whether a table is well clustered?</summary><p><code>SYSTEM$CLUSTERING_INFORMATION</code> (depth and overlaps), and partitions scanned versus total in the query profile.</p></details>
+  <details><summary>Q5. A query filters on a date column but still scans every partition. Why might that be?</summary><p>A function on the column, the table not organised by that column, a filter only on the joined table, or the filter not being as selective as it looks.</p></details>
+  <details><summary>Q6. Why are frequent single-row updates expensive in Snowflake?</summary><p>Immutable micro-partitions: each update rewrites a whole micro-partition and keeps the old one for Time Travel. Batch the changes instead.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E2.1: Explain it back</div>
+    <p>Explain pruning to a non-technical product manager in about 60 seconds, using an analogy of your own (not the archive room above). Finish with why it makes queries cheaper, not just faster.</p>
+    <details><summary>Hint</summary><p>What do you pay for while a warehouse reads data?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E2.2: Predict the pruning</div>
+    <p>A table has five micro-partitions:</p>
+    <div class="table-wrap"><table>
+      <tr><th>Micro-partition</th><th>order_date range</th><th>amount range</th></tr>
+      <tr><td>A</td><td>1–3 Mar</td><td>5–120</td></tr>
+      <tr><td>B</td><td>3–6 Mar</td><td>2–900</td></tr>
+      <tr><td>C</td><td>6–9 Mar</td><td>10–75</td></tr>
+      <tr><td>D</td><td>9–12 Mar</td><td>1–60</td></tr>
+      <tr><td>E</td><td>12–15 Mar</td><td>300–950</td></tr>
+    </table></div>
+    <p>For each query, which micro-partitions must be read? (a) <code>order_date = '2026-03-06'</code> (b) <code>amount &gt; 500</code> (c) <code>order_date BETWEEN '2026-03-10' AND '2026-03-13' AND amount &lt; 50</code></p>
+    <details><summary>Hint</summary><p>A micro-partition must be read if its range <i>could</i> contain a match. With two conditions joined by AND, it can be skipped if <i>either</i> range rules it out.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E2.3: Fix the filters</div>
+    <p>Rewrite each filter so it can prune well, and say why the original might read more: (a) <code>WHERE YEAR(order_date) = 2026 AND MONTH(order_date) = 3</code> (b) <code>WHERE DATE_TRUNC('day', event_ts) = '2026-03-04'</code> (c) <code>WHERE TO_VARCHAR(order_id) = '1042'</code></p>
+    <details><summary>Hint</summary><p>Leave the column untouched on one side of the comparison, and express the condition as a range on it.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E2.4: Choose a clustering key</div>
+    <p>A 6 TB table <code>events(event_id, event_ts, user_id, event_type, country, payload)</code> gets 200 million rows a day. 90% of queries filter on a date range plus <code>event_type</code>. The support team also looks up all events for one <code>user_id</code>. Would you add a clustering key? On what? What would you do about the <code>user_id</code> lookups?</p>
+    <details><summary>Hint</summary><p>Think about cardinality, and whether one clustering key can serve two very different access patterns.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E2.5: The clustering bill</div>
+    <p>A teammate added <code>CLUSTER BY (event_ts, user_id)</code> to a table that's loaded every 5 minutes. The Automatic Clustering cost is now higher than the warehouse cost, and queries are only slightly faster. Explain what went wrong and what you'd change.</p>
+    <details><summary>Hint</summary><p>Two separate problems: the columns chosen, and how often the table changes.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
 </section>
+
+<!-- ===================================================== -->
 <section class="topic" id="t3" data-track="1" data-title="3. Table types, views & object hierarchy" data-phase="Phase 1 · Foundations">
-  <h2>3. Table types, views &amp; object hierarchy</h2>
-  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
-  <p><i>Planned.</i></p>
+  <h2>3. Table Types, Views &amp; Object Hierarchy</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Before building anything you need to know where things live in Snowflake, and which kind of table or view to create. That choice changes how much you pay, whether you can recover from mistakes, and who can see what.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 2: how table data is physically stored in micro-partitions.</div>
+    <div class="now"><b>This topic</b>The object hierarchy, permanent vs transient vs temporary tables, standard vs secure vs materialized views, constraints that aren't enforced, and data type gotchas.</div>
+    <div><b>After this</b>Topic 4: Time Travel and Fail-safe, the recovery features that differ by table type.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>A company's filing system: the building is the <b>account</b>, filing cabinets are <b>databases</b>, drawers are <b>schemas</b>, and folders are <b>tables and views</b>. Some documents are originals, kept in a fireproof safe with backups (<b>permanent</b> tables). Some are working copies you could print again (<b>transient</b>). Some are sticky notes thrown away at the end of your shift (<b>temporary</b>).</div>
+
+  <h3>The object hierarchy</h3>
+  <pre><code>Organization          your company; can own several accounts
+└── Account           one Snowflake account, in one cloud region
+    ├── Warehouses, users, roles, integrations, resource monitors   ← account-level
+    └── Database                       e.g. RAW, ANALYTICS
+        └── Schema                     e.g. ANALYTICS.MARTS
+            └── Tables, views, stages, file formats, pipes, streams, tasks,
+                sequences, functions, procedures, dynamic tables      ← schema-level</code></pre>
+  <ul>
+    <li><b>Account-level objects</b> (warehouses, users, roles, storage integrations) don't belong to any database. That's why one warehouse can query every database, and one role can be granted access across many.</li>
+    <li><b>Schema-level objects</b> always live in a database and a schema. Their full name has three parts: <code>ANALYTICS.MARTS.FCT_ORDERS</code>.</li>
+    <li>Your session has a <b>context</b>: a current role, warehouse, database and schema (<code>USE ROLE</code>, <code>USE WAREHOUSE</code>, <code>USE DATABASE</code>, <code>USE SCHEMA</code>). Short names like <code>fct_orders</code> are looked up in the current database and schema. Scheduled jobs should always use full names, so they don't depend on context.</li>
+    <li><b>Names and capital letters:</b> Snowflake stores unquoted names in upper case, so <code>fct_orders</code> and <code>FCT_ORDERS</code> are the same table. A quoted name like <code>"fct_orders"</code> keeps its exact case and is a <i>different</i> object. Tools that quote names can create tables you then can't find without quotes.</li>
+  </ul>
+
+  <h3>Table types: what it is and why it matters</h3>
+  <p>Every table is one of three main types. They store data identically. The difference is <b>how long Snowflake keeps old versions</b> for recovery (Time Travel and Fail-safe, <a href="#t4">Topic 4</a>), which you pay for as storage, and <b>who can see the table</b>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Type</th><th>Time Travel</th><th>Fail-safe</th><th>Who sees it, and how long it lives</th><th>Typical use</th></tr>
+    <tr><td><b>Permanent</b> (the default)</td><td>Default 1 day; up to 90 days on Enterprise edition and above</td><td>7 days</td><td>Anyone with privileges, until dropped</td><td>Data you can't recreate: raw loads, important marts</td></tr>
+    <tr><td><b>Transient</b></td><td>0 or 1 day</td><td>None</td><td>Anyone with privileges, until dropped</td><td>Data you can rebuild: staging, intermediate models, scratch</td></tr>
+    <tr><td><b>Temporary</b></td><td>0 or 1 day</td><td>None</td><td>Only your session; dropped automatically when it ends</td><td>Intermediate steps inside a script or stored procedure</td></tr>
+  </table></div>
+  <p>Other kinds of table are covered later: <b>external</b> and <b>Iceberg</b> tables, whose data lives in your own cloud storage (<a href="#t18">Topic 18</a>), <b>dynamic tables</b>, which refresh themselves (<a href="#t9">Topic 9</a>), and <b>hybrid tables</b>, which are row-based and built for app-style single-row lookups.</p>
+  <h4>Creating them</h4>
+  <pre><code>CREATE DATABASE raw;
+CREATE SCHEMA raw.stripe;
+CREATE TRANSIENT SCHEMA analytics.staging;              -- (1)
+
+CREATE TABLE raw.stripe.charges (                        -- (2)
+  charge_id STRING, order_id NUMBER, amount NUMBER(12,2), created_at TIMESTAMP_NTZ);
+
+CREATE TRANSIENT TABLE analytics.staging.stg_charges AS  -- (3)
+SELECT charge_id, order_id, amount FROM raw.stripe.charges;
+
+CREATE TEMPORARY TABLE new_ids AS                        -- (4)
+SELECT DISTINCT order_id FROM raw.stripe.charges WHERE created_at &gt;= '2026-12-01';
+
+SHOW TABLES IN SCHEMA analytics.staging;                 -- (5)</code></pre>
+  <ol class="steps">
+    <li>A <b>transient schema</b> makes every table created inside it transient, so nobody can forget the keyword.</li>
+    <li>No keyword means <b>permanent</b>. Raw data from a source is the one thing you can't rebuild, so it gets full protection.</li>
+    <li>A staging table can be rebuilt from raw at any time, so paying for 7 days of Fail-safe on it is wasted money. dbt on Snowflake creates table models as transient by default for exactly this reason.</li>
+    <li>A temporary table disappears when your session ends. If it has the same name as an existing table, it <i>hides</i> that table for the rest of your session, which can be very confusing.</li>
+    <li>The <code>kind</code> column in the output shows whether each table is permanent, transient or temporary.</li>
+  </ol>
+
+  <h3>Views</h3>
+  <p>A <b>view</b> is a saved query with a name. Querying it runs the saved query. Snowflake has three kinds:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Kind</th><th>What's stored</th><th>When the work happens</th><th>Good for</th><th>Watch out for</th></tr>
+    <tr><td><b>View</b></td><td>Only the SQL</td><td>Every time someone queries it</td><td>Reusable logic, renaming columns, a stable layer over changing tables</td><td>Slow if the logic is heavy; long chains of views on views</td></tr>
+    <tr><td><b>Secure view</b></td><td>Only the SQL, and its definition is hidden from non-owners</td><td>Every time</td><td>Data sharing (<a href="#t17">Topic 17</a>), and protecting rows a user mustn't see</td><td>Some optimisations are switched off, so it can be slower</td></tr>
+    <tr><td><b>Materialized view</b></td><td>The results, kept up to date automatically</td><td>In the background, when the base table changes</td><td>An expensive aggregate on one big table, queried very often</td><td>Enterprise edition; one table only, no joins; background maintenance costs credits (<a href="#t14">Topic 14</a>)</td></tr>
+  </table></div>
+  <p><b>Why secure views exist:</b> with a normal view, anyone who can use it can read its SQL, and the optimiser may reorder steps in ways that could expose rows the view was meant to filter out, for example through error messages. A secure view hides its definition and switches off those optimisations. You pay a little speed for the guarantee.</p>
+  <p><b>Connecting to dbt:</b> a dbt <code>view</code> model is a normal view, and a dbt <code>table</code> model is a table that dbt rebuilds on every run. Choosing between them is the same trade-off: compute on every read, or compute once per run.</p>
+
+  <h3>Constraints that aren't enforced</h3>
+  <p>This surprises almost everyone coming from Postgres or SQL Server:</p>
+  <pre><code>CREATE TABLE customers (customer_id NUMBER PRIMARY KEY, email STRING NOT NULL);
+
+INSERT INTO customers VALUES (1, 'a@x.com'), (1, 'b@x.com');   -- succeeds: two rows with id 1
+INSERT INTO customers VALUES (2, NULL);                        -- fails: NOT NULL IS enforced</code></pre>
+  <ul>
+    <li>Snowflake lets you declare <code>PRIMARY KEY</code>, <code>UNIQUE</code> and <code>FOREIGN KEY</code>, but <b>doesn't enforce them</b> on standard tables. Only <code>NOT NULL</code> is enforced.</li>
+    <li>Checking every insert against a key would slow down large, parallel loads, so Snowflake leaves it to you.</li>
+    <li>So you must test uniqueness yourself (dbt <code>unique</code> tests, <a href="#t20">Topic 20</a>) and remove duplicates in your pipeline (<code>QUALIFY ROW_NUMBER()</code>, <a href="#t10">Topic 10</a>).</li>
+    <li>Declaring them is still worthwhile as documentation, and some BI tools read them to work out joins.</li>
+  </ul>
+
+  <h3>Data type gotchas</h3>
+  <ul>
+    <li><b>Numbers:</b> <code>INT</code> is really <code>NUMBER(38,0)</code>. Use <code>NUMBER(p,s)</code> for money: <code>FLOAT</code> is approximate.</li>
+    <li><b>Text:</b> a <code>VARCHAR</code>'s declared length doesn't change storage or speed, so there's no need to size strings tightly.</li>
+    <li><b>Timestamps</b> come in three flavours, and mixing them is a classic bug:
+      <ul>
+        <li><code>TIMESTAMP_NTZ</code> (no time zone): just "what the clock said", with no zone attached. It's the default for <code>TIMESTAMP</code>.</li>
+        <li><code>TIMESTAMP_LTZ</code> (local time zone): stored in UTC, shown in each session's time zone.</li>
+        <li><code>TIMESTAMP_TZ</code>: stores the time zone offset with each value.</li>
+      </ul>
+      A common team rule: store everything in UTC, and convert only for display.</li>
+    <li><b>JSON</b> goes into <code>VARIANT</code> columns (<a href="#t7">Topic 7</a>).</li>
+  </ul>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Two or three databases by layer, such as <code>RAW</code> (permanent, loaded by Fivetran or COPY), <code>ANALYTICS</code> with transient <code>STAGING</code> and <code>INTERMEDIATE</code> schemas, and permanent <code>MARTS</code>.</li>
+    <li>Separate dev and prod databases (<code>ANALYTICS_DEV</code>), often created by cloning (<a href="#t4">Topic 4</a>).</li>
+    <li>BI tools read views or tables in <code>MARTS</code> only. Secure views are used when sharing data with partners.</li>
+    <li>dbt tests catch duplicate keys, because Snowflake won't.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 4:</b> table type decides Time Travel and Fail-safe, and so storage cost.</li>
+    <li><b>Topic 13:</b> choosing transient for rebuildable data is one of the simplest storage savings.</li>
+    <li><b>Topics 15–17:</b> privileges are granted on databases, schemas and objects in this hierarchy; secure views are needed for sharing.</li>
+    <li><b>Topic 20:</b> dbt materializations map directly onto these table and view types.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Trusting a declared primary key.</b> Duplicates load without any error, and totals double downstream.</div>
+  <div class="callout bad"><b>Everything permanent.</b> Staging tables rebuilt every night pile up Fail-safe storage you never use.</div>
+  <div class="callout warn"><b>Everything transient.</b> Raw data with no Fail-safe and 1 day of Time Travel is hard to recover if it's lost upstream too.</div>
+  <div class="callout warn"><b>Quoted lower-case names</b> created by tools, leading to "table does not exist" errors.</div>
+  <div class="callout warn"><b>Mixing timestamp types</b>, so the same moment appears as different times in different tables.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Object hierarchy</dt><dd>Organization → account → database → schema → objects such as tables and views.</dd>
+    <dt>Account-level object</dt><dd>An object that belongs to the account, not to a database: warehouses, users, roles, integrations.</dd>
+    <dt>Fully qualified name</dt><dd>An object's full three-part name, such as ANALYTICS.MARTS.FCT_ORDERS.</dd>
+    <dt>Session context</dt><dd>The current role, warehouse, database and schema that short names and queries use.</dd>
+    <dt>Permanent table</dt><dd>The default table type, with Time Travel and 7 days of Fail-safe.</dd>
+    <dt>Transient table</dt><dd>A table with at most 1 day of Time Travel and no Fail-safe, for data you can rebuild.</dd>
+    <dt>Temporary table</dt><dd>A table visible only to your session and dropped when it ends.</dd>
+    <dt>View</dt><dd>A saved query that runs whenever it's queried.</dd>
+    <dt>Secure view</dt><dd>A view whose definition is hidden and whose optimisations can't expose filtered-out rows.</dd>
+    <dt>Materialized view</dt><dd>A view whose results are stored and kept up to date automatically by Snowflake.</dd>
+    <dt>Unenforced constraint</dt><dd>A PRIMARY KEY, UNIQUE or FOREIGN KEY that Snowflake records but doesn't check.</dd>
+    <dt>TIMESTAMP_NTZ / LTZ / TZ</dt><dd>Timestamps with no time zone, stored in UTC and shown in local time, or stored with their offset.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. What's the difference between permanent, transient and temporary tables?</summary><p>Time Travel and Fail-safe, storage cost, visibility and lifetime, and an example of when you'd use each.</p></details>
+  <details><summary>Q2. Does Snowflake enforce primary keys? What do you do about it?</summary><p>Only NOT NULL is enforced; dedupe in the pipeline, test uniqueness, and why Snowflake made that choice.</p></details>
+  <details><summary>Q3. What is a secure view, and when do you need one?</summary><p>Hidden definition, no optimisations that could leak rows, data sharing, and the performance cost.</p></details>
+  <details><summary>Q4. View, materialized view or table: how do you choose?</summary><p>How often it's read versus how often the data changes, query cost, freshness, and materialized view limitations.</p></details>
+  <details><summary>Q5. Explain Snowflake's object hierarchy. Where do warehouses and roles live?</summary><p>Organization, account, database, schema, objects; account-level versus schema-level objects.</p></details>
+  <details><summary>Q6. What's the difference between TIMESTAMP_NTZ, LTZ and TZ?</summary><p>What each stores, how each is displayed, and a team convention to avoid bugs.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E3.1: Explain it back</div>
+    <p>A new teammate asks why staging tables are transient but raw tables aren't. Answer in about 60 seconds, including what you give up with transient.</p>
+    <details><summary>Hint</summary><p>Ask yourself: if this table vanished, could I rebuild it, and from what?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E3.2: Place the objects</div>
+    <p>Which of these are account-level and which are schema-level? <code>BI_WH</code>, <code>TRANSFORMER</code> (a role), <code>ANALYTICS.MARTS.FCT_ORDERS</code>, <code>@RAW.FILES.ORDERS_STAGE</code>, <code>S3_INT</code> (a storage integration), <code>RAW.STRIPE.CHARGES_PIPE</code>.</p>
+    <details><summary>Hint</summary><p>Does the name have a database and schema in front of it?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E3.3: Choose the table types</div>
+    <p>For a dbt project on Snowflake, choose a table type for: (a) raw tables loaded by Fivetran, (b) staging models, (c) intermediate models, (d) final marts used by finance, (e) scratch tables created inside a stored procedure. Justify each in one line, balancing cost and recoverability.</p>
+    <details><summary>Hint</summary><p>Where would you rebuild each one from, and how painful would that be?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E3.4: The duplicate key</div>
+    <p><code>orders</code> declares <code>order_id</code> as its primary key, yet a dashboard double counts some orders. Explain how that's possible, write the query to find the duplicates, and describe how you'd stop it happening again.</p>
+    <details><summary>Hint</summary><p>The clue-words table in the decoding framework has a line for "duplicates".</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E3.5: View, table or materialized view?</div>
+    <p>A 2-billion-row fact table loads hourly. A dashboard asks for daily revenue by country about 500 times a day. Compare a view, a table rebuilt by dbt every hour, and a materialized view. Which would you choose, and why?</p>
+    <details><summary>Hint</summary><p>Compare cost per read, cost per change, freshness, and what a materialized view can't do.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
 </section>
+
+<!-- ===================================================== -->
 <section class="topic" id="t4" data-track="1" data-title="4. Time Travel, Fail-safe & cloning" data-phase="Phase 1 · Foundations">
-  <h2>4. Time Travel, Fail-safe &amp; zero-copy cloning</h2>
-  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-planned">Planned</span><label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
-  <p><i>Planned.</i></p>
+  <h2>4. Time Travel, Fail-safe &amp; Zero-copy Cloning</h2>
+  <div class="meta"><span class="tag">Phase 1 · Foundations</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Snowflake never edits a micro-partition in place, so it can keep old versions for a while. That one design choice gives you three features: querying or restoring data as it was in the past (Time Travel), a last-resort recovery copy (Fail-safe), and instant copies of whole databases (zero-copy cloning).</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 2: immutable micro-partitions. Topic 3: table types, which decide how long history is kept.</div>
+    <div class="now"><b>This topic</b>How old versions are kept, Time Travel queries, UNDROP, retention settings, Fail-safe, the storage cost of history, and zero-copy cloning.</div>
+    <div><b>After this</b>Phase 2, starting with Topic 5: getting data into Snowflake. Topic 8's streams rely on the same table versions.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Think of version history in Google Docs: every edit creates a new version, and you can view or restore the document as it was at 10:15 yesterday. <b>Time Travel</b> is that, for tables, for 1 to 90 days. <b>Fail-safe</b> is a copy the provider keeps in a vault for 7 more days: you can't open it yourself, you'd have to ask support. <b>Cloning</b> is "Make a copy", but instant, because the copy shares the original's pages until someone edits one.</div>
+
+  <h3>How old versions are kept</h3>
+  <p>When you change data, Snowflake writes new micro-partitions and keeps the old ones for a while:</p>
+  <div class="cmp">
+    <div><h5>Before: <code>products</code> is three micro-partitions</h5>
+      <div class="ln"><span class="c">MP1</span><span class="c">MP2</span><span class="c">MP3</span></div>
+      <p>An UPDATE changes some rows that live in MP3.</p></div>
+    <div><h5>After: the table points to a new MP3</h5>
+      <div class="ln"><span class="c">MP1</span><span class="c">MP2</span><span class="c new">MP3 (new)</span></div>
+      <p>The old MP3 isn't deleted. It's kept as history, so the table "as it was before the UPDATE" is still MP1 + MP2 + old MP3.</p></div>
+  </div>
+  <p>Every change creates a new <b>version</b> of the table. How long the old micro-partitions are kept decides how far back you can go:</p>
+  <div class="flowx">
+    <div class="g"><b>Current data</b><span>What queries see now</span></div>
+    <div><b>Time Travel</b><span>1–90 days. You can query it, clone it, or UNDROP it yourself.</span></div>
+    <div class="w"><b>Fail-safe</b><span>7 more days, permanent tables only. Only Snowflake Support can recover it.</span></div>
+    <div class="r"><b>Gone</b><span>Deleted for good.</span></div>
+  </div>
+
+  <h3>Time Travel: what it is and why it exists</h3>
+  <p><b>Time Travel</b> lets you query, copy or restore data as it was at any point within the <b>retention period</b>. It exists because the most common data disasters are human: a wrong <code>UPDATE</code>, a <code>DELETE</code> without a <code>WHERE</code>, a dropped table, a bad deployment. With Time Travel you fix them yourself in minutes, with no backup restore and no ticket.</p>
+  <pre><code>SELECT * FROM products AT(TIMESTAMP =&gt; '2026-12-09 08:00:00'::TIMESTAMP_LTZ);   -- (1)
+SELECT * FROM products AT(OFFSET =&gt; -60*30);                                    -- (2)
+SELECT * FROM products BEFORE(STATEMENT =&gt; '01b2c3d4-0000-4f1a-0000-00012345abcd'); -- (3)
+
+UNDROP TABLE products;                                                         -- (4)
+UNDROP SCHEMA analytics.marts;
+
+ALTER TABLE products SET DATA_RETENTION_TIME_IN_DAYS = 30;                     -- (5)</code></pre>
+  <ol class="steps">
+    <li><code>AT(TIMESTAMP =&gt; …)</code>: the table exactly as it was at that moment.</li>
+    <li><code>AT(OFFSET =&gt; …)</code>: as it was a number of seconds ago, here 30 minutes.</li>
+    <li><code>BEFORE(STATEMENT =&gt; '&lt;query id&gt;')</code>: as it was just before one specific statement ran. Every query has a <b>query ID</b>, shown in the query history. This is the most precise option when you know which statement did the damage.</li>
+    <li><code>UNDROP</code> brings back a dropped table, schema or database within its retention period.</li>
+    <li><code>DATA_RETENTION_TIME_IN_DAYS</code> sets how long history is kept. It can be set on the account, a database, a schema or a table.</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <tr><th>Table type</th><th>Standard edition</th><th>Enterprise edition and above</th><th>Fail-safe</th></tr>
+    <tr><td>Permanent</td><td>0 or 1 day (default 1)</td><td>0–90 days (default 1)</td><td>7 days</td></tr>
+    <tr><td>Transient, temporary</td><td>0 or 1 day</td><td>0 or 1 day</td><td>None</td></tr>
+  </table></div>
+
+  <h3>Walkthrough: recovering from a bad UPDATE</h3>
+  <p>At 14:05 someone runs <code>UPDATE products SET price = 0;</code>, forgetting the <code>WHERE</code>. It's noticed at 14:40, and a few legitimate price changes have happened since.</p>
+  <pre><code>-- 1. Find the statement that did the damage
+SELECT query_id, query_text, start_time
+FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY())
+WHERE query_text ILIKE 'update products%'
+ORDER BY start_time DESC
+LIMIT 5;
+
+-- 2. Check the old version looks right
+SELECT COUNT(*), AVG(price)
+FROM products BEFORE(STATEMENT =&gt; '&lt;query id&gt;');
+
+-- 3a. Option A: put back the old prices, keeping later changes to other columns
+UPDATE products AS p
+SET price = old.price
+FROM products BEFORE(STATEMENT =&gt; '&lt;query id&gt;') AS old
+WHERE p.product_id = old.product_id;
+
+-- 3b. Option B: replace the whole table with its old version
+CREATE TABLE products_restored CLONE products BEFORE(STATEMENT =&gt; '&lt;query id&gt;');
+ALTER TABLE products SWAP WITH products_restored;</code></pre>
+  <ol class="steps">
+    <li>Query history gives the exact query ID of the bad statement.</li>
+    <li>Always look at the old version before restoring it.</li>
+    <li><b>Option A</b> repairs only the damaged column. Be careful, though: it also undoes the legitimate price changes made after 14:05, so you'd re-apply those, or restrict the <code>WHERE</code> to rows that weren't changed since.</li>
+    <li><b>Option B</b> clones the old version and swaps the two tables' names in one step. It's simple and fast, but it loses <i>every</i> change made after 14:05. Afterwards, <code>products_restored</code> holds the broken version: keep it briefly for investigation, then drop it.</li>
+  </ol>
+  <div class="callout">Choosing between A and B, and saying out loud what each one loses, is exactly what interviewers listen for in "walk me through a recovery" questions.</div>
+
+  <h3>Fail-safe: the last resort</h3>
+  <ul>
+    <li>After Time Travel ends, permanent tables get <b>7 more days of Fail-safe</b>. Transient and temporary tables get none.</li>
+    <li>You <b>can't query or restore</b> Fail-safe data yourself. Only Snowflake Support can recover it, on a best-effort basis, and it can take hours or days.</li>
+    <li>It exists to protect against catastrophic loss, not everyday mistakes. <b>Fail-safe isn't a backup you control.</b></li>
+  </ul>
+
+  <h3>History costs storage</h3>
+  <p>You pay for the old micro-partitions too, both in Time Travel and in Fail-safe. Tables that change a lot can carry far more history than live data. For example, a 1 TB permanent table that dbt rebuilds completely every night leaves a whole 1 TB copy behind each time: with 1 day of Time Travel plus 7 days of Fail-safe, that's roughly 8 TB of history for 1 TB of data. That's why rebuildable tables should be transient (<a href="#t3">Topic 3</a>).</p>
+  <pre><code>SELECT table_catalog, table_schema, table_name,
+       active_bytes      / POWER(1024, 3) AS active_gb,
+       time_travel_bytes / POWER(1024, 3) AS time_travel_gb,
+       failsafe_bytes    / POWER(1024, 3) AS failsafe_gb
+FROM snowflake.account_usage.table_storage_metrics
+ORDER BY time_travel_bytes + failsafe_bytes DESC
+LIMIT 20;</code></pre>
+  <p>This lists the 20 tables with the most history. If history dwarfs the live data, the table is probably the wrong type or has too long a retention period.</p>
+
+  <h3>Zero-copy cloning</h3>
+  <p>A <b>clone</b> is a new table, schema or database that starts out identical to the original. It's instant and costs no extra storage at first, because nothing is copied: the clone is new metadata pointing at the <i>same</i> micro-partitions.</p>
+  <pre><code>CREATE DATABASE analytics_dev CLONE analytics;            -- (1)
+CREATE TABLE orders_before_migration CLONE orders;        -- (2)
+CREATE SCHEMA marts_yesterday CLONE analytics.marts
+  AT(OFFSET =&gt; -60*60*24);                                -- (3)</code></pre>
+  <ol class="steps">
+    <li>A full copy of the analytics database for development, created in seconds however big it is.</li>
+    <li>A safety copy before a risky change.</li>
+    <li>Clone combined with Time Travel: the schema as it was 24 hours ago, useful for reproducing a bug or comparing yesterday's numbers.</li>
+  </ol>
+  <div class="cmp">
+    <div><h5>Straight after cloning</h5>
+      <div class="ln"><b style="font-size:.8rem;width:52px">prod</b><span class="c">MP1</span><span class="c">MP2</span><span class="c">MP3</span></div>
+      <div class="ln"><b style="font-size:.8rem;width:52px">dev</b><span class="c">MP1</span><span class="c">MP2</span><span class="c">MP3</span></div>
+      <p>Both point to the same three micro-partitions. No extra storage.</p></div>
+    <div><h5>After an UPDATE in dev</h5>
+      <div class="ln"><b style="font-size:.8rem;width:52px">prod</b><span class="c">MP1</span><span class="c">MP2</span><span class="c">MP3</span></div>
+      <div class="ln"><b style="font-size:.8rem;width:52px">dev</b><span class="c">MP1</span><span class="c">MP2</span><span class="c new">MP3 (dev)</span></div>
+      <p>Only the changed micro-partition is new, and only it adds storage. Prod is untouched.</p></div>
+  </div>
+  <p>This "share until changed" approach is called <b>copy-on-write</b>.</p>
+  <h4>Things to know before relying on clones</h4>
+  <ul>
+    <li><b>Grants:</b> cloning a database or schema keeps the privileges on the objects inside it, but not the privileges on the cloned database or schema itself, so re-grant those.</li>
+    <li><b>Not every object clones the same way.</b> Check the documentation for stages, pipes, streams and tasks before relying on a clone for them.</li>
+    <li><b>Sensitive data stays sensitive.</b> A clone of production needs the same access controls as production.</li>
+    <li><b>Long-lived clones keep storage alive.</b> If the original later deletes micro-partitions the clone still uses, you keep paying for them.</li>
+  </ul>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Fixing mistakes: <code>BEFORE(STATEMENT =&gt; …)</code> and <code>UNDROP</code> solve most "someone broke the table" incidents in minutes.</li>
+    <li>Dev and test databases refreshed from production by cloning, often weekly.</li>
+    <li>CI for dbt: build only the changed models against a clone of production (<a href="#t20">Topic 20</a>).</li>
+    <li>Clone before migrations and backfills, so rolling back is one <code>SWAP</code>.</li>
+    <li>Retention set by layer: longer on raw and important marts, 0–1 day on transient staging, and history storage reviewed in cost reports (<a href="#t13">Topic 13</a>).</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 2:</b> immutable micro-partitions are what make all of this possible.</li>
+    <li><b>Topic 3:</b> table type decides retention and Fail-safe.</li>
+    <li><b>Topic 8:</b> a stream remembers a position in a table's version history. If it isn't read before that history expires, it goes <b>stale</b>.</li>
+    <li><b>Topics 13 and 20:</b> history storage costs, and clones in CI.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Treating Fail-safe as your backup.</b> You can't access it; Support recovers it on a best-effort basis.</div>
+  <div class="callout bad"><b>90-day retention on tables that are rebuilt daily.</b> You pay for 90 copies.</div>
+  <div class="callout warn"><b>Restoring with SWAP without thinking about later changes.</b> Everything written after the bad statement is lost.</div>
+  <div class="callout warn"><b>UNDROP after recreating a table with the same name.</b> It fails until you rename or drop the new one.</div>
+  <div class="callout warn"><b>Forgetting grants on cloned databases</b>, so the dev team can't see anything.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Time Travel</dt><dd>Querying, cloning or restoring data as it was at an earlier point within the retention period.</dd>
+    <dt>Retention period</dt><dd>How many days of history are kept (DATA_RETENTION_TIME_IN_DAYS): up to 90 for permanent tables on Enterprise edition.</dd>
+    <dt>AT / BEFORE</dt><dd>Clauses that pick a past version by timestamp, offset in seconds, or query ID.</dd>
+    <dt>Query ID</dt><dd>The unique identifier of every statement Snowflake runs, shown in query history.</dd>
+    <dt>UNDROP</dt><dd>Restores a dropped table, schema or database within its retention period.</dd>
+    <dt>Fail-safe</dt><dd>7 days of extra history for permanent tables that only Snowflake Support can recover.</dd>
+    <dt>Zero-copy cloning</dt><dd>Creating an instant copy that shares the original's micro-partitions instead of copying them.</dd>
+    <dt>Copy-on-write</dt><dd>Sharing data until one side changes it; only the changed parts are written as new.</dd>
+    <dt>SWAP WITH</dt><dd>Exchanges the names of two tables in one step.</dd>
+    <dt>Stale stream</dt><dd>A stream whose saved position has fallen out of the table's retained history, so it can no longer be read.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. What is Time Travel, and how does it work under the hood?</summary><p>Immutable micro-partitions, old versions kept for the retention period, AT/BEFORE, and the editions and limits.</p></details>
+  <details><summary>Q2. What's the difference between Time Travel and Fail-safe?</summary><p>Who can access it, how long it lasts, which table types get it, and what each is for.</p></details>
+  <details><summary>Q3. Someone ran a bad UPDATE an hour ago. Walk me through how you'd recover.</summary><p>Find the query ID, inspect the old version, choose a restore method, and say what each method keeps or loses.</p></details>
+  <details><summary>Q4. What is zero-copy cloning, and how have you used it?</summary><p>Metadata-only copy, copy-on-write, a real use (dev environments, CI, pre-migration safety), and the caveats.</p></details>
+  <details><summary>Q5. Why might the storage bill be much bigger than the size of your tables?</summary><p>Time Travel and Fail-safe history on high-churn tables, long retention, permanent tables that should be transient, long-lived clones.</p></details>
+  <details><summary>Q6. Can you UNDROP a table after creating a new one with the same name?</summary><p>Not directly: rename the new one first.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E4.1: Explain it back</div>
+    <p>Explain Time Travel and Fail-safe to your manager in about 60 seconds, including why Fail-safe isn't something the team can count on as a backup.</p>
+    <details><summary>Hint</summary><p>Who can reach each one, and how quickly?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E4.2: Retention puzzle</div>
+    <p>On an Enterprise account, three tables are dropped on 1 March: A is permanent with 30-day retention, B is transient with 1-day retention, and C is temporary (its session is still open). Until when can you UNDROP each? Which, if any, could Snowflake Support still recover after that, and until when?</p>
+    <details><summary>Hint</summary><p>Add up Time Travel and Fail-safe for each type separately.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E4.3: The accidental DELETE</div>
+    <p>Someone ran <code>DELETE FROM orders;</code> 40 minutes ago. Since then, Snowpipe has loaded 2,000 new orders. Write the steps and SQL to bring back the deleted rows without losing the new ones.</p>
+    <details><summary>Hint</summary><p>A plain SWAP would lose the new orders. Which rows exist in the old version but not in the current one?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E4.4: A fresh dev database every Monday</div>
+    <p>Design how developers get a fresh copy of production every Monday using cloning. Cover the SQL, grants, storage cost over the week, and what you'd do about customer emails and other sensitive data.</p>
+    <details><summary>Hint</summary><p>What happens to last week's clone? Which privileges don't come across?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E4.5: The storage bill</div>
+    <p>Storage cost has tripled although the live data barely grew. <code>TABLE_STORAGE_METRICS</code> shows huge <code>FAILSAFE_BYTES</code> on tables in <code>ANALYTICS.MARTS</code>, which dbt rebuilds every night as permanent tables with 14-day retention. Explain why, and what you'd change.</p>
+    <details><summary>Hint</summary><p>What happens to yesterday's version of a table when dbt replaces it?</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
 </section>
+
 
 <!-- ===================================================== -->
 <!-- PHASE 2 · LOADING & PIPELINES -->
