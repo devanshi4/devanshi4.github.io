@@ -181,7 +181,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
   <ul class="log">
     <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
     <li><b>Session 2 (6 Dec 2026):</b> Added notes for Phase 2 (Topics 5–10: loading &amp; pipelines) and Phase 3 (Topics 11–14: performance &amp; cost), plus two capstone scenarios. Exercises to be done together.</li>
-    <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. Added a "what to study next" note to the roadmap.</li>
+    <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. You then asked for stages and COPY INTO in more depth: where data comes from, internal vs external stages, and what "inside Snowflake" means. That is now part of Topic 5. Added a "what to study next" note to the roadmap.</li>
   </ul>
 </section>
 
@@ -1136,6 +1136,15 @@ CREATE SCHEMA marts_yesterday CLONE analytics.marts
   <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">Almost all data enters Snowflake as files: exports, vendor drops, events written to a bucket. This topic follows those files from wherever they're created to rows in a table: where they sit on the way, what "inside Snowflake" actually means, and exactly what <code>COPY INTO</code> does. It's one of the most important parts of the architecture, because every pipeline starts here.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 1: storage is separate from compute, and a warehouse does the work. Topic 2: every load adds new micro-partitions in the order rows arrive. Topic 3: raw tables are often transient.</div>
+    <div class="now"><b>This topic</b>Where data comes from, internal and external stages, what "inside Snowflake" means, file formats, and COPY INTO step by step, including how it avoids loading a file twice and how it handles bad rows.</div>
+    <div><b>After this</b>Topic 6 runs this same COPY automatically as files arrive. Topic 7 loads JSON into a VARIANT column.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Think of an office post room. Parcels are left in a locker: either the building's own locker (an <b>internal stage</b>) or a locker you rent elsewhere (an <b>external stage</b>, such as your S3 bucket). A note on the locker says how the parcels are packed: boxes or envelopes, how they're sealed, what an empty slot looks like (the <b>file format</b>). A clerk opens each parcel and files the contents into the right cabinet (<b>COPY INTO</b>, using a warehouse). The clerk also signs a register for every parcel already opened (<b>load metadata</b>), so a parcel put back in the locker by mistake isn't filed twice.</div>
+
   <h3>What it is</h3>
   <p>Bulk loading in Snowflake is three objects working together:</p>
   <ul>
@@ -1150,6 +1159,108 @@ CREATE SCHEMA marts_yesterday CLONE analytics.marts
     <tr><td>Named internal stage</td><td><code>@my_stage</code></td><td>Files uploaded with <code>PUT</code> from a machine or tool, shared across tables and users</td></tr>
     <tr><td>Named external stage</td><td><code>@orders_stage</code> → <code>s3://…</code></td><td><b>Most common in production</b>: data already lands in S3, Azure Blob or GCS</td></tr>
   </table></div>
+
+  <h4>Where the data comes from</h4>
+  <p>"Where is the data coming from, and what does it mean to keep it inside Snowflake?" You asked this in Session 3, and it's the right place to start, because every pipeline begins here.</p>
+  <p>Snowflake doesn't reach into your source systems by itself. Data arrives in a handful of ways, and nearly all of them end with <b>files in cloud storage</b>:</p>
+  <ul>
+    <li><b>Exports.</b> A nightly job exports tables from Postgres or Oracle to CSV or Parquet files in S3.</li>
+    <li><b>Change data capture tools.</b> AWS DMS, Debezium and similar tools read a database's change log and write the changes out as files (or to Kafka).</li>
+    <li><b>Event streams.</b> Kafka sink connectors or Firehose write batches of events to a bucket every few minutes. (The Snowflake Kafka connector can also write rows directly, see Topic 6.)</li>
+    <li><b>Vendors and partners.</b> Files dropped on SFTP and copied into a bucket.</li>
+    <li><b>Ingestion tools</b> such as Fivetran or Airbyte. They look as if they write straight into tables, but many of them stage files and run COPY for you behind the scenes.</li>
+    <li><b>Someone's machine.</b> A CSV on a laptop or an on-premise server, uploaded with <code>PUT</code>.</li>
+  </ul>
+  <p>So the loading question is always the same: <i>the files are somewhere in cloud storage; how does Snowflake read them, and where do the rows end up?</i></p>
+
+  <svg class="diagram" viewBox="0 0 640 330" role="img" aria-label="Source systems write files to your cloud bucket, outside Snowflake. Files on a machine are uploaded with PUT to an internal stage, inside Snowflake. A warehouse runs COPY INTO, reading from either place, and writes micro-partitions into a table inside Snowflake.">
+    <text x="10" y="22" font-weight="600">Outside Snowflake</text>
+    <rect class="layer" x="10" y="40" width="175" height="56" rx="8"/><text x="22" y="63" font-weight="600">Source systems</text><text x="22" y="83" class="small">databases, APIs, SaaS, Kafka</text>
+    <rect class="layer" x="10" y="140" width="175" height="56" rx="8"/><text x="22" y="163" font-weight="600">Your cloud bucket</text><text x="22" y="183" class="small">S3 · Azure Blob · GCS</text>
+    <rect class="layer" x="10" y="250" width="175" height="56" rx="8"/><text x="22" y="273" font-weight="600">A machine or tool</text><text x="22" y="293" class="small">files on local disk</text>
+    <path d="M97 96 V140"/><path d="M92 134 L97 140 L102 134"/><text x="104" y="122" class="small">write files</text>
+    <rect x="222" y="30" width="410" height="292" rx="10" style="fill:none;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 4"/>
+    <text x="236" y="52" font-weight="600">Inside your Snowflake account</text>
+    <text x="236" y="72" class="small">Snowflake-managed storage. Only reachable through Snowflake,</text>
+    <text x="236" y="88" class="small">with a role that has access.</text>
+    <rect class="layer" x="250" y="250" width="160" height="56" rx="8"/><text x="262" y="273" font-weight="600">Internal stage</text><text x="262" y="293" class="small">raw files, kept by Snowflake</text>
+    <rect class="wh" x="250" y="140" width="160" height="56" rx="8"/><text x="262" y="163" font-weight="600">Warehouse</text><text x="262" y="183" class="small">runs COPY INTO</text>
+    <rect class="layer" x="450" y="140" width="168" height="56" rx="8"/><text x="462" y="163" font-weight="600">Table</text><text x="462" y="183" class="small">compressed micro-partitions</text>
+    <path d="M185 168 H250"/><path d="M244 163 L250 168 L244 173"/><text x="190" y="160" class="small">reads</text>
+    <path d="M185 278 H250"/><path d="M244 273 L250 278 L244 283"/><text x="198" y="270" class="small">PUT</text>
+    <path d="M330 250 V196"/><path d="M325 202 L330 196 L335 202"/><text x="337" y="228" class="small">reads</text>
+    <path d="M410 168 H450"/><path d="M444 163 L450 168 L444 173"/><text x="414" y="160" class="small">writes</text>
+    <text x="236" y="122" class="small">External stage: a pointer to your bucket. Internal stage: space in here.</text>
+  </svg>
+
+  <h4>What "inside Snowflake" means</h4>
+  <p>"Keeping data inside Snowflake" means it lives in <b>storage that Snowflake manages for you</b>. Snowflake runs its own buckets on the same cloud and in the same region as your account. You never see them in your AWS console, no other tool can read them, and the only way in is through Snowflake, with a role that has access. You pay Snowflake for that storage. Anything in <i>your</i> buckets is outside Snowflake: you own it, you pay your cloud provider for it, and other tools can read it too.</p>
+  <p>On its way in, data can sit in three different places:</p>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Your bucket (external stage)</th><th>Internal stage</th><th>A table</th></tr>
+    <tr><td>Inside Snowflake?</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>What it holds</td><td>Raw files: CSV, JSON, Parquet…</td><td>Raw files: CSV, JSON, Parquet…</td><td>Rows, stored as compressed, encrypted micro-partitions in Snowflake's own format</td></tr>
+    <tr><td>Who can read it</td><td>Anyone your cloud permissions allow: Snowflake, Spark, Athena…</td><td>Only Snowflake users with privileges on the stage</td><td>Only Snowflake users with privileges on the table</td></tr>
+    <tr><td>Querying it with SQL</td><td>Possible with <code>SELECT $1 FROM @stage</code>, but slow: every query parses the files again</td><td>Same: readable, but not optimised</td><td>Fast: pruning, caching, Time Travel and everything else in this handbook</td></tr>
+    <tr><td>Storage bill</td><td>Your cloud provider</td><td>Snowflake</td><td>Snowflake</td></tr>
+  </table></div>
+  <p>COPY <b>reads</b> files and <b>writes</b> rows. It doesn't move or delete the files (unless you ask it to with <code>PURGE</code>), so after a load the same data usually exists twice: raw files in the stage and rows in the table. That's on purpose. The files are your record of what arrived, and you can reload from them.</p>
+  <p>Why load at all, instead of querying the files where they are? Because the fast parts of Snowflake (micro-partitions, min/max metadata, pruning, caching, clustering) work best on tables, where Snowflake controls the file layout and keeps metadata for every file. Querying files in place is possible with external tables, and Iceberg tables keep their data in your bucket in an open format (<a href="#t18">Topic 18</a>). Each has trade-offs.</p>
+
+  <h4>What a stage really is</h4>
+  <p>A stage is a <b>named place where files sit</b> so that Snowflake can load them (or write them, when unloading). What that place is depends on the kind of stage:</p>
+  <ul>
+    <li>An <b>external stage</b> stores nothing itself. It's a saved pointer: a bucket URL, the permission to read it (through a storage integration), and optionally a default file format. Dropping it doesn't touch the files.</li>
+    <li>An <b>internal stage</b> is real storage space inside Snowflake that holds files, not rows. You put files in with <code>PUT</code> and take them out with <code>GET</code> or <code>REMOVE</code>. Dropping a named internal stage deletes its files.</li>
+  </ul>
+  <p>Either way, a stage holds <i>files</i>. Until COPY runs, nothing is in a table.</p>
+
+  <h4>The three kinds of internal stage</h4>
+  <pre><code>-- 1. User stage: every user gets one automatically
+PUT file:///Users/priya/Downloads/targets_2026.csv @~/scratch/;
+
+-- 2. Table stage: every table gets one automatically
+PUT file:///data/exports/orders_1210.csv @%orders;
+COPY INTO orders FROM @%orders;                -- can only load into this table
+
+-- 3. Named internal stage: you create it, like any other object
+CREATE STAGE raw.landing_stage
+  FILE_FORMAT = ff_csv
+  DIRECTORY = (ENABLE = TRUE);                 -- optional: a queryable list of its files
+GRANT READ, WRITE ON STAGE raw.landing_stage TO ROLE loader;
+
+PUT file:///data/exports/orders_*.csv @raw.landing_stage/orders/2026-12-10/
+  AUTO_COMPRESS = TRUE PARALLEL = 8;           -- gzip, then upload 8 files at a time
+LIST @raw.landing_stage/orders/;
+REMOVE @raw.landing_stage/orders/2026-12-10/;  -- clean up once loaded</code></pre>
+  <ol class="steps">
+    <li><b>User stage <code>@~</code>.</b> Private to one user, so nobody else can load from it. Fine for a one-off file you're exploring, useless for a shared pipeline. You can't drop it or give it a file format.</li>
+    <li><b>Table stage <code>@%orders</code>.</b> Belongs to one table and only loads into that table. You can't drop it, and its COPY can't use a transforming <code>SELECT</code>. Handy for a quick load, too limited for most pipelines.</li>
+    <li><b>Named internal stage.</b> A proper database object: it lives in a schema, can be shared through grants, can carry a default file format, and can have a directory table. Use this one for anything repeatable.</li>
+    <li><b><code>PUT</code></b> runs from a client (SnowSQL, the Snowflake CLI, or a driver such as the Python connector), not from a Snowsight worksheet, because it reads files from the machine you're on. It compresses and encrypts each file before uploading it.</li>
+    <li><b>Clean up.</b> Files in internal stages count towards your Snowflake storage bill until you <code>REMOVE</code> them or load with <code>PURGE = TRUE</code>.</li>
+  </ol>
+
+  <h4>External stages in a little more depth</h4>
+  <ul>
+    <li><b>Snowflake never owns the files.</b> Your team decides how long they stay (bucket lifecycle rules), who else can read them, and how they're organised.</li>
+    <li><b>Organise paths by date</b>, such as <code>orders/2026/12/10/</code>. COPY can then target one day (<code>FROM @orders_stage/2026/12/10/</code>) instead of listing the whole bucket.</li>
+    <li><b>Keep the bucket in the same region</b> as your Snowflake account. Reading across regions or clouds is slower and adds data transfer charges on your cloud bill.</li>
+    <li><b>Snowpipe auto-ingest</b> (Topic 6) relies on the bucket's event notifications, so it works with external stages. For internal stages you call Snowpipe's REST API instead.</li>
+  </ul>
+
+  <h4>Internal or external: how to choose</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Internal stage</th><th>External stage</th></tr>
+    <tr><td>Where the files physically are</td><td>Snowflake-managed storage</td><td>Your own bucket (S3, Azure Blob, GCS)</td></tr>
+    <tr><td>How files get there</td><td><code>PUT</code> from a client or tool</td><td>Whatever already writes to your bucket</td></tr>
+    <tr><td>Security setup</td><td>Snowflake grants only; Snowflake encrypts the files</td><td>A storage integration, plus an IAM role and bucket policy on your side</td></tr>
+    <tr><td>Other tools can read the files</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Storage bill</td><td>Snowflake</td><td>Your cloud provider</td></tr>
+    <tr><td>Snowpipe auto-ingest</td><td>No (REST API only)</td><td>Yes</td></tr>
+    <tr><td>Typical use</td><td>Uploads from on-premise servers or scripts, teams without a bucket of their own, small one-off files</td><td>Most production pipelines, because the data already lands in a bucket</td></tr>
+  </table></div>
+
 
   <h3>Why it exists</h3>
   <p>Source systems hand data over as files: vendor drops, exports, Kafka sinks writing to S3. Snowflake needs a secure, reusable way to point at those files, describe them once, and load them <b>in parallel</b> and <b>idempotently</b>, meaning that running the same load twice doesn't create duplicates.</p>
@@ -1198,6 +1309,47 @@ SELECT file_name, status, row_count, row_parsed, first_error_message
 FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
        TABLE_NAME => 'RAW.ORDERS',
        START_TIME => DATEADD(hour, -24, CURRENT_TIMESTAMP())));</code></pre>
+  <p>What each step does:</p>
+  <ol class="steps">
+    <li><b>Storage integration.</b> Snowflake gets its own cloud identity, and your IAM role trusts that identity to read one bucket path. Nobody pastes access keys into SQL. After creating it, <code>DESC INTEGRATION s3_int</code> shows the Snowflake user ARN and external ID that the AWS admin adds to the role's trust policy. <code>STORAGE_ALLOWED_LOCATIONS</code> limits which paths any stage built on it can read.</li>
+    <li><b>File format.</b> Describes the files once, so every stage and COPY can reuse it: type, delimiter, header rows to skip, quote character, which strings mean NULL, and compression (<code>AUTO</code> works out gzip and others from the file).</li>
+    <li><b>Stage.</b> Ties a location to the integration and a default file format. From now on you refer to <code>@orders_stage</code>, never to the bucket URL.</li>
+    <li><b>Look before you load.</b> <code>LIST</code> shows file names, sizes and checksums. <code>SELECT $1, $2 … FROM @stage</code> reads the files directly, where <code>$1</code> is the first field of each line. That's how you check the delimiter and columns are what you expect.</li>
+    <li><b>Dry run.</b> <code>VALIDATION_MODE</code> parses the files and returns the errors (or sample rows) without writing anything. It can't be combined with a transforming <code>SELECT</code>, so validate a plain COPY first.</li>
+    <li><b>The load.</b> The <code>SELECT</code> inside COPY can reorder fields, cast types and add lineage columns. <code>PATTERN</code> is a regular expression matched against the file path, so it needs <code>.*</code> where a shell would use <code>*</code>. <code>ON_ERROR</code> decides what a bad row does (table below).</li>
+    <li><b>Check what happened.</b> <code>COPY_HISTORY</code> has one row per file: loaded, partially loaded or failed, rows parsed vs rows loaded, and the first error.</li>
+  </ol>
+
+  <h4>COPY INTO, piece by piece</h4>
+  <pre><code>COPY INTO raw.orders (order_id, amount, _file)       -- (1) target table and columns
+FROM (                                                -- (2) source: a stage, optionally
+  SELECT $1, $3::NUMBER(12,2), METADATA$FILENAME      --     wrapped in a simple SELECT
+  FROM @orders_stage/2026/12/                         -- (3) path: only files under this folder
+)
+PATTERN = '.*orders_.*[.]csv[.]gz'                    -- (4) which files under that path
+FILE_FORMAT = (FORMAT_NAME = 'ff_csv')                -- (5) how to read them
+ON_ERROR = 'SKIP_FILE'                                -- (6) copy options: how to behave
+PURGE = FALSE;</code></pre>
+  <ol class="steps">
+    <li><b>Target.</b> The table, and optionally which columns to fill. Columns you leave out get their default value or NULL.</li>
+    <li><b>Source.</b> Either a stage on its own (<code>FROM @orders_stage</code>), where fields map onto columns by position, or a <code>SELECT</code> from the stage, which lets you pick, reorder and cast fields and add metadata columns. That SELECT is deliberately limited: no <code>WHERE</code>, no joins, no <code>GROUP BY</code>. Real transformation belongs after the load.</li>
+    <li><b>Path.</b> Anything after the stage name narrows the file listing to that folder. A narrow path makes COPY faster, because Snowflake lists and checks fewer files.</li>
+    <li><b>File selection.</b> <code>PATTERN</code> (a regular expression) or <code>FILES = (…)</code> picks files under the path. With neither, every file under the path is a candidate, minus the ones already loaded.</li>
+    <li><b>File format.</b> Options given in the COPY win over the stage's default, which wins over the table's. If none is set anywhere, Snowflake assumes CSV with default settings.</li>
+    <li><b>Copy options.</b> How to behave: <code>ON_ERROR</code>, <code>FORCE</code>, <code>PURGE</code>, <code>MATCH_BY_COLUMN_NAME</code>, and the others in the table further down.</li>
+  </ol>
+  <p>To run, COPY needs a warehouse (it resumes one if <code>AUTO_RESUME</code> is on), <code>INSERT</code> on the table, access to the stage (<code>USAGE</code> on an external stage, <code>READ</code> on an internal one) and <code>USAGE</code> on the file format. When it finishes, it returns one row per file: the file name, its status, rows parsed, rows loaded, errors seen and the first error.</p>
+
+  <h4>What happens inside one COPY</h4>
+  <ol class="steps">
+    <li><b>Find the files.</b> Snowflake lists the stage path and keeps the files that match <code>PATTERN</code> or <code>FILES</code>.</li>
+    <li><b>Drop the ones already loaded.</b> Each file is checked against the table's load metadata (next section). Files loaded before are skipped.</li>
+    <li><b>Share out the work.</b> The remaining files are spread across the warehouse's servers. Each file is read by one thread, which is why file size matters (see below).</li>
+    <li><b>Parse and transform.</b> Each line is split using the file format, then the <code>SELECT</code> casts and reorders the fields. Rows that fail are handled according to <code>ON_ERROR</code>.</li>
+    <li><b>Write micro-partitions.</b> The rows become new micro-partitions, roughly in the order the files were read (<a href="#t2">Topic 2</a>).</li>
+    <li><b>Commit.</b> The COPY is one transaction: queries see all of its rows at once, or none if it aborts. Each file's outcome is recorded in the load metadata and in <code>COPY_HISTORY</code>.</li>
+  </ol>
+
 
   <h4>Load metadata: why re-running COPY is safe</h4>
   <p>For each table, Snowflake remembers <b>which files it has already loaded</b> (by name and checksum) for <b>64 days</b>. If you run the same <code>COPY</code> again, files it has already loaded are skipped. That's what makes a scheduled "load everything in this folder" job idempotent.</p>
@@ -1218,6 +1370,25 @@ FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
   <h4>File sizing</h4>
   <p>A warehouse loads many files in parallel, but each file is read by one thread. One 40 GB file gives you almost no parallelism, and 200,000 tiny files spend most of their time on per-file overhead. Snowflake recommends files of roughly <b>100–250 MB compressed</b>.</p>
 
+  <h4>Other options you'll meet</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td><code>FILES = ('a.csv', 'b.csv')</code></td><td>Load exactly these files (up to 1,000 names). Handy for reloading a single file.</td></tr>
+    <tr><td><code>MATCH_BY_COLUMN_NAME = CASE_INSENSITIVE</code></td><td>Match file columns to table columns by name instead of position. Works for Parquet, Avro and ORC, and for CSV when the file format reads the header (<code>PARSE_HEADER = TRUE</code>).</td></tr>
+    <tr><td><code>PURGE = TRUE</code></td><td>Delete files from the stage after they load successfully. Usually left off for external buckets, where other systems own the files.</td></tr>
+    <tr><td><code>TRUNCATECOLUMNS = TRUE</code></td><td>Cut strings that are too long for the column instead of failing the row.</td></tr>
+    <tr><td><code>SIZE_LIMIT</code></td><td>Stop picking up new files once this many bytes have been loaded by the statement.</td></tr>
+  </table></div>
+
+  <h4>Unloading: COPY in the other direction</h4>
+  <pre><code>COPY INTO @export_stage/daily_sales/2026-12-10/
+FROM (SELECT * FROM mart.daily_sales WHERE sale_date = '2026-12-10')
+FILE_FORMAT = (TYPE = PARQUET)
+HEADER = TRUE                -- keep the real column names in the Parquet files
+MAX_FILE_SIZE = 268435456;   -- about 256 MB per file; Snowflake writes several files in parallel</code></pre>
+  <p>Unloading is how you hand data to systems outside Snowflake: a partner's bucket, a Spark job, an archive. For another Snowflake account, data sharing (<a href="#t17">Topic 17</a>) avoids files altogether.</p>
+
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li>A <b>landing/raw layer</b> loaded as-is with lineage columns (<code>_file</code>, <code>_loaded_at</code>). Typing, cleaning and deduplication happen downstream, in dbt or with MERGE.</li>
@@ -1226,11 +1397,39 @@ FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
     <li>Reconciliation compares <code>COPY_HISTORY</code> row counts against source manifests.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> COPY runs on a warehouse, so it's billed like any query: size × time, with a 60-second minimum each time the warehouse starts.</li>
+    <li><b>Topic 2:</b> rows land in micro-partitions in load order. Loading by date gives you good pruning on date for free.</li>
+    <li><b>Topic 3:</b> raw landing tables are often transient, because the files can be reloaded.</li>
+    <li><b>Topic 6:</b> Snowpipe wraps this exact COPY and runs it as files arrive. It keeps its own, separate load history.</li>
+    <li><b>Topic 7:</b> JSON, Avro and Parquet usually land in a VARIANT column first.</li>
+    <li><b>Topics 8 and 10:</b> the raw layer you load is then deduplicated and merged into clean tables.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b><code>FORCE = TRUE</code> to "fix" a load</b> reloads every file and duplicates data. To reload one file, delete its rows (by <code>_file</code>) and copy just that file with <code>FILES = ('…')</code>.</div>
   <div class="callout bad"><b><code>ON_ERROR = CONTINUE</code> with no monitoring.</b> The load "succeeds" while rows go missing.</div>
   <div class="callout warn"><b>Loading straight into the final typed table.</b> One schema change from the source breaks the pipeline. A raw layer, or VARIANT for JSON, absorbs upstream changes.</div>
   <div class="callout warn"><b>AWS keys in <code>CREATE STAGE … CREDENTIALS=</code>.</b> Use a storage integration instead.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Stage</dt><dd>A named place where files sit before loading (or after unloading). It holds files, never rows.</dd>
+    <dt>External stage</dt><dd>A saved pointer to your own bucket, plus permission to read it. The files stay outside Snowflake.</dd>
+    <dt>Internal stage</dt><dd>File storage inside Snowflake: a user stage (<code>@~</code>), a table stage (<code>@%table</code>) or a named stage (<code>@name</code>).</dd>
+    <dt>Snowflake-managed storage</dt><dd>The cloud storage Snowflake runs for your account. Tables and internal stages live there; it's only reachable through Snowflake.</dd>
+    <dt>Storage integration</dt><dd>A Snowflake object holding a trusted cloud identity, so stages can read a bucket without keys in SQL.</dd>
+    <dt>File format</dt><dd>A reusable description of how to read files: type, delimiter, header, quoting, NULL strings, compression.</dd>
+    <dt>PUT / GET</dt><dd>Commands (from SnowSQL or a driver) that upload files to, or download files from, an internal stage.</dd>
+    <dt>COPY INTO &lt;table&gt;</dt><dd>Loads staged files into a table using a warehouse.</dd>
+    <dt>COPY INTO @stage</dt><dd>Unloads a query's result into files.</dd>
+    <dt>Load metadata</dt><dd>The per-table record of which files have been loaded (name and checksum), kept for 64 days.</dd>
+    <dt>VALIDATION_MODE</dt><dd>Checks files for errors without loading them.</dd>
+    <dt>ON_ERROR</dt><dd>What COPY does when a row fails: abort the statement, skip the file, or skip the row.</dd>
+    <dt>METADATA$FILENAME</dt><dd>A column you can select during a load that holds the source file's path.</dd>
+    <dt>COPY_HISTORY</dt><dd>A view and table function showing each file's load result.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. Internal vs external stage: when would you use each?</summary><p>Look for: where the data already lives, who controls the bucket, the <code>PUT</code> upload path, and security (storage integrations).</p></details>
@@ -1238,6 +1437,8 @@ FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
   <details><summary>Q3. A vendor file has 50 bad rows out of 2 million. What do you do?</summary><p>VALIDATION_MODE, ON_ERROR choices, a quarantine approach, telling the vendor, and the business decision about whether partial data is acceptable.</p></details>
   <details><summary>Q4. Why does file size matter for load performance?</summary><p>Parallelism (one file per thread), per-file overhead, and the 100–250 MB compressed guideline.</p></details>
   <details><summary>Q5. How would you capture which file each row came from?</summary><p><code>METADATA$FILENAME</code>, <code>METADATA$FILE_ROW_NUMBER</code>, used in a COPY transformation.</p></details>
+  <details><summary>Q6. What does it mean that data is stored "inside Snowflake"? How is that different from data in your S3 bucket?</summary><p>Snowflake-managed storage vs your own bucket; the micro-partition format and who can read it; who pays; where an internal stage fits in between.</p></details>
+  <details><summary>Q7. Walk me through what happens, step by step, when you run COPY INTO.</summary><p>Listing files, the load metadata check, parallel parsing, the SELECT transformation, writing micro-partitions, one transaction, and the per-file result.</p></details>
 
   <h3>Exercises</h3>
   <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E5.1: Explain it back</div>
@@ -1270,6 +1471,15 @@ FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(
   <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">The COPY from Topic 5 runs when something tells it to. Snowpipe runs the same COPY by itself, usually within a minute of each file landing, on compute that Snowflake manages. Snowpipe Streaming skips files altogether and accepts rows directly.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 5: stages, file formats, COPY and load metadata. Snowpipe is built on all four.</div>
+    <div class="now"><b>This topic</b>How auto-ingest works from file to table, how it's billed, how Streaming differs, and how to monitor and fix a pipe.</div>
+    <div><b>After this</b>Topics 8 and 9 process the rows Snowpipe lands. Topic 13 shows where its serverless cost appears.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>A scheduled COPY is like checking your letterbox every 15 minutes, whether or not any post has come. <b>Snowpipe</b> is a doorbell: the courier rings when a parcel arrives (the event notification), and someone comes to the door to take it in. Nobody has to stand by the door all day, and you pay for each trip to the door. <b>Snowpipe Streaming</b> is someone passing items through an open window one at a time: there's no parcel to unwrap at all.</div>
+
   <h3>What it is</h3>
   <p><b>Snowpipe</b> is a <code>COPY INTO</code> statement wrapped in a <b>pipe</b> object that runs automatically whenever new files arrive. It uses <b>serverless compute</b> managed by Snowflake, not your warehouse. <b>Snowpipe Streaming</b> goes further: it ingests <i>rows</i> directly through an SDK or the Kafka connector, with no files at all.</p>
   <svg class="diagram" viewBox="0 0 640 150" role="img" aria-label="File lands in S3, S3 sends an event to an SQS queue, Snowpipe serverless compute runs the COPY, rows land in the table">
@@ -1297,6 +1507,21 @@ SHOW PIPES;    -- notification_channel = the SQS ARN to configure in the S3 buck
 SELECT SYSTEM$PIPE_STATUS('raw.orders_pipe');   -- running? pending files? last error?
 ALTER PIPE raw.orders_pipe REFRESH;             -- queue files staged in the last 7 days that were missed
 ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</code></pre>
+
+  <h4>What happens when a file lands</h4>
+  <ol class="steps">
+    <li><b>A file is written</b> to <code>s3://acme-landing/<wbr>orders/<wbr>2026/<wbr>12/<wbr>10/<wbr>orders_0915.csv</code>.</li>
+    <li><b>S3 sends an event notification</b> ("object created") to a queue. With <code>AUTO_INGEST = TRUE</code>, Snowflake provides an SQS queue for this (the <code>notification_channel</code> in <code>SHOW PIPES</code>), and the bucket owner adds it to the bucket's event settings, usually filtered to the folder prefix. Azure uses Event Grid and Google Cloud uses Pub/Sub, set up through a notification integration.</li>
+    <li><b>Snowpipe reads the message</b> and checks that the file is under the pipe's stage path and isn't already in the pipe's load history (kept for 14 days).</li>
+    <li><b>The file joins the pipe's queue.</b> Serverless compute picks files up, often several at a time, and runs the pipe's COPY on them.</li>
+    <li><b>The rows are committed</b> to <code>raw.orders</code>, and the file is recorded in the pipe's load history and in <code>COPY_HISTORY</code>.</li>
+    <li><b>If a file fails</b>, Snowpipe skips it (its default <code>ON_ERROR</code> is <code>SKIP_FILE</code>) and records the error in <code>COPY_HISTORY</code>. It doesn't keep retrying, so failed files need an alert and a manual reload once the cause is fixed.</li>
+  </ol>
+  <p>Without events, you can call Snowpipe's <b>REST API</b> (<code>insertFiles</code>) and pass the file names yourself, with <code>AUTO_INGEST = FALSE</code>. That's useful when files land somewhere that can't send notifications, or when an upstream tool already knows the file names.</p>
+
+  <h4>How you pay</h4>
+  <p>There's no warehouse to size or suspend. Snowpipe runs on Snowflake-managed compute, and <code>PIPE_USAGE_HISTORY</code> shows credits, bytes and files per pipe. Snowflake has changed how Snowpipe is priced over time (from compute time plus a small charge per file, toward a charge based on the amount of data loaded), so in an interview describe the model your account uses rather than quoting a rate from memory. Under any model, a stream of tiny files is less efficient than fewer files of a sensible size.</p>
+
   <div class="table-wrap"><table>
     <tr><th></th><th>Scheduled COPY</th><th>Snowpipe (auto-ingest)</th><th>Snowpipe Streaming</th></tr>
     <tr><td>Unit</td><td>Batch of files</td><td>Each file, as it lands</td><td>Rows, no files</td></tr>
@@ -1307,6 +1532,14 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</
     <tr><td>Good for</td><td>Nightly or hourly big batches</td><td>Continuous file drops</td><td>Kafka, IoT, app events</td></tr>
   </table></div>
 
+  <h4>How Snowpipe Streaming works</h4>
+  <ol class="steps">
+    <li><b>A client opens a channel</b> to a table. The client is your application using Snowflake's Snowpipe Streaming SDK, or the Kafka connector, which opens one channel per topic partition.</li>
+    <li><b>It sends rows</b> in batches. Each batch carries an <b>offset token</b>: the client's own position, such as the Kafka offset.</li>
+    <li><b>Snowflake writes the rows</b>, which become queryable within seconds, and records the last committed offset token for that channel.</li>
+    <li><b>After a crash or restart</b>, the client asks Snowflake for the channel's last committed offset token and resumes from the next position. That's how it avoids both gaps and duplicates without any files.</li>
+  </ol>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li>S3 → Snowpipe → raw table → a stream and task (Topic 8) or dynamic tables (Topic 9) → curated tables. A near-real-time pipeline with no orchestrator.</li>
@@ -1314,11 +1547,35 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</
     <li>Monitoring: alert when <code>COPY_HISTORY</code> shows failed files, or when <code>SYSTEM$PIPE_STATUS</code> shows a growing <code>pendingFileCount</code>.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 5:</b> a pipe is a COPY statement plus a trigger. Everything about stages, formats and file sizes still applies.</li>
+    <li><b>Topic 5 again:</b> a pipe's load history (14 days) is separate from the table's bulk COPY history (64 days). A manual COPY doesn't know what the pipe loaded, and the other way round, so load a given set of files one way or the other, not both.</li>
+    <li><b>Topic 8:</b> a stream on the raw table picks up whatever the pipe inserts, and a task merges it onward.</li>
+    <li><b>Topic 9:</b> dynamic tables can sit directly on top of a Snowpipe-fed table.</li>
+    <li><b>Topic 13:</b> Snowpipe appears as serverless spend, which resource monitors don't cover.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Expecting files to load in order.</b> Snowpipe doesn't guarantee order. Use an event timestamp or sequence number and deduplicate downstream.</div>
   <div class="callout bad"><b><code>CREATE OR REPLACE PIPE</code> to change the COPY.</b> The new pipe has no load history, so a later <code>REFRESH</code> can load files again and create duplicates. The safe sequence is: pause, check that pending files are processed, recreate, and only refresh the files you actually need.</div>
   <div class="callout warn"><b>Thousands of tiny files.</b> Each file carries overhead. Batch upstream to roughly 100–250 MB, or about one file per minute.</div>
   <div class="callout warn"><b>Using Snowpipe for a once-a-day 500 GB drop.</b> A scheduled COPY on a right-sized warehouse is simpler and often cheaper.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Pipe</dt><dd>A Snowflake object that wraps one COPY statement so it can run automatically.</dd>
+    <dt>AUTO_INGEST</dt><dd>Pipe setting that makes it load files when cloud storage sends an event notification.</dd>
+    <dt>Event notification</dt><dd>A message the cloud storage service sends when a file is created (S3 to SQS, Azure Event Grid, Google Pub/Sub).</dd>
+    <dt>notification_channel</dt><dd>The queue address shown by SHOW PIPES that the bucket's events must point to.</dd>
+    <dt>Serverless compute</dt><dd>Compute that Snowflake sizes and runs for you, billed for what it uses rather than as a warehouse.</dd>
+    <dt>SYSTEM$PIPE_STATUS</dt><dd>Returns a pipe's state, pending file count and last error.</dd>
+    <dt>ALTER PIPE … REFRESH</dt><dd>Queues files from the last 7 days that are in the stage but were never loaded.</dd>
+    <dt>PIPE_USAGE_HISTORY</dt><dd>Credits, bytes and files loaded per pipe.</dd>
+    <dt>Snowpipe Streaming</dt><dd>Row-level ingestion through an SDK or the Kafka connector, with no files.</dd>
+    <dt>Channel</dt><dd>A Snowpipe Streaming connection from one client to one table.</dd>
+    <dt>Offset token</dt><dd>The client's own position, stored per channel, used to resume after a restart without gaps or duplicates.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. Snowpipe vs scheduled COPY: how do you choose?</summary><p>Latency need, arrival pattern, cost model (serverless vs warehouse), and operational simplicity.</p></details>
@@ -1353,6 +1610,15 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</
   <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">A lot of today's data arrives as JSON: nested objects, lists inside lists, and fields that come and go. Snowflake can store it as it is and still let you query it with ordinary SQL. This topic shows how, and where the traps are.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 5: loading files with a file format. Topic 2: pruning relies on min/max values per column.</div>
+    <div class="now"><b>This topic</b>The VARIANT type, reading values with paths and casts, turning lists into rows with FLATTEN, JSON null vs SQL NULL, and coping when the source changes shape.</div>
+    <div><b>After this</b>Topics 8–10 build clean, typed tables from the raw JSON. Topic 18 covers Parquet and Iceberg files that already carry a schema.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Picture each row holding a folder of papers instead of a fixed form. <code>payload:user.id</code> means "open the folder, find the <i>user</i> section, read the <i>id</i> line". Casting with <code>::NUMBER</code> is deciding what kind of value you've just read. <b>FLATTEN</b> is taking a folder that holds a list of three receipts and laying the three receipts out side by side, each still clipped to the folder it came from.</div>
+
   <h3>What it is</h3>
   <p><code>VARIANT</code> is a column type that can hold any JSON-like value: object, array, string, number or null. Alongside it are <code>OBJECT</code> and <code>ARRAY</code>. You query inside it with <b>path notation</b> and turn arrays into rows with <b><code>FLATTEN</code></b>.</p>
 
@@ -1360,6 +1626,16 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</
   <p>APIs, event streams and NoSQL exports produce nested JSON whose shape changes often. If you force it into fixed columns at load time, every new field breaks the pipeline. Landing it as VARIANT lets you <b>load first and model later</b>, while still querying with SQL at near-columnar speed. Snowflake internally stores frequently occurring paths as their own sub-columns.</p>
 
   <h3>How it works</h3>
+  <h4>Loading JSON</h4>
+  <pre><code>CREATE FILE FORMAT ff_json
+  TYPE = JSON
+  STRIP_OUTER_ARRAY = TRUE;   -- file is one big [ {...}, {...} ] → one row per object
+
+COPY INTO raw.events (payload, _file, _loaded_at)
+FROM (SELECT $1, METADATA$FILENAME, CURRENT_TIMESTAMP() FROM @events_stage)
+FILE_FORMAT = (FORMAT_NAME = 'ff_json');</code></pre>
+  <p>With a JSON file format, <code>$1</code> is the whole object for each record, so it goes straight into the VARIANT column. Newline-delimited JSON (one object per line) works without <code>STRIP_OUTER_ARRAY</code>. If a file is one huge array and you don't strip it, the whole file becomes a single value in a single row: useless to query, and it can exceed the size limit for one value.</p>
+  <h4>Querying it</h4>
   <pre><code>CREATE TABLE raw.events (payload VARIANT, _file STRING, _loaded_at TIMESTAMP_NTZ);
 
 -- one payload:
@@ -1385,6 +1661,25 @@ SELECT e.payload:event_id::STRING  AS event_id,
 FROM raw.events e,
      LATERAL FLATTEN(input => e.payload:items, OUTER => TRUE) i;
 -- OUTER => TRUE keeps events whose items array is empty or missing (columns come back NULL)</code></pre>
+  <ol class="steps">
+    <li><b><code>payload:event_id</code></b>: the colon steps into the VARIANT column. After the first level, use dots (<code>payload:user.id</code>) or brackets (<code>payload['user']['id']</code>). Brackets are needed when a key has spaces or special characters, and <code>[0]</code> picks an array element.</li>
+    <li><b><code>::STRING</code>, <code>::NUMBER</code></b>: a path returns a VARIANT. Casting turns it into a normal SQL type you can compare, join and sum. Without the cast, strings come back with their JSON quotes (<code>"e1"</code>).</li>
+    <li><b><code>LATERAL FLATTEN(input =&gt; e.payload:items)</code></b>: for each event row, produce one output row per element of its <code>items</code> array. <code>LATERAL</code> means the function can see the columns of the row to its left.</li>
+    <li><b><code>i.value</code>, <code>i.index</code></b>: each output row exposes the element (<code>value</code>) and its position (<code>index</code>), next to all the columns of its parent event.</li>
+  </ol>
+  <p>Here's what FLATTEN does to two events, one with two items and one with an empty list:</p>
+  <div class="cmp">
+    <div><h5>Before: one row per event</h5>
+      <div class="ln"><span class="c">e1</span><span class="c g">items: [A1, B7]</span></div>
+      <div class="ln"><span class="c">e2</span><span class="c w">items: [ ]</span></div>
+      <p>2 rows.</p></div>
+    <div><h5>After FLATTEN with OUTER =&gt; TRUE</h5>
+      <div class="ln"><span class="c">e1</span><span class="c">index 0</span><span class="c g">A1</span></div>
+      <div class="ln"><span class="c">e1</span><span class="c">index 1</span><span class="c g">B7</span></div>
+      <div class="ln"><span class="c">e2</span><span class="c">NULL</span><span class="c w">NULL</span></div>
+      <p>3 rows, one per item. Without <code>OUTER</code>, e2 disappears.</p></div>
+  </div>
+  <p>Notice that <code>e1</code> now appears twice. Anything stored once per event (an order total, a shipping fee) is repeated on every item row. That's the <b>grain</b> change, and it's the most common FLATTEN bug.</p>
   <div class="table-wrap"><table>
     <tr><th>Tool</th><th>Use</th></tr>
     <tr><td><code>FLATTEN</code> output columns</td><td><code>value</code>, <code>index</code>, <code>key</code>, <code>path</code>, <code>seq</code></td></tr>
@@ -1396,6 +1691,18 @@ FROM raw.events e,
   </table></div>
   <div class="callout"><b>Gotchas:</b> keys are <b>case-sensitive</b> (<code>payload:UserId</code> ≠ <code>payload:userid</code>). A missing path returns NULL, not an error, so a typo fails silently. JSON <code>null</code> is a VARIANT value, not SQL NULL, until you cast it.</div>
 
+  <h4>JSON null vs SQL NULL</h4>
+  <div class="table-wrap"><table>
+    <tr><th>The JSON</th><th><code>payload:coupon</code> returns</th><th><code>payload:coupon IS NULL</code></th><th><code>payload:coupon::STRING</code></th></tr>
+    <tr><td><code>{"coupon": "X10"}</code></td><td><code>"X10"</code> (a VARIANT)</td><td>FALSE</td><td><code>X10</code></td></tr>
+    <tr><td><code>{"coupon": null}</code></td><td>a JSON null, stored as a VARIANT value</td><td><b>FALSE</b></td><td>NULL</td></tr>
+    <tr><td><code>{}</code> (key missing)</td><td>SQL NULL</td><td>TRUE</td><td>NULL</td></tr>
+  </table></div>
+  <p>So <code>WHERE payload:coupon IS NULL</code> misses the JSON-null rows. Cast first, or use <code>IS_NULL_VALUE()</code> when you want to find JSON nulls on purpose. The file format option <code>STRIP_NULL_VALUES = TRUE</code> drops keys whose value is null at load time, so both cases look the same.</p>
+
+  <h4>How Snowflake stores VARIANT</h4>
+  <p>When it writes a micro-partition, Snowflake looks at the paths inside the JSON. Paths that appear often and always hold the same type (say <code>payload:ts</code> is always a string and <code>payload:user.id</code> always a number) are pulled out and stored as hidden columns of their own, with min/max metadata like any other column. That's why a filter on <code>payload:ts</code> can still prune and run at close to normal column speed. Paths that are rare, or have mixed types, stay in a general blob that has to be read and parsed row by row.</p>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li><b>Bronze → silver</b>: raw VARIANT table (bronze) → typed, flattened tables or dbt models (silver). Keep the raw payload so you can reprocess when logic changes.</li>
@@ -1403,11 +1710,35 @@ FROM raw.events e,
     <li>Data contract checks: count rows where a required path is NULL, and alert on new keys appearing (<code>FLATTEN(…, RECURSIVE => TRUE)</code> over the keys).</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 5:</b> the JSON file format and <code>STRIP_OUTER_ARRAY</code>; <code>MATCH_BY_COLUMN_NAME</code> when Parquet columns should map straight onto table columns.</li>
+    <li><b>Topic 2:</b> extracted sub-columns get min/max metadata, so consistent types keep pruning working.</li>
+    <li><b>Topics 8 and 10:</b> after flattening and casting, rows are deduplicated and merged into typed tables.</li>
+    <li><b>Topic 9:</b> a dynamic table can do the flatten-and-cast step continuously.</li>
+    <li><b>Topic 11:</b> a grain mistake shows up in the profile as far more rows than expected.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Forgetting the grain changes after FLATTEN</b>, then summing an event-level field (like shipping fee) across item rows. Totals come out multiplied.</div>
   <div class="callout bad"><b>Inner FLATTEN by default</b> drops events whose array is empty. Use <code>OUTER =&gt; TRUE</code> when every parent must survive.</div>
   <div class="callout warn"><b>Querying VARIANT for everything forever.</b> When a field has mixed types (number in some rows, string in others), Snowflake can't store it as an optimised sub-column, so pruning and speed drop. Promote hot fields to typed columns.</div>
   <div class="callout warn"><b>Comparing without casting</b>: <code>payload:status = 'shipped'</code> compares a VARIANT. Be explicit: <code>payload:status::STRING = 'shipped'</code>.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>VARIANT</dt><dd>A column type that holds any JSON-like value: object, array, string, number, boolean or null.</dd>
+    <dt>OBJECT / ARRAY</dt><dd>Types for a set of key–value pairs and an ordered list.</dd>
+    <dt>Path notation</dt><dd><code>col:key.subkey</code> or <code>col['key']['subkey']</code>: how you reach a value inside a VARIANT.</dd>
+    <dt>Cast (::)</dt><dd>Converts a VARIANT to a normal SQL type, such as <code>::STRING</code> or <code>::NUMBER</code>.</dd>
+    <dt>FLATTEN</dt><dd>A table function that returns one row per element of an array (or key of an object).</dd>
+    <dt>LATERAL</dt><dd>Lets a table function use columns from the row it's joined to.</dd>
+    <dt>OUTER =&gt; TRUE</dt><dd>Keeps the parent row when the array is empty or missing.</dd>
+    <dt>Grain</dt><dd>What one row represents (one event, one item). FLATTEN changes it.</dd>
+    <dt>JSON null</dt><dd>A null inside the JSON, stored as a VARIANT value; not the same as SQL NULL until cast.</dd>
+    <dt>STRIP_OUTER_ARRAY</dt><dd>File format option that turns a file holding one big JSON array into one row per element.</dd>
+    <dt>Schema drift</dt><dd>The source adding, removing, renaming or retyping fields over time.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. How do you handle JSON data in Snowflake end to end?</summary><p>Land it as VARIANT, query with paths, FLATTEN arrays, model it into typed tables, and handle schema drift.</p></details>
@@ -1446,6 +1777,15 @@ FROM raw.events e,
   <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">Most big tables change only a little between runs. Instead of re-reading everything to find what's new, a stream tells you exactly what changed, and a task runs the SQL that handles it. Together they give you incremental pipelines that run entirely inside Snowflake.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 4: every change creates a new table version, and old versions are kept for the retention period. Topic 6: Snowpipe lands new rows in a raw table.</div>
+    <div class="now"><b>This topic</b>How a stream's bookmark works, what it returns for inserts, updates and deletes, when the bookmark moves, and how tasks schedule and chain the work.</div>
+    <div><b>After this</b>Topic 9: the declarative alternative. Topic 10: the MERGE logic in depth, including SCD Type 2.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>A stream is a bookmark in a ledger that keeps getting new entries. Looking at the stream shows you every entry written since the bookmark. The bookmark only moves when you've processed those entries <i>and saved the result</i>. A task is an alarm clock that runs one piece of SQL when it goes off, and it can be told: "only bother if there's something past the bookmark."</div>
+
   <h3>What it is</h3>
   <ul>
     <li>A <b>stream</b> records <i>what changed</i> in a table since you last consumed it: inserts, updates and deletes. It doesn't copy the data. It stores an <b>offset</b> (a bookmark in the table's version history), and when you query it Snowflake works out the changed rows between that offset and now.</li>
@@ -1480,6 +1820,37 @@ FROM raw.orders_stream;          -- a plain SELECT does NOT move the bookmark</c
   <p><b>Consumption:</b> the offset advances only when the stream is read inside a <b>DML statement</b> (INSERT, MERGE, CTAS…) that <b>commits</b>. If the MERGE fails, the changes stay in the stream for the next run.</p>
   <p><b>Staleness:</b> a stream must be consumed within the table's data retention period. Snowflake extends retention for streams up to <code>MAX_DATA_EXTENSION_TIME_IN_DAYS</code> (default 14). After that the stream goes <b>stale</b> and has to be recreated.</p>
 
+  <h4>What a stream actually stores</h4>
+  <ol class="steps">
+    <li><b>Change tracking is switched on.</b> When the first stream is created on a table, Snowflake adds a few hidden columns that record how each row changed. They take a little storage.</li>
+    <li><b>The stream saves one thing: its offset.</b> That's a position in the table's version history, like "version 412". No rows are copied.</li>
+    <li><b>Reading the stream compares versions.</b> Snowflake looks at what changed between the offset and the current version, works out the net effect per row, and returns it with the <code>METADATA$</code> columns.</li>
+    <li><b>Consuming it moves the offset.</b> When a DML statement that reads the stream commits, the offset jumps to the version that statement saw.</li>
+  </ol>
+
+  <h4>Watching the bookmark move</h4>
+  <p><code>raw.orders</code> already holds 1,000 rows when the stream is created. A task runs every 5 minutes.</p>
+  <ul class="timeline">
+    <li><span class="t">09:00</span><div><span class="pill cold">Empty</span><b>Stream created.</b><p>The offset is set to the table's current version. The 1,000 existing rows aren't changes, so the stream shows nothing. (<code>SHOW_INITIAL_ROWS = TRUE</code> would return them once, if you need a backfill.)</p></div></li>
+    <li><span class="t">09:02</span><div><span class="pill wh">Waiting</span><b>Snowpipe inserts 40 orders.</b><p><code>SELECT * FROM raw.orders_stream</code> now returns 40 INSERT rows. Looking doesn't move the offset.</p></div></li>
+    <li><span class="t">09:05</span><div><span class="pill res">Offset moves</span><b>The task runs.</b><p><code>SYSTEM$STREAM_HAS_DATA</code> is true, so the warehouse starts and the MERGE reads the 40 rows. When the MERGE commits, the offset moves past them in the same transaction. The stream is empty again.</p></div></li>
+    <li><span class="t">09:10</span><div><span class="pill cold">Skipped</span><b>The task fires again.</b><p>Nothing new, so the <code>WHEN</code> check is false. The run is skipped and no warehouse starts.</p></div></li>
+    <li><span class="t">09:12</span><div><span class="pill wh">Waiting</span><b>25 more orders arrive.</b></div></li>
+    <li><span class="t">09:15</span><div><span class="pill wh">Still waiting</span><b>The MERGE fails</b>, because someone renamed a column in <code>core.orders</code>.<p>The transaction rolls back, and the offset with it. The 25 rows stay in the stream, so nothing is lost.</p></div></li>
+    <li><span class="t">09:20</span><div><span class="pill res">Offset moves</span><b>After the fix, the next run succeeds.</b><p>The 25 rows are merged and the offset moves past them.</p></div></li>
+  </ul>
+  <p>This is why streams make pipelines safe to retry: the data and the offset move together, in one transaction, or not at all.</p>
+
+  <h4>Kinds of streams</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Type</th><th>Shows</th><th>Use it for</th></tr>
+    <tr><td>Standard (delta)</td><td>Net inserts, updates (as DELETE + INSERT pairs) and deletes</td><td>Tables whose rows change: customers, orders with status updates</td></tr>
+    <tr><td><code>APPEND_ONLY = TRUE</code></td><td>Inserts only; updates and deletes are ignored</td><td>Insert-only landing tables. Cheaper to work out.</td></tr>
+    <tr><td><code>INSERT_ONLY = TRUE</code></td><td>Rows from newly added files</td><td>External tables (<a href="#t18">Topic 18</a>)</td></tr>
+  </table></div>
+  <p>Streams can also be created on views, on dynamic tables, and on a stage's directory table (to react to new files). To look at changes without creating a stream, <code>SELECT … FROM t CHANGES(INFORMATION =&gt; DEFAULT) AT(TIMESTAMP =&gt; …)</code> reads them for any window within retention, as long as change tracking is on for the table.</p>
+
+
   <pre><code>CREATE TASK etl.merge_orders
   WAREHOUSE = transform_wh          -- omit to make it a serverless task
   SCHEDULE  = '5 MINUTE'            -- or 'USING CRON 0 2 * * * UTC'
@@ -1508,6 +1879,22 @@ SELECT SYSTEM$TASK_DEPENDENTS_ENABLE('etl.merge_orders');
 EXECUTE TASK etl.merge_orders;     -- run once now, for testing
 SELECT name, state, error_message, scheduled_time
 FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</code></pre>
+  <ol class="steps">
+    <li><b><code>WAREHOUSE</code>, or none.</b> The compute that runs the SQL. Without a warehouse, the task is serverless: Snowflake picks and adjusts the size and bills it as serverless compute.</li>
+    <li><b><code>SCHEDULE</code>.</b> An interval, or a cron expression with a time zone. Only the root task of a graph has a schedule.</li>
+    <li><b><code>WHEN SYSTEM$STREAM_HAS_DATA(…)</code>.</b> Checked by cloud services before anything runs. If it's false, the run is skipped and no warehouse starts.</li>
+    <li><b><code>WHERE METADATA$ACTION = 'INSERT'</code>.</b> Keeps new rows and the new version of updated rows. This example ignores deletes; exercise E8.4 asks you to handle them.</li>
+    <li><b><code>QUALIFY ROW_NUMBER() …</code>.</b> Keeps one row per order, so the MERGE never sees the same key twice (<a href="#t10">Topic 10</a>).</li>
+    <li><b><code>AFTER etl.merge_orders</code>.</b> Makes a child task, which runs when its parent finishes successfully. A task can have several parents and waits for all of them.</li>
+    <li><b>Resume.</b> Tasks are created suspended. <code>SYSTEM$TASK_DEPENDENTS_ENABLE</code> resumes a root task and all its children in one go.</li>
+  </ol>
+  <p>Three more behaviours that come up in interviews:</p>
+  <ul>
+    <li><b>One run at a time.</b> By default a graph doesn't start a new run while the previous one is still going, so a slow run delays the next one instead of overlapping with it.</li>
+    <li><b>Whose permissions?</b> A task runs with the privileges of the role that owns it, not of whoever created or resumed it.</li>
+    <li><b>Repeated failures.</b> <code>SUSPEND_TASK_AFTER_NUM_FAILURES</code> suspends a task after that many failed runs in a row, so a broken task doesn't fail every 5 minutes forever.</li>
+  </ul>
+
   <ul>
     <li><b>Serverless tasks</b>: leave out <code>WAREHOUSE</code> and Snowflake sizes the compute. Good for small, frequent jobs.</li>
     <li><b>Triggered tasks</b>: leave out <code>SCHEDULE</code> and keep <code>WHEN SYSTEM$STREAM_HAS_DATA(…)</code>. The task runs when the stream has new data.</li>
@@ -1521,12 +1908,37 @@ FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</cod
     <li>Alerting: query <code>TASK_HISTORY</code> for <code>state = 'FAILED'</code>, or use the finalizer task plus a notification integration (email or Slack webhook).</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 4:</b> a stream is a position in the table's version history. If that history expires before the stream is read, it goes stale.</li>
+    <li><b>Topic 6:</b> Snowpipe → raw table → stream is the usual near-real-time path.</li>
+    <li><b>Topic 9:</b> dynamic tables use the same change tracking, without you managing offsets or tasks.</li>
+    <li><b>Topic 10:</b> the MERGE that consumes the stream, including SCD Type 2.</li>
+    <li><b>Topic 13:</b> warehouse tasks keep warehouses awake; serverless tasks show up as serverless spend.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Two jobs reading one stream.</b> The first job's MERGE advances the bookmark, so the second job sees nothing.</div>
   <div class="callout bad"><b>Ignoring the update = DELETE + INSERT pair.</b> If you MERGE all stream rows without filtering on <code>METADATA$ACTION</code>, you process each updated row twice, often causing a "duplicate row" MERGE error.</div>
   <div class="callout warn"><b>Forgetting to resume the task</b> (it's created suspended), or resuming the root before its children.</div>
   <div class="callout warn"><b>Stale streams</b> on tables whose pipelines were paused, for example over a holiday freeze. Monitor <code>STALE_AFTER</code> in <code>SHOW STREAMS</code>.</div>
   <div class="callout warn"><b>A 1-minute schedule on a warehouse task</b> keeps the warehouse almost always on. Use the <code>WHEN</code> clause, a serverless task, or a triggered task.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Change data capture (CDC)</dt><dd>Picking up only the rows that changed in a source, instead of re-reading all of it.</dd>
+    <dt>Stream</dt><dd>An object that returns the net changes to a table since its offset.</dd>
+    <dt>Offset</dt><dd>The stream's saved position in the table's version history.</dd>
+    <dt>Change tracking</dt><dd>Hidden columns that record row changes, added when a table gets its first stream (or with CHANGE_TRACKING = TRUE).</dd>
+    <dt>METADATA$ACTION / ISUPDATE / ROW_ID</dt><dd>Columns a stream adds: INSERT or DELETE, whether the pair came from an UPDATE, and a stable row identifier.</dd>
+    <dt>Append-only stream</dt><dd>A stream that only returns inserts.</dd>
+    <dt>Stale stream</dt><dd>A stream whose offset is older than the table's retained history, so it can't be read.</dd>
+    <dt>Task</dt><dd>An object that runs one SQL statement or procedure call on a schedule, after another task, or when a stream has data.</dd>
+    <dt>Task graph (DAG)</dt><dd>A root task plus child tasks linked with AFTER.</dd>
+    <dt>Serverless task</dt><dd>A task with no warehouse; Snowflake manages its compute.</dd>
+    <dt>Triggered task</dt><dd>A task with no schedule that runs when its stream has new data.</dd>
+    <dt>Finalizer task</dt><dd>A task that runs at the end of every graph run, whether it succeeded or failed.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. What is a stream, and does it store data?</summary><p>An offset or bookmark, not a copy; changes are computed from table versions; the metadata columns.</p></details>
@@ -1566,6 +1978,15 @@ FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</cod
   <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">With streams and tasks you write <i>how</i> to update a table. With a dynamic table you write only <i>what</i> it should contain and <i>how fresh</i> it must be. Snowflake works out when and how to refresh it.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 8: streams, tasks and the MERGE plumbing you write yourself. Topic 3: materialized views.</div>
+    <div class="now"><b>This topic</b>How dynamic tables refresh, what target lag means, incremental vs full refresh, chains of dynamic tables, and when you still need tasks.</div>
+    <div><b>After this</b>Topic 10: logic that needs custom DML, such as SCD Type 2. Topic 13: what refreshes cost. Topic 20: dbt's dynamic table materialization.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>A standing order at a bakery: "every morning I want a box with these twelve items, and nothing in it older than a day." You don't tell the baker when to bake or in what order; the baker works that out. The <code>SELECT</code> is the list of items, and <b>target lag</b> is "nothing older than a day".</div>
+
   <h3>What it is</h3>
   <p>A <b>dynamic table</b> is a table defined by a <code>SELECT</code> query plus a <b>target lag</b>, meaning how stale it's allowed to get. Snowflake keeps it refreshed automatically, incrementally where it can. You declare <i>what</i> the result should be, not <i>how</i> to update it.</p>
 
@@ -1595,6 +2016,19 @@ SELECT * FROM TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY())
 ORDER BY refresh_start_time DESC;
 ALTER DYNAMIC TABLE mart.daily_sales REFRESH;    -- manual refresh
 ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
+
+  <h4>What happens on a refresh</h4>
+  <ol class="steps">
+    <li><b>Snowflake tracks the sources.</b> Creating a dynamic table turns on change tracking for the tables it reads: the same mechanism streams use.</li>
+    <li><b>It schedules refreshes to meet the target lag.</b> Lag is the most the table may fall behind its sources. To keep a 15-minute lag, Snowflake has to refresh more often than every 15 minutes, because each refresh takes time.</li>
+    <li><b>It checks whether anything changed.</b> If no source changed, the refresh is skipped and no warehouse runs.</li>
+    <li><b>Incremental refresh</b> reads only the changed rows in the sources and applies their effect to the result: a new order adds to its day's total, and a deleted order is taken away.</li>
+    <li><b>Full refresh</b> runs the whole query again and replaces the contents. Snowflake uses this when the query contains something it can't maintain incrementally.</li>
+    <li><b>Chains stay consistent.</b> In <code>orders_enriched → daily_sales</code>, Snowflake refreshes them in order and from the same point in time, so <code>daily_sales</code> never mixes old and new versions of <code>orders_enriched</code>.</li>
+  </ol>
+  <p><code>TARGET_LAG = DOWNSTREAM</code> means "no schedule of my own: refresh whenever a table that reads from me needs to." It suits middle layers that nobody queries directly. A dynamic table set to <code>DOWNSTREAM</code> with nothing downstream of it doesn't refresh on any schedule.</p>
+  <p>When you create one, Snowflake fills it straight away by default (<code>INITIALIZE = ON_CREATE</code>), which can take a while on big sources. You can't INSERT into it or UPDATE it, but you can query it, clone it, use Time Travel on it and put a stream on it.</p>
+
   <div class="table-wrap"><table>
     <tr><th></th><th>Streams + Tasks</th><th>Dynamic Tables</th><th>Materialized Views</th><th>dbt incremental model</th></tr>
     <tr><td>Style</td><td>Imperative: you write the MERGE</td><td>Declarative SELECT</td><td>Declarative SELECT</td><td>SELECT plus an incremental strategy</td></tr>
@@ -1611,10 +2045,30 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
     <li>Monitoring lag and refresh failures through refresh history and Snowsight's dynamic table graph.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 8:</b> the same change tracking as streams; a dynamic table replaces a stream + task + MERGE when the logic is a SELECT.</li>
+    <li><b>Topic 3:</b> materialized views are limited to one table with no joins; dynamic tables allow joins.</li>
+    <li><b>Topic 10:</b> SCD Type 2 history, soft deletes and other custom DML still need MERGE.</li>
+    <li><b>Topic 1:</b> refreshes run on your warehouse, so a very short lag can stop it ever suspending.</li>
+    <li><b>Topic 13:</b> refresh history shows where the credits go.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Assuming "incremental".</b> Some queries (certain non-deterministic functions and unsupported constructs) force a <b>full</b> refresh. On a big table every refresh then rescans everything. Check <code>refresh_mode_reason</code>.</div>
   <div class="callout bad"><b>1-minute target lag everywhere.</b> The warehouse never suspends. Set lag from the real business need. "Real-time" rarely means 60 seconds.</div>
   <div class="callout warn"><b>Treating it as a normal table.</b> You can't INSERT, UPDATE or DELETE a dynamic table. Logic that needs those (SCD2 history, applying soft deletes your own way) still belongs in tasks, dbt or procedures.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Dynamic table</dt><dd>A table defined by a SELECT and a target lag that Snowflake keeps refreshed.</dd>
+    <dt>Target lag</dt><dd>The most the table's contents may fall behind its sources.</dd>
+    <dt>DOWNSTREAM</dt><dd>A lag setting meaning "refresh only when a table that depends on this one needs it".</dd>
+    <dt>Incremental refresh</dt><dd>Applying only the effect of changed source rows.</dd>
+    <dt>Full refresh</dt><dd>Re-running the whole query and replacing the contents.</dd>
+    <dt>refresh_mode_reason</dt><dd>Column in SHOW DYNAMIC TABLES explaining why a table can't refresh incrementally.</dd>
+    <dt>Refresh history</dt><dd>The record of each refresh: when it ran, how long it took, and whether it succeeded.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. What is a dynamic table, and what does target lag mean?</summary><p>A declarative refresh; lag is the maximum staleness; DOWNSTREAM.</p></details>
@@ -1649,6 +2103,15 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
   <div class="meta"><span class="tag">Phase 2 · Loading &amp; pipelines</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">Adding new rows is easy. The hard part is rows that change: an order that gets cancelled, a customer who moves city, a batch that arrives twice. This topic is about applying changes correctly, cheaply, and in a way that's safe to run again.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 8: a stream hands you the changed rows. Topic 5: load metadata stops a file being loaded twice.</div>
+    <div class="now"><b>This topic</b>How MERGE works and what it costs, the main incremental strategies, idempotency, and SCD Type 2 step by step.</div>
+    <div><b>After this</b>The Phase 2 capstone puts it all together. Topic 11 helps when a MERGE is slow. Topic 20 covers dbt's incremental models and snapshots.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Think of the contacts on your phone. When a friend changes their number and you overwrite it, you can no longer tell what the old number was: that's <b>Type 1</b>. If instead you keep a dated card for every number they've had ("used from March to December"), you can always answer "which number did they have when they called me in June?": that's <b>Type 2</b>. <b>MERGE</b> is going through a list of updates and deciding, for each name, whether to change a card, add a new one, or remove one.</div>
+
   <h3>What it is</h3>
   <ul>
     <li><b><code>MERGE</code></b>: one statement that compares a source to a target and decides per row whether to <b>update</b>, <b>insert</b> or <b>delete</b> (an upsert).</li>
@@ -1672,6 +2135,15 @@ WHEN MATCHED THEN UPDATE SET t.city = s.city, t.segment = s.segment, t.updated_a
 WHEN NOT MATCHED AND NOT s.is_deleted THEN
   INSERT (customer_id, city, segment, updated_at) VALUES (s.customer_id, s.city, s.segment, s.updated_at);</code></pre>
   <p>If two source rows match the same target row, Snowflake raises a <b>"Duplicate row detected during DML action"</b> error because the result would be non-deterministic. Fix it by <b>deduplicating the source</b>, not by turning the check off.</p>
+  <p>How Snowflake runs this MERGE:</p>
+  <ol class="steps">
+    <li><b>Join.</b> The source is joined to the target on the <code>ON</code> condition. This is a real join, so the target is scanned. On a big target, an extra condition that lets it prune (for example <code>AND t.order_date &gt;= '2026-11-01'</code> when changes only touch recent orders) can cut the cost a lot.</li>
+    <li><b>Pick a clause for each row.</b> Each source row is MATCHED or NOT MATCHED. The <code>WHEN</code> clauses are checked from top to bottom and the first one that applies wins, which is why the delete clause comes before the plain update.</li>
+    <li><b>Rewrite micro-partitions.</b> Micro-partitions are immutable (<a href="#t2">Topic 2</a>), so changing one row rewrites the whole micro-partition it lives in. 10,000 updates spread across 5,000 micro-partitions rewrite 5,000 files; the same updates packed into 20 micro-partitions rewrite 20.</li>
+    <li><b>Commit.</b> All the inserts, updates and deletes become visible together. The replaced micro-partitions move into Time Travel (<a href="#t4">Topic 4</a>).</li>
+  </ol>
+  <p>Notice what's <i>not</i> in that list: no index lookup and no unique-key check. Snowflake doesn't enforce primary keys (<a href="#t3">Topic 3</a>), so preventing duplicates is the job of your MERGE key and your deduplication.</p>
+
 
   <h4>Incremental strategies</h4>
   <div class="table-wrap"><table>
@@ -1680,6 +2152,16 @@ WHEN NOT MATCHED AND NOT s.is_deleted THEN
     <tr><td>Upsert (MERGE)</td><td>Match on business key</td><td>Entities that change (orders, customers)</td><td>Dedupe the source; cost of the target scan</td></tr>
     <tr><td>Delete + insert window</td><td>Delete the last N days, reinsert from the source</td><td>Late-arriving facts, simple and idempotent</td><td>Choose N to cover lateness</td></tr>
     <tr><td>Stream-based CDC</td><td>Process the stream's delta</td><td>Inside Snowflake, includes deletes</td><td>One stream per consumer</td></tr>
+  </table></div>
+
+  <h4>Idempotency: safe to run twice</h4>
+  <p>A load is <b>idempotent</b> when running it again with the same input leaves the target exactly as one run would. Jobs get retried after timeouts, backfills overlap with normal runs, and someone always presses "run" twice, so this matters more than speed.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Pattern</th><th>Idempotent?</th><th>Why</th></tr>
+    <tr><td><code>INSERT INTO target SELECT * FROM batch</code></td><td>No</td><td>A second run inserts every row again.</td></tr>
+    <tr><td>MERGE on a business key</td><td>Yes, if the source is deduplicated</td><td>The second run finds every key already there and makes the same change.</td></tr>
+    <tr><td>Delete the window, then insert it (in one transaction)</td><td>Yes</td><td>The second run deletes what the first inserted and inserts it again.</td></tr>
+    <tr><td>COPY from a stage</td><td>Yes, within 64 days</td><td>Load metadata skips files already loaded (<a href="#t5">Topic 5</a>).</td></tr>
   </table></div>
 
   <h4>SCD Type 2</h4>
@@ -1710,6 +2192,33 @@ WHEN NOT MATCHED THEN INSERT
 -- row_hash = e.g. MD5(CONCAT_WS('|', city, segment)), computed in staging</code></pre>
   <p>Trace the three cases: a <b>new</b> customer (only copy 1, no match, insert), a <b>changed</b> customer (copy 1 closes the old row, copy 2 inserts the new one), and an <b>unchanged</b> customer (copy 1 matches but the hash is equal so nothing happens, and copy 2 is filtered out).</p>
   <p>In dbt, <b>snapshots</b> do this for you (<code>strategy='timestamp'</code> or <code>'check'</code>).</p>
+  <p>Here is the <code>src</code> the MERGE sees for three customers: 9 is new, 7 moved to Bengaluru, and 8 didn't change.</p>
+  <div class="table-wrap"><table>
+    <tr><th>merge_key</th><th>customer_id</th><th>city</th><th>Matches a current row?</th><th>Result</th></tr>
+    <tr><td>9</td><td>9</td><td>Kochi</td><td>No</td><td>Inserted as the first version</td></tr>
+    <tr><td>7</td><td>7</td><td>Bengaluru</td><td>Yes (the Pune row), and the hashes differ</td><td>Pune row closed: <code>valid_to</code> set, <code>is_current = FALSE</code></td></tr>
+    <tr><td>NULL</td><td>7</td><td>Bengaluru</td><td>No: NULL never equals anything</td><td>Inserted as the new current version</td></tr>
+    <tr><td>8</td><td>8</td><td>Delhi</td><td>Yes, and the hashes are equal</td><td>Nothing happens</td></tr>
+  </table></div>
+  <p>Customer 8 has no NULL-key copy, because the second half of the UNION keeps only rows whose hash changed.</p>
+
+  <h4>The two-statement version</h4>
+  <p>Many teams find this easier to read and review. Running both statements in one transaction means readers never see a customer with no current row.</p>
+  <pre><code>BEGIN;
+-- 1. close the current rows that changed (stg.customer must have one row per customer)
+UPDATE dim.customer d
+SET valid_to = s.updated_at, is_current = FALSE
+FROM stg.customer s
+WHERE d.customer_id = s.customer_id AND d.is_current AND d.row_hash &lt;&gt; s.row_hash;
+
+-- 2. add a current row for every customer that now has none: brand new, or just closed
+INSERT INTO dim.customer (customer_id, city, segment, row_hash, valid_from, valid_to, is_current)
+SELECT s.customer_id, s.city, s.segment, s.row_hash, s.updated_at, NULL, TRUE
+FROM stg.customer s
+LEFT JOIN dim.customer d ON d.customer_id = s.customer_id AND d.is_current
+WHERE d.customer_id IS NULL;
+COMMIT;</code></pre>
+
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -1718,11 +2227,36 @@ WHEN NOT MATCHED THEN INSERT
     <li>A hash comparison avoids comparing 30 columns one by one, and avoids NULL ≠ NULL bugs.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 8:</b> a stream is the usual MERGE source; remember updates arrive as DELETE + INSERT pairs.</li>
+    <li><b>Topics 2 and 4:</b> every MERGE rewrites micro-partitions, and Time Travel lets you undo a bad one.</li>
+    <li><b>Topic 3:</b> primary keys aren't enforced, so uniqueness is your responsibility.</li>
+    <li><b>Topic 9:</b> when the logic is a plain SELECT, a dynamic table may replace the MERGE entirely.</li>
+    <li><b>Topic 11:</b> a slow MERGE is usually a target that isn't pruned, or a join that multiplies rows.</li>
+    <li><b>Topic 20:</b> dbt incremental models and snapshots generate these statements for you.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Not deduplicating the MERGE source</b> causes the duplicate-row error, or a silently wrong result if the check has been turned off.</div>
   <div class="callout bad"><b>Comparing columns with <code>&lt;&gt;</code></b>: <code>NULL &lt;&gt; 'Pune'</code> is NULL, not TRUE, so the change is missed. Use a hash or <code>IS DISTINCT FROM</code>.</div>
   <div class="callout warn"><b>Watermark on event time</b> misses late-arriving rows forever.</div>
   <div class="callout warn"><b>Non-idempotent loads</b>: running the job twice shouldn't create a second version. Test re-runs.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>MERGE</dt><dd>One statement that updates, inserts or deletes target rows based on a source.</dd>
+    <dt>Upsert</dt><dd>Update the row if it exists, insert it if it doesn't.</dd>
+    <dt>Incremental load</dt><dd>Processing only new or changed data instead of rebuilding the table.</dd>
+    <dt>Watermark</dt><dd>The highest value (usually a timestamp) already processed, used to find what's new.</dd>
+    <dt>Lookback window</dt><dd>Reprocessing the last N days on each run to catch late or changed rows.</dd>
+    <dt>Idempotent</dt><dd>Running the same load twice gives the same result as running it once.</dd>
+    <dt>SCD Type 1 / Type 2</dt><dd>Overwrite changes (no history) / keep a new row for every version, with validity dates.</dd>
+    <dt>Business key</dt><dd>The identifier from the source system, such as customer_id.</dd>
+    <dt>Surrogate key</dt><dd>A key the warehouse generates for each row version, such as customer_sk.</dd>
+    <dt>Row hash</dt><dd>A hash of the tracked columns, used to detect a change in one comparison.</dd>
+    <dt>Point-in-time join</dt><dd>Joining a fact to the dimension version that was valid when the fact happened.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. SCD Type 1 vs Type 2. Give a real example of each.</summary><p>A typo fix (Type 1) vs a customer segment or address change (Type 2), and why the business cares.</p></details>
