@@ -181,7 +181,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
   <ul class="log">
     <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
     <li><b>Session 2 (6 Dec 2026):</b> Added notes for Phase 2 (Topics 5–10: loading &amp; pipelines) and Phase 3 (Topics 11–14: performance &amp; cost), plus two capstone scenarios. Exercises to be done together.</li>
-    <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. You then asked for stages and COPY INTO in more depth: where data comes from, internal vs external stages, and what "inside Snowflake" means. That is now part of Topic 5. Added a "what to study next" note to the roadmap.</li>
+    <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. You then asked for stages and COPY INTO in more depth: where data comes from, internal vs external stages, and what "inside Snowflake" means. That is now part of Topic 5. Deepened Topics 5–14 the same way (Topic 12, caching, rewritten in full) and wrote Topics 15–20, which had been listed in the roadmap but were missing. Added a "what to study next" note to the roadmap.</li>
   </ul>
 </section>
 
@@ -2308,6 +2308,15 @@ COMMIT;</code></pre>
   <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">When a query is slow, the Query Profile shows you why. Almost every problem falls into one of four groups: reading too much data, multiplying rows, running out of memory, or waiting for a turn. This topic teaches you to tell which one you're looking at.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 1: the seven steps of a query, including pruning and spilling. Topic 2: how pruning uses min/max metadata.</div>
+    <div class="now"><b>This topic</b>How to read a profile, the statistics that matter, the four kinds of slow query, and a routine for fixing them.</div>
+    <div><b>After this</b>Topic 12: caches, which can hide or explain timings. Topic 13: turning faster into cheaper. Topic 14: paid features for query shapes tuning can't fix.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>The profile is a delivery driver's log for the day. It lists every stop (each <b>operator</b>), how long each took, and how many parcels came in and went out. If one stop took 80% of the day, that's where you look. If 10 parcels arrived at a stop and 10,000 left it, something went wrong there. If the van was too small and the driver kept unloading into a storage unit and coming back for it, that's <b>spilling</b>.</div>
+
   <h3>What it is</h3>
   <p>The <b>Query Profile</b> (Snowsight → Query History → a query → Query Profile) shows the execution plan as a tree of operators (TableScan, Filter, Join, Aggregate, Sort…) with time spent, rows in and out, and key statistics. It's where you find out <i>why</i> a query is slow instead of guessing.</p>
 
@@ -2315,6 +2324,26 @@ COMMIT;</code></pre>
   <p>Snowflake has no indexes to add and few knobs to turn, so tuning is mostly about <b>reading less data</b>, <b>not multiplying rows</b>, and <b>fitting in memory</b>. The profile tells you which of those is the problem.</p>
 
   <h3>How it works: what to look at</h3>
+  <h4>Reading a profile, step by step</h4>
+  <ol class="steps">
+    <li><b>Open it.</b> Snowsight → Monitoring → Query History → pick the query → <b>Query Profile</b>. A big query can have several steps, each with its own tree.</li>
+    <li><b>Read from the bottom up.</b> Data flows upward: TableScans at the bottom read the tables, and the Result at the top returns rows to you. Each arrow shows how many rows pass along it.</li>
+    <li><b>Start with "Most expensive nodes".</b> This panel lists operators by their share of execution time. One node with more than about half the time is your main suspect.</li>
+    <li><b>Click each big TableScan.</b> Compare <i>partitions scanned</i> with <i>partitions total</i>, and look at bytes scanned and the percentage scanned from cache.</li>
+    <li><b>Follow the row counts.</b> Rows usually shrink as they move up. A Join whose output is far larger than its inputs is multiplying rows.</li>
+    <li><b>Check the Statistics panel</b> for bytes spilled to local and to remote storage.</li>
+    <li><b>Check query history</b> for time spent queued and compiling. Both happen before any operator runs, so the tree doesn't show them.</li>
+  </ol>
+  <p>Here's a simplified profile of a slow report, written as text, with the problems marked:</p>
+  <pre><code>Result                                   1,200 rows
+└─ Aggregate              [4%]           410M rows in → 1,200 out
+   └─ Join                [58%]          3M and 2M rows in → 410M out   ⚠ row explosion
+      ├─ TableScan PAGE_VIEWS  [33%]     partitions 19,600 / 20,000     ⚠ almost no pruning
+      │                                  spilled 0 · scanned from cache 0%
+      └─ TableScan CAMPAIGNS   [5%]      partitions 12 / 12</code></pre>
+  <p>There are two separate problems: the scan of <code>page_views</code> isn't pruning, and the join turns 3 million rows into 410 million. A bigger warehouse would make both a little faster and the bill a lot bigger. Fixing the filter and the join condition fixes the query.</p>
+
+  <h4>The statistics that matter</h4>
   <div class="table-wrap"><table>
     <tr><th>Statistic / signal</th><th>Tells you</th><th>Bad sign</th></tr>
     <tr><td><b>Partitions scanned vs total</b></td><td>How well pruning worked</td><td>Scanned ≈ total on a filtered query</td></tr>
@@ -2335,6 +2364,23 @@ COMMIT;</code></pre>
     <tr><td>Fast alone, slow at 9 AM</td><td>Queuing / concurrency</td><td>Multi-cluster warehouse or a separate warehouse</td></tr>
     <tr><td>Slow with <code>UNION</code></td><td>Unnecessary dedupe step</td><td><code>UNION ALL</code> when duplicates are impossible or acceptable</td></tr>
   </table></div>
+  <h4>Operators you'll see most</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Operator</th><th>What it does</th></tr>
+    <tr><td>TableScan</td><td>Reads a table's micro-partitions (after pruning), and only the columns needed</td></tr>
+    <tr><td>Filter</td><td>Removes rows that fail a condition that couldn't be applied during the scan</td></tr>
+    <tr><td>JoinFilter</td><td>Uses the keys from one side of a join to throw away non-matching rows on the other side early</td></tr>
+    <tr><td>Join</td><td>Combines two inputs. Compare rows in with rows out.</td></tr>
+    <tr><td>Aggregate</td><td>GROUP BY and DISTINCT</td></tr>
+    <tr><td>Sort / SortWithLimit</td><td>ORDER BY; with a LIMIT, keeps only the top rows</td></tr>
+    <tr><td>WindowFunction</td><td>ROW_NUMBER, running totals and similar; heavy when a partition is large</td></tr>
+    <tr><td>UnionAll</td><td>Combines inputs. A plain UNION adds an Aggregate on top to remove duplicates.</td></tr>
+    <tr><td>ExternalScan</td><td>Reads files from a stage or an external table</td></tr>
+  </table></div>
+
+  <h4>Spilling in a little more detail</h4>
+  <p>Each server in a warehouse has a fixed amount of memory. Joins, sorts, window functions and big aggregations build their working data in that memory. When it doesn't fit, the server writes the overflow to its <b>local SSD</b> (slower) and, once that's full, to <b>remote storage</b> (much slower, because it goes over the network). Remote spilling is the one to worry about. A bigger warehouse gives each query more memory, which is why sizing up fixes spilling, but reducing the data that reaches the heavy operator is usually cheaper.</p>
+
   <pre><code>-- Harder to prune: function wrapped around the column
 WHERE TO_VARCHAR(order_ts, 'YYYY-MM') = '2026-11'
 -- Prunes well: plain range on the column
@@ -2364,10 +2410,33 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <li>A troubleshooting routine: <b>reproduce → profile → classify (pruning / spilling / explosion / queuing) → fix one thing → re-measure</b> with the result cache off.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> the profile is the seven query steps made visible.</li>
+    <li><b>Topic 2:</b> "partitions scanned / total" is pruning, measured.</li>
+    <li><b>Topic 7:</b> a FLATTEN grain mistake shows up as an unexpected jump in rows.</li>
+    <li><b>Topic 10:</b> a slow MERGE is a join; read it like any other.</li>
+    <li><b>Topic 12:</b> caches change timings, so test with the result cache off.</li>
+    <li><b>Topics 13 and 14:</b> expensive queries drive cost, and some shapes need paid accelerators.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Sizing up before profiling.</b> Bigger warehouses fix spilling, but not poor pruning or a bad join.</div>
   <div class="callout bad"><b>Measuring with the result cache on.</b> The second run takes 0.1s and you think you fixed it. Set <code>USE_CACHED_RESULT = FALSE</code> while testing.</div>
   <div class="callout warn"><b><code>SELECT *</code> on wide tables.</b> Storage is columnar, so every extra column is extra I/O.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Query Profile</dt><dd>Snowsight's view of a query's execution plan, with time and row counts per operator.</dd>
+    <dt>Operator</dt><dd>One step of the plan: a scan, filter, join, aggregate, sort and so on.</dd>
+    <dt>Pruning ratio</dt><dd>Partitions scanned compared with partitions total for a table scan.</dd>
+    <dt>Spilling</dt><dd>Writing working data to local disk, then remote storage, when it doesn't fit in memory.</dd>
+    <dt>Row explosion</dt><dd>A join producing far more rows than its inputs, usually from duplicate or missing keys.</dd>
+    <dt>Queued time</dt><dd>Time a query waits for compute before it starts running.</dd>
+    <dt>Compilation time</dt><dd>Time cloud services spends parsing and planning the query.</dd>
+    <dt>QUERY_HISTORY</dt><dd>ACCOUNT_USAGE view with timings, bytes, partitions and spill for every query.</dd>
+    <dt>Query tag</dt><dd>A label set on a session so queries can be traced back to a job or model.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. Walk me through how you troubleshoot a slow query in Snowflake.</summary><p>A structured routine, the statistics you'd check, and a real example of your own.</p></details>
@@ -2402,57 +2471,152 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
   <h2>12. Caching Deep Dive</h2>
   <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
-  <div class="callout">Builds on the three caches in <a href="#t1">Topic 1</a>. This topic adds the exact rules, how to tell which cache was used, and the cost trade-offs.</div>
+  <p class="lede">Topic 1 introduced the three caches. This topic goes one level deeper: exactly what each one stores, the rules that decide whether it's used, how long it lasts, how to see which one helped, and what it means for cost.</p>
+  <div class="ba">
+    <div><b>Before this</b><a href="#t1-caches">The caches section in Topic 1</a> (read it first if caches still feel fuzzy), and Topic 11's Query Profile.</div>
+    <div class="now"><b>This topic</b>The result cache's rules, what metadata can answer by itself, how the warehouse cache fills and empties, and the auto-suspend trade-off.</div>
+    <div><b>After this</b>Topic 13: cost. Many cost decisions (auto-suspend, sharing a BI warehouse, how often to load) are really cache decisions.</div>
+  </div>
 
-  <h3>Result cache: the rules</h3>
-  <p>A query reuses a stored result (no warehouse needed, near-instant) only if <b>all</b> of these are true:</p>
+  <div class="plain"><b>In everyday terms</b>Topic 1's library, one more time. The <b>result cache</b> is a photocopy of an answer someone already looked up: ask exactly the same question and you get the copy. <b>Metadata</b> is the index at the back of the book: some questions ("how many pages are there?") can be answered from the index without reading a page. The <b>warehouse cache</b> is the books already on your desk: a <i>different</i> question about the same books is quicker, because you don't walk to the shelves again. When you leave (the warehouse suspends), the desk is cleared.</div>
+
+  <h3>1. The result cache in depth</h3>
+  <h4>What happens when a query arrives</h4>
+  <ol class="steps">
+    <li>Cloud services looks for an earlier query with the same text among the stored results.</li>
+    <li>If it finds one, it checks that the tables haven't changed since that result was produced, that nothing in the query has to be worked out fresh at run time, and that your role may read every table involved.</li>
+    <li>If every check passes, the stored result is returned. The Query Profile shows a single <b>QUERY RESULT REUSE</b> node, and the warehouse isn't used at all: if it's suspended, it stays suspended.</li>
+    <li>If any check fails, the query runs normally, and its result is stored for next time.</li>
+  </ol>
+
+  <h4>The rules, one by one</h4>
+  <p>A stored result is reused only if <b>all</b> of these are true:</p>
   <ul>
-    <li>The query text is <b>the same</b> as the earlier one. Different spacing or capitalisation in the text counts as a different query.</li>
-    <li>The underlying table data hasn't changed. Any DML, a load, or even reclustering changes micro-partitions and invalidates the result.</li>
-    <li>No non-deterministic or runtime functions that change the answer, such as <code>CURRENT_TIMESTAMP()</code> or <code>RANDOM()</code>, and no external functions.</li>
-    <li>The role running it has privileges on the tables involved.</li>
-    <li>The result is still retained: 24 hours, reset each time it's reused, up to 31 days.</li>
-    <li>Result reuse is enabled: <code>USE_CACHED_RESULT = TRUE</code> (the default).</li>
+    <li><b>Same text.</b> The new query matches the earlier one exactly. Snowflake compares the text, so <code>select</code> vs <code>SELECT</code>, different spacing, or a different table alias count as different queries. BI tools that send identical SQL each time benefit the most.</li>
+    <li><b>Same data.</b> No micro-partition of any table in the query has changed. Inserting a single row, a MERGE, a COPY, or Snowflake reclustering the table in the background all count as changes.</li>
+    <li><b>Nothing worked out at run time.</b> No functions whose answer changes from run to run, such as <code>CURRENT_TIMESTAMP()</code>, <code>RANDOM()</code> or <code>UUID_STRING()</code>, and no external functions. <code>CURRENT_DATE()</code> is a documented exception: queries that use it can still be reused.</li>
+    <li><b>Allowed to see it.</b> The role running the query has the privileges needed on every table. The cache isn't private to one user: if a colleague's role can read the same tables, their identical query reuses your result.</li>
+    <li><b>Not expired.</b> Each result is kept for 24 hours. Every reuse resets the 24-hour clock, up to 31 days after the query first ran. After that, the next run starts from scratch.</li>
+    <li><b>Switched on.</b> <code>USE_CACHED_RESULT = TRUE</code>, which is the default.</li>
   </ul>
-  <pre><code>-- Turn off for honest benchmarking
-ALTER SESSION SET USE_CACHED_RESULT = FALSE;
 
--- Reuse the result of a previous query (great for SHOW / DESCRIBE output)
-SHOW WAREHOUSES;
+  <h4>Will it be reused? Some examples</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Earlier query, at 10:00</th><th>New query</th><th>Reused?</th><th>Why</th></tr>
+    <tr><td><code>SELECT region, SUM(amount) FROM sales GROUP BY region</code></td><td>The same text at 10:20, with no loads in between</td><td>Yes</td><td>Same text, same data</td></tr>
+    <tr><td>The same</td><td><code>select region, sum(amount) from sales group by region</code></td><td>No</td><td>The text differs (lower case)</td></tr>
+    <tr><td>The same</td><td>The same text, but Snowpipe added rows to <code>sales</code> at 10:05</td><td>No</td><td>The table changed</td></tr>
+    <tr><td>The same</td><td>The same text, run by a colleague whose role can read <code>sales</code></td><td>Yes</td><td>The cache isn't per user</td></tr>
+    <tr><td><code>… WHERE sale_ts &gt; DATEADD(hour, -1, CURRENT_TIMESTAMP())</code></td><td>The same text a minute later</td><td>No</td><td><code>CURRENT_TIMESTAMP()</code> must be worked out on every run</td></tr>
+  </table></div>
+
+  <h4>Reading a stored result with RESULT_SCAN</h4>
+  <p>Because every result is kept for 24 hours, you can query it again as if it were a table. This is how you filter or sort the output of <code>SHOW</code> and <code>DESCRIBE</code>, which can't take a WHERE clause themselves.</p>
+  <pre><code>SHOW WAREHOUSES;
 SELECT "name", "size", "auto_suspend"
 FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
-WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;</code></pre>
+WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;
 
-  <h3>Warehouse (local disk) cache: the trade-offs</h3>
+-- Turn result reuse off for honest benchmarking
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
+
+  <h3>2. Metadata in depth</h3>
+  <p>Strictly, metadata isn't a cache. It's the bookkeeping Snowflake writes whenever micro-partitions are created, and it's always up to date. It earns its place in the "three caches" list because some queries can be answered from it alone, with no warehouse and no table data read.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Query</th><th>Answered from metadata alone?</th></tr>
+    <tr><td><code>SELECT COUNT(*) FROM sales</code></td><td>Yes: add up the row counts of all micro-partitions</td></tr>
+    <tr><td><code>SELECT MIN(sale_ts), MAX(sale_ts) FROM sales</code></td><td>Yes, for numbers, dates and timestamps: compare the stored min and max of each micro-partition</td></tr>
+    <tr><td><code>SELECT COUNT(*) FROM sales WHERE region = 'West'</code></td><td>No. Metadata doesn't know how many rows in each micro-partition are 'West', so the column has to be read.</td></tr>
+    <tr><td><code>SELECT SUM(amount) FROM sales</code></td><td>No. Sums aren't stored.</td></tr>
+  </table></div>
+  <p>The Query Profile shows a <b>METADATA-BASED RESULT</b> node for these. For every other query, metadata is still what pruning uses, so it quietly takes part in almost every query you run.</p>
+
+  <h3>3. The warehouse cache in depth</h3>
+  <h4>How it fills and empties</h4>
+  <ol class="steps">
+    <li><b>A query needs some columns of some micro-partitions.</b> For each file, the server first checks its own SSD.</li>
+    <li><b>Not there:</b> it fetches the file from remote storage (the slow part) and keeps a copy on its SSD.</li>
+    <li><b>Already there:</b> it reads the local copy, which is much faster.</li>
+    <li><b>The SSD fills up:</b> the least recently used files are dropped to make room.</li>
+    <li><b>The warehouse suspends:</b> its servers are released and every copy is gone. The first query after it resumes starts cold.</li>
+  </ol>
+  <p>Storage is columnar, so the cache holds <i>columns</i> of micro-partitions, not whole tables. A query on <code>region</code> and <code>amount</code> warms only those two columns; a later query on <code>customer_id</code> from the same table still reads from remote storage.</p>
+
+  <h4>What changes how much it helps</h4>
   <ul>
-    <li>Lives on each cluster's SSD. <b>Lost on suspend</b>, and <b>not shared</b> between warehouses or between clusters of a multi-cluster warehouse.</li>
-    <li>Bigger warehouses have more cache.</li>
-    <li>The auto-suspend trade-off: a short suspend saves credits but loses the cache; a long suspend keeps BI fast but you pay for idle time.</li>
+    <li><b>Size.</b> A bigger warehouse has more servers, so more SSD and more room for cache.</li>
+    <li><b>Resizing.</b> Servers added by a resize start with empty SSDs, and servers removed take their cache with them.</li>
+    <li><b>Multi-cluster.</b> Each cluster has its own servers and its own cache. A query sent to a cluster that has just started runs cold, even if another cluster is warm.</li>
+    <li><b>Separate warehouses.</b> Two warehouses never share a cache, even when they read the same table. Ten small BI warehouses each warm their own copy; one shared BI warehouse warms it once.</li>
+    <li><b>New data.</b> A new micro-partition isn't in any cache until a query reads it, but the unchanged micro-partitions stay cached. Unlike the result cache, a load doesn't wipe the warehouse cache.</li>
   </ul>
+
+  <h4>The auto-suspend trade-off</h4>
+  <p>Auto-suspend decides when the warehouse cache is thrown away, so it's a trade between credits and speed:</p>
+  <div class="cmp">
+    <div><h5>Short auto-suspend (say 60 seconds)</h5><p>Stops charging soon after the last query. But every gap longer than 60 seconds ends in a suspend, so the next query pays for a cold start: the resume, a new 60-second minimum charge, and reading from remote storage again.</p></div>
+    <div><h5>Long auto-suspend (say 10 minutes)</h5><p>Keeps the cache warm through short gaps, so follow-up queries are fast. But you pay for every idle minute before it suspends, every time.</p></div>
+  </div>
+  <p>A useful way to think about it: if the gaps between bursts of queries are shorter than the auto-suspend time, the warehouse never suspends, so you pay for the gaps and keep the cache. If the gaps are longer, it suspends every time, so you save on the gaps but pay for cold starts. ETL warehouses usually get 60 seconds, because a job runs and then nothing happens for hours. BI warehouses often get a few minutes, because people click, read, then click again. Work out the actual numbers from the real usage pattern.</p>
 
   <h3>How to tell which cache was used</h3>
   <div class="table-wrap"><table>
     <tr><th>Cache</th><th>What you see</th></tr>
-    <tr><td>Result cache</td><td>Query Profile shows a single <b>QUERY RESULT REUSE</b> node; no warehouse time</td></tr>
-    <tr><td>Metadata</td><td>A <b>METADATA-BASED RESULT</b> node (e.g. <code>COUNT(*)</code>, <code>MIN/MAX</code>)</td></tr>
-    <tr><td>Warehouse cache</td><td>"Percentage scanned from cache" in the profile, or <code>percentage_scanned_from_cache</code> in QUERY_HISTORY</td></tr>
+    <tr><td>Result cache</td><td>The Query Profile shows a single <b>QUERY RESULT REUSE</b> node, and there's no warehouse time</td></tr>
+    <tr><td>Metadata</td><td>A <b>METADATA-BASED RESULT</b> node (for example <code>COUNT(*)</code>, <code>MIN/MAX</code>)</td></tr>
+    <tr><td>Warehouse cache</td><td>"Percentage scanned from cache" on the TableScan in the profile, or <code>percentage_scanned_from_cache</code> in QUERY_HISTORY</td></tr>
   </table></div>
+  <pre><code>-- How much did yesterday's BI queries get from the warehouse cache?
+SELECT query_id, total_elapsed_time/1000 AS secs,
+       percentage_scanned_from_cache, bytes_scanned
+FROM snowflake.account_usage.query_history
+WHERE warehouse_name = 'BI_WH'
+  AND start_time &gt; DATEADD(day, -1, CURRENT_TIMESTAMP())
+ORDER BY start_time DESC;</code></pre>
 
   <h3>How it's used in real projects</h3>
   <ul>
-    <li>Dashboards that send identical SQL benefit hugely from the result cache, so avoid injecting <code>CURRENT_TIMESTAMP()</code> into dashboard queries.</li>
-    <li>Loading data into a table every minute invalidates its result cache every minute. Micro-batching to every 15 minutes can make dashboards faster and cheaper.</li>
-    <li>Route all BI users to one warehouse so they share a warm cache.</li>
+    <li>Dashboards that send identical SQL benefit hugely from the result cache, so keep <code>CURRENT_TIMESTAMP()</code> out of dashboard queries. Filter on a date instead.</li>
+    <li>Loading a table every minute invalidates its stored results every minute. Loading every 15 minutes can make dashboards both faster and cheaper, if the business can live with it.</li>
+    <li>Point all BI users at one warehouse so they share a warm cache, instead of one warehouse per team.</li>
+    <li>Some teams run the most common dashboard queries straight after the morning load, so the first real user finds both caches warm. It costs a few credits, so it's worth it only for dashboards people are waiting on.</li>
+    <li>BI tools have caches of their own (extracts, import mode, cached tiles). When a dashboard looks stale, check the tool's cache before blaming Snowflake.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> where each cache lives (cloud services or the warehouse) explains what survives a suspend.</li>
+    <li><b>Topic 2:</b> metadata is the min/max information that pruning uses.</li>
+    <li><b>Topics 5, 6 and 8:</b> every load or MERGE changes micro-partitions, which ends result reuse for that table.</li>
+    <li><b>Topic 11:</b> the profile is where you see which cache was used.</li>
+    <li><b>Topic 13:</b> auto-suspend and warehouse layout are cost decisions as much as speed decisions.</li>
   </ul>
 
   <h3>Common mistakes</h3>
-  <div class="callout bad"><b>Benchmarking with the cache on</b>, or comparing a cold run against a warm one.</div>
+  <div class="callout bad"><b>Benchmarking with the cache on</b>, or comparing a cold run with a warm one.</div>
   <div class="callout warn"><b>Assuming the cache is per user.</b> Another user can reuse a result if their role has access to the same data.</div>
+  <div class="callout warn"><b>Keeping a warehouse awake all day "for the cache".</b> A warm cache is worth something, but rarely 24 hours of idle credits. Measure the cold-start cost before deciding.</div>
+  <div class="callout warn"><b>Expecting a load to leave the result cache alone.</b> Any change to a table ends reuse for every query on it.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Result cache</dt><dd>Stored results of queries, kept by cloud services for 24 hours (renewed on reuse, up to 31 days).</dd>
+    <dt>Result reuse</dt><dd>Returning a stored result instead of running a query again.</dd>
+    <dt>USE_CACHED_RESULT</dt><dd>Session or account parameter that switches result reuse on or off.</dd>
+    <dt>RESULT_SCAN</dt><dd>A table function that reads the stored result of an earlier query.</dd>
+    <dt>Metadata-based result</dt><dd>An answer worked out from micro-partition metadata alone, such as COUNT(*).</dd>
+    <dt>Warehouse cache</dt><dd>Copies of micro-partition columns on a running warehouse's SSDs; lost on suspend.</dd>
+    <dt>Cold start</dt><dd>The first queries after a warehouse resumes, which read everything from remote storage.</dd>
+    <dt>percentage_scanned_from_cache</dt><dd>QUERY_HISTORY column showing how much of a scan came from the warehouse cache.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. When will Snowflake reuse a query result?</summary><p>All the conditions above; what invalidates it.</p></details>
   <details><summary>Q2. Why was my query 0.2 seconds yesterday and 40 seconds today?</summary><p>Result cache invalidated by a load, warehouse resumed cold, query text changed.</p></details>
   <details><summary>Q3. How does auto-suspend relate to caching?</summary><p>Suspending drops the local cache; the latency vs cost trade-off.</p></details>
+  <details><summary>Q4. Can a result cached by one user be reused by another?</summary><p>Yes, with conditions: identical text and unchanged data, plus privileges on the tables. Say what's checked.</p></details>
+  <details><summary>Q5. What happens to the warehouse cache when you resize a warehouse or it scales out?</summary><p>New servers and clusters start empty; caches aren't shared between clusters or warehouses.</p></details>
+  <details><summary>Q6. Is metadata really a cache? Which queries can it answer by itself?</summary><p>Always-current bookkeeping; COUNT(*), MIN/MAX; why a WHERE clause usually stops it.</p></details>
 
   <h3>Exercises</h3>
   <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E12.1: Explain to an analyst</div>
@@ -2481,6 +2645,15 @@ WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;</code></pre>
   <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">Snowflake charges for what you use, which is great until nobody is watching. This topic is about reading the bill: what each part pays for, where to see it, and the guardrails that prevent a surprise.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 1: credits, warehouse billing and the 10% cloud services rule. Topic 4: Time Travel and Fail-safe storage. Topics 6 and 14: serverless features.</div>
+    <div class="now"><b>This topic</b>The five cost buckets, how credits turn into money, the views that show spend, resource monitors and budgets, and the main levers.</div>
+    <div><b>After this</b>The Phase 3 capstone ("slow and expensive"). Topic 15 covers the roles that decide who can create and resize warehouses.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Think of a household electricity bill. <b>Warehouses</b> are appliances you switch on: the bigger the appliance and the longer it's on, the more you pay, including while it's on and nobody is using it. <b>Serverless features</b> are appliances that switch themselves on when needed, like a fridge (Snowpipe, automatic clustering). <b>Storage</b> is rent for the space your things take up, including the boxes of old things you keep for a while (Time Travel and Fail-safe).</div>
+
   <h3>What it is</h3>
   <p>Knowing <b>where Snowflake money goes</b>, how to see it, and the levers to control it. At 3–5 years you're expected to own the cost of your pipelines, not just make them work.</p>
   <div class="table-wrap"><table>
@@ -2495,6 +2668,24 @@ WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;</code></pre>
   <h3>Why it matters</h3>
   <p>Snowflake makes it easy to spend: anyone can resize a warehouse, and a forgotten <code>AUTO_SUSPEND = NULL</code> burns credits 24/7. Cost incidents ("the bill doubled") are a classic interview scenario.</p>
 
+  <h4>From credits to money</h4>
+  <p>Compute is measured in <b>credits</b>. What a credit costs in money depends on your edition (Standard, Enterprise, Business Critical), cloud region and contract. Storage is charged separately, as a flat rate per terabyte per month of compressed data. So every compute estimate has two parts:</p>
+  <pre><code>credits = credits per hour for the size × hours running (billed per second, 60 s minimum per start)
+money   = credits × your price per credit
+
+Example, with a made-up price of $3 per credit:
+  Medium warehouse = 4 credits/hour, running 6 hours a day
+  4 × 6 = 24 credits a day  →  24 × $3 = $72 a day  →  about $2,200 a month</code></pre>
+
+  <h4>The cloud services adjustment, worked through</h4>
+  <p>Cloud services is billed only for the part of each day's usage above 10% of that day's warehouse compute:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Day</th><th>Warehouse credits</th><th>Cloud services used</th><th>10% allowance</th><th>Cloud services billed</th></tr>
+    <tr><td>Monday</td><td>200</td><td>12</td><td>20</td><td>0</td></tr>
+    <tr><td>Tuesday</td><td>200</td><td>35</td><td>20</td><td>15</td></tr>
+  </table></div>
+  <p>So cloud services only shows up on the bill when something uses a lot of it compared with compute: huge numbers of tiny queries (each one is compiled, then runs for a moment), tools that send thousands of <code>SHOW</code> and metadata queries, or very complex SQL that takes a long time to compile.</p>
+
   <h3>How it works</h3>
   <h4>Resource monitors: guardrails for warehouses</h4>
   <pre><code>CREATE RESOURCE MONITOR rm_transform
@@ -2508,6 +2699,14 @@ WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;</code></pre>
 ALTER WAREHOUSE transform_wh SET RESOURCE_MONITOR = rm_transform;
 ALTER WAREHOUSE adhoc_wh SET STATEMENT_TIMEOUT_IN_SECONDS = 1800;   -- kill runaway queries</code></pre>
   <p>Resource monitors cover <b>warehouses only</b>, not serverless features. For those, use <b>Budgets</b>.</p>
+  <ol class="steps">
+    <li><b><code>CREDIT_QUOTA = 500</code></b>: the allowance in credits for each period.</li>
+    <li><b><code>FREQUENCY = MONTHLY</code></b>: when the count resets (daily, weekly, monthly, yearly, or never).</li>
+    <li><b>Triggers</b>: actions at percentages of the quota. <code>NOTIFY</code> only alerts. <code>SUSPEND</code> lets running queries finish, then suspends the warehouses. <code>SUSPEND_IMMEDIATE</code> cancels running queries as well.</li>
+    <li><b>Assignment</b>: a monitor can cover one or more warehouses, or be set at account level to cover all warehouses together. Each warehouse can have only one monitor of its own.</li>
+    <li><b>Who</b>: by default only ACCOUNTADMIN can create resource monitors. Notifications go to account administrators who have turned them on, plus any users you list.</li>
+  </ol>
+  <p><b>Budgets</b> fill the gap for serverless costs. You set a monthly spending limit for the account, or for a group of objects (warehouses, tables with automatic clustering, pipes, tasks and so on), and Snowflake sends notifications when spending is on track to go over it. Budgets alert; they don't suspend anything.</p>
 
   <h4>Find where the money goes</h4>
   <pre><code>-- Credits per warehouse, last 30 days
@@ -2533,6 +2732,13 @@ SELECT table_catalog, table_schema, table_name,
        active_bytes/1e9 AS active_gb, time_travel_bytes/1e9 AS tt_gb, failsafe_bytes/1e9 AS fs_gb
 FROM snowflake.account_usage.table_storage_metrics
 ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
+  <ol class="steps">
+    <li><b>ACCOUNT_USAGE views</b> live in the shared <code>SNOWFLAKE</code> database. They keep a year of history but can lag behind by up to a few hours. You need access to them, for example a role granted <code>IMPORTED PRIVILEGES</code> on the <code>SNOWFLAKE</code> database, or one of its database roles such as <code>USAGE_VIEWER</code>.</li>
+    <li><b>WAREHOUSE_METERING_HISTORY</b> is the ground truth for warehouse credits, hour by hour, idle time included.</li>
+    <li><b>QUERY_ATTRIBUTION_HISTORY</b> shares warehouse credits out between the queries that ran. Idle time isn't given to any query, so the total is lower than the metering figure; the difference is roughly what idle time costs you.</li>
+    <li><b>METERING_DAILY_HISTORY</b> covers every kind of credit by service type, including serverless features and the cloud services adjustment.</li>
+    <li><b>TABLE_STORAGE_METRICS</b> splits each table's bytes into active data, Time Travel, Fail-safe, and bytes kept because a clone still uses them.</li>
+  </ol>
 
   <h4>Levers</h4>
   <ul>
@@ -2551,10 +2757,32 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <li>dbt: <code>query_tag</code> per model, and a smaller warehouse for most models with a larger one only for the heavy few.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> credits per size, per-second billing and the 60-second minimum.</li>
+    <li><b>Topics 3 and 4:</b> transient tables and shorter retention reduce Time Travel and Fail-safe storage.</li>
+    <li><b>Topics 6, 8, 9 and 14:</b> Snowpipe, serverless tasks, refreshes and accelerators each appear as their own line of spend.</li>
+    <li><b>Topic 11:</b> the most expensive queries are where tuning pays off.</li>
+    <li><b>Topic 12:</b> auto-suspend is a trade between credits and a warm cache.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Full reload of a huge permanent table every day.</b> Each reload pushes the old data into Time Travel and then 7 days of Fail-safe, so storage can be many times the table size. Use transient tables, incremental loads, or shorter retention.</div>
   <div class="callout bad"><b>SUSPEND_IMMEDIATE on a production ETL warehouse</b> can kill the nightly load at 100% quota. Pick actions per environment.</div>
   <div class="callout warn"><b>Optimising the wrong thing.</b> Shaving 10% off a query that costs 2 credits a month doesn't matter. Start from the top-N cost list.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Credit</dt><dd>Snowflake's unit of compute. Its price depends on edition, region and contract.</dd>
+    <dt>Warehouse metering</dt><dd>Credits used by each warehouse per hour, including idle time.</dd>
+    <dt>Serverless compute</dt><dd>Compute Snowflake runs for features such as Snowpipe, automatic clustering and serverless tasks.</dd>
+    <dt>Cloud services adjustment</dt><dd>The daily allowance that makes cloud services free up to 10% of warehouse compute.</dd>
+    <dt>Resource monitor</dt><dd>A credit quota with triggers that notify or suspend warehouses.</dd>
+    <dt>Budget</dt><dd>A monthly spending limit that sends alerts, including for serverless features.</dd>
+    <dt>STATEMENT_TIMEOUT_IN_SECONDS</dt><dd>Parameter that cancels any query running longer than the limit.</dd>
+    <dt>Chargeback / showback</dt><dd>Billing teams for their usage, or simply showing them what they used.</dd>
+    <dt>ACCOUNT_USAGE</dt><dd>Schema in the SNOWFLAKE database with a year of usage and billing history.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. The Snowflake bill went up 40% this month. Walk me through your investigation.</summary><p>A top-down breakdown: bucket → warehouse or service → queries or jobs → what changed (new pipeline, bigger size, schedule, data volume); then fix and add guardrails.</p></details>
@@ -2589,6 +2817,15 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
   <div class="meta"><span class="tag">Phase 3 · Performance &amp; cost</span><span class="tag status-ready">Notes ready · exercises pending</span>
     <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
 
+  <p class="lede">Sometimes a well-written query is still slow because of its shape: finding one value among billions of rows, one huge scan that hogs a shared warehouse, or the same aggregation run all day long. Snowflake has a paid feature for each. The skill is matching the feature to the shape, or deciding you don't need one.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 2: pruning and clustering. Topic 3: materialized views. Topic 11: using the profile to see what's actually wrong.</div>
+    <div class="now"><b>This topic</b>How search optimization, query acceleration and materialized views work inside, what each costs, and how to choose.</div>
+    <div><b>After this</b>Topic 13 shows where their serverless cost appears. The Phase 3 capstone asks you to choose between them.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Back to the archive room from Topic 2. <b>Clustering</b> is packing the boxes by date so each label covers a narrow range. <b>Search optimization</b> is a separate card index that says "the email x@y.com can only be in boxes 812 and 4,031". <b>Query acceleration</b> is calling in temporary helpers for one enormous job, so the regular team isn't tied up. A <b>materialized view</b> is a summary sheet that's updated every time a box changes.</div>
+
   <h3>What it is</h3>
   <p>Three paid accelerators for specific query shapes. All are <b>Enterprise edition</b> features and all add <b>serverless cost</b>, so the skill is matching the right one to the problem, or deciding none is needed.</p>
   <div class="table-wrap"><table>
@@ -2600,6 +2837,43 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
   </table></div>
 
   <h3>How it works</h3>
+  <h4>Why min/max pruning can't find a needle</h4>
+  <p>Emails, tracking numbers and IDs are spread through the whole table in no useful order. The min/max labels on the micro-partitions look like this:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Micro-partition</th><th>min(user_email)</th><th>max(user_email)</th><th>Could it hold priya@example.com?</th></tr>
+    <tr><td>1</td><td>aaron@…</td><td>zoe@…</td><td>Maybe</td></tr>
+    <tr><td>2</td><td>abby@…</td><td>zara@…</td><td>Maybe</td></tr>
+    <tr><td>3</td><td>adam@…</td><td>zed@…</td><td>Maybe</td></tr>
+  </table></div>
+  <p>Every range covers almost the whole alphabet, so nothing can be pruned.</p>
+
+  <h4>How search optimization works</h4>
+  <ol class="steps">
+    <li><b>You switch it on</b> for particular columns and kinds of search (<code>EQUALITY</code>, <code>SUBSTRING</code>, <code>GEO</code>).</li>
+    <li><b>A background service builds a search access path</b>: a separate structure that records, for each micro-partition, which values it may contain. It's built and kept up to date with serverless compute, and it takes up storage.</li>
+    <li><b>At query time</b>, for a matching filter such as <code>WHERE user_email = 'priya@example.com'</code>, the optimiser checks the access path and skips every micro-partition that can't contain the value.</li>
+    <li><b>It pays off</b> when a query returns a few rows from a big table. A filter that matches millions of rows gains little, because most micro-partitions are needed anyway.</li>
+    <li><b>Every change to the table</b> means maintenance. Tables with heavy, constant DML cost more to keep optimised.</li>
+  </ol>
+
+  <h4>How query acceleration works</h4>
+  <ol class="steps">
+    <li><b>The warehouse runs the query as usual.</b></li>
+    <li><b>Eligible parts are handed out.</b> If part of the plan is a large scan with filtering or aggregation, Snowflake can give pieces of it to shared serverless servers, which work in parallel and pass back their much smaller output.</li>
+    <li><b>The scale factor caps it.</b> <code>QUERY_ACCELERATION_MAX_SCALE_FACTOR = 8</code> lets the extra servers add up to 8 times the warehouse's own compute. 0 means no limit.</li>
+    <li><b>You pay per second</b> for those servers, on top of the warehouse.</li>
+  </ol>
+  <p>It helps <i>outliers</i>: a few big scans on a warehouse sized for ordinary work. It doesn't help queries that are slow because of a join explosion, a sort that spills, or queuing.</p>
+
+  <h4>How a materialized view stays current</h4>
+  <ol class="steps">
+    <li><b>Snowflake stores the view's result</b> like a table, with its own micro-partitions and its own storage cost.</li>
+    <li><b>When the base table changes</b>, a background serverless service updates the stored result.</li>
+    <li><b>When you query the view</b> and maintenance is behind, Snowflake combines the stored result with the latest changes from the base table, so you always get current data.</li>
+    <li><b>The optimiser can use it for you.</b> A query on the base table that the view can answer may be rewritten to read the view instead.</li>
+  </ol>
+
+  <h4>Setting them up</h4>
   <pre><code>-- Search optimization: estimate first, then enable on specific columns and methods
 SELECT SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS('core.events', 'EQUALITY(user_email)');
 ALTER TABLE core.events ADD SEARCH OPTIMIZATION ON EQUALITY(user_email), SUBSTRING(page_url);
@@ -2626,10 +2900,31 @@ GROUP BY event_date, event_type;</code></pre>
     <li>MVs are less common now. Many teams prefer dynamic tables or dbt tables for transparency and join support.</li>
   </ul>
 
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 2:</b> clustering improves range pruning; search optimization covers point lookups that clustering can't.</li>
+    <li><b>Topic 3:</b> materialized views were introduced alongside the other view types.</li>
+    <li><b>Topic 9:</b> dynamic tables are the usual choice when the pre-computed result needs joins.</li>
+    <li><b>Topic 11:</b> always profile first; these features don't fix a bad filter or a bad join.</li>
+    <li><b>Topic 13:</b> each feature has its own serverless history view, so you can compare cost with benefit.</li>
+  </ul>
+
   <h3>Common mistakes &amp; trade-offs</h3>
   <div class="callout bad"><b>Turning SOS on for whole tables "just in case".</b> Maintenance and storage costs grow with every column. Enable it per column, per access pattern, after estimating.</div>
   <div class="callout bad"><b>MVs on tables that change constantly.</b> Maintenance runs on every change and the serverless cost adds up.</div>
   <div class="callout warn"><b>Using any of these to cover up a bad query</b>, such as a non-prunable filter or an exploding join. Fix the query first (Topic 11).</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Search Optimization Service (SOS)</dt><dd>A paid feature that speeds up selective lookups by maintaining a search access path.</dd>
+    <dt>Search access path</dt><dd>A structure recording which values each micro-partition may contain.</dd>
+    <dt>Point lookup</dt><dd>A query that finds a few rows by an exact value, such as one email or one order number.</dd>
+    <dt>Selectivity</dt><dd>How small a fraction of rows a filter returns. Highly selective filters gain the most from SOS.</dd>
+    <dt>Query Acceleration Service (QAS)</dt><dd>Serverless help for eligible large scans in a query.</dd>
+    <dt>Scale factor</dt><dd>The cap on how much extra compute QAS can add, as a multiple of the warehouse size.</dd>
+    <dt>Materialized view</dt><dd>A stored, automatically maintained result of a query on one table.</dd>
+    <dt>Query rewrite</dt><dd>The optimiser answering a base-table query from a materialized view.</dd>
+  </dl>
 
   <h3>Interview questions</h3>
   <details><summary>Q1. Clustering key vs search optimization: what's the difference?</summary><p>Range pruning via physical layout vs point lookups via a search access path; cost models.</p></details>
@@ -2661,6 +2956,975 @@ GROUP BY event_date, event_type;</code></pre>
   <div class="callout"><b>Practise R.E.A.D.:</b> there are two problems here (latency and cost) that may or may not be related. Ask clarifying questions, then show a <i>method</i> (measure → find the top contributors → fix → guardrails), not a list of features.</div>
   <details><summary>Hint: clues hidden in the prompt</summary><p>"Monday morning" → concurrency or a cold cache. "every" → repeatable, so the cause is measurable. "grew 35% in a quarter" → compare buckets month over month and look for what changed. "first two weeks" → prioritise: quick wins vs deeper fixes.</p></details>
   <p><i>We'll do this as a mock round after the Phase 3 exercises.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<!-- PHASE 4 · SECURITY & GOVERNANCE -->
+<!-- ===================================================== -->
+<section class="topic" id="t15" data-track="1" data-title="15. RBAC, role hierarchy & future grants" data-phase="Phase 4 · Security & governance">
+  <h2>15. Access Control: RBAC, Role Hierarchy &amp; Future Grants</h2>
+  <div class="meta"><span class="tag">Phase 4 · Security &amp; governance</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Every query in Snowflake runs as a role, and the role decides what you can see and do. A good role design keeps production safe without making everyone ask for access all day. It's a common follow-up question as soon as you say you've worked in production.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 1: step 2 of every query is a permission check. Topic 3: the object hierarchy of account, database, schema and object.</div>
+    <div class="now"><b>This topic</b>Privileges, roles and the role hierarchy, the system roles, the access-role / functional-role pattern, ownership, future grants and managed access schemas.</div>
+    <div><b>After this</b>Topic 16: policies that control which rows and values a role sees. Topic 17: giving other accounts access through shares.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Think of a large office building. Every door has a lock (a <b>securable object</b>), and each action needs its own permission: enter the room, read the files, change the files (<b>privileges</b>). Instead of handing keys to people one at a time, keys go onto key rings (<b>roles</b>), and people are given key rings. A key ring can also hold other key rings: the "finance manager" ring includes the whole "finance analyst" ring, so managers can open everything analysts can (the <b>role hierarchy</b>).</div>
+
+  <h3>What it is</h3>
+  <ul>
+    <li><b>Securable object</b>: anything you can control access to: the account, warehouses, databases, schemas, tables, views, stages, file formats, tasks and so on.</li>
+    <li><b>Privilege</b>: one allowed action on one object: <code>USAGE</code>, <code>SELECT</code>, <code>INSERT</code>, <code>CREATE TABLE</code>, <code>OPERATE</code>, <code>MONITOR</code>, <code>OWNERSHIP</code>…</li>
+    <li><b>Role</b>: a named bundle of privileges. Privileges are granted to roles, and roles are granted to users or to other roles.</li>
+    <li><b>User</b>: a person or a service (dbt, Airflow, a BI tool). A session has one <b>primary role</b> at a time (<code>USE ROLE analyst</code>), and can also use <b>secondary roles</b> for reading.</li>
+    <li><b>Owner</b>: every object is owned by exactly one role, usually the role that created it. The owner has full control and can grant access to others. This is why Snowflake describes its model as role-based (RBAC) combined with discretionary (owners decide).</li>
+  </ul>
+
+  <h3>Why it exists</h3>
+  <p>Granting access person by person doesn't scale: people join, move teams and leave, and every change means finding all their individual grants. Roles let you describe access once per <i>job</i> ("analyst", "dbt in production") and then just add or remove people. The hierarchy means you don't repeat grants: a senior role inherits everything from the roles below it.</p>
+
+  <h3>How it works</h3>
+  <h4>What a single SELECT needs</h4>
+  <p>To run <code>SELECT * FROM analytics.mart.daily_sales</code>, the role you're using needs all of these:</p>
+  <ol class="steps">
+    <li><code>USAGE</code> on the database <code>analytics</code>.</li>
+    <li><code>USAGE</code> on the schema <code>analytics.mart</code>.</li>
+    <li><code>SELECT</code> on the table <code>daily_sales</code>.</li>
+    <li><code>USAGE</code> on a warehouse, set as the session's current warehouse, to run it.</li>
+  </ol>
+  <p>If any one is missing, you get <i>"Object does not exist or not authorized"</i>. Snowflake deliberately doesn't say which, so that people without access can't even learn that the object exists. The privileges can come from your primary role or from any role below it in the hierarchy.</p>
+
+  <h4>The system roles</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Role</th><th>What it's for</th></tr>
+    <tr><td><b>ORGADMIN</b></td><td>Organisation-level work: creating accounts, seeing usage across accounts</td></tr>
+    <tr><td><b>ACCOUNTADMIN</b></td><td>The top of the account: billing, account parameters, resource monitors. Contains SECURITYADMIN and SYSADMIN. Give it to very few people, protect it with MFA, and don't use it for daily work.</td></tr>
+    <tr><td><b>SECURITYADMIN</b></td><td>Manages grants anywhere (it holds <code>MANAGE GRANTS</code>). Contains USERADMIN.</td></tr>
+    <tr><td><b>USERADMIN</b></td><td>Creates users and roles</td></tr>
+    <tr><td><b>SYSADMIN</b></td><td>Creates warehouses, databases and the objects in them. Custom roles should be granted to SYSADMIN so it can manage everything they create.</td></tr>
+    <tr><td><b>PUBLIC</b></td><td>Granted to every user and role automatically. Anything granted to PUBLIC is open to everyone.</td></tr>
+  </table></div>
+
+  <h4>A typical hierarchy</h4>
+  <pre><code>ACCOUNTADMIN
+├─ SECURITYADMIN
+│  └─ USERADMIN
+└─ SYSADMIN
+   ├─ TRANSFORMER          functional role: dbt in production
+   │  ├─ RAW_READ          access role: read the raw database
+   │  └─ ANALYTICS_WRITE   access role: create and change tables in analytics
+   └─ ANALYST              functional role: people building reports
+      └─ ANALYTICS_READ    access role: read analytics</code></pre>
+  <p>This is the <b>access role / functional role</b> pattern that most teams use:</p>
+  <ul>
+    <li><b>Access roles</b> hold privileges on objects, and nothing else: "read analytics", "write analytics".</li>
+    <li><b>Functional roles</b> describe a job and are built from access roles: an analyst gets "read analytics"; dbt gets "read raw" and "write analytics".</li>
+    <li><b>Users</b> only ever get functional roles. Adding a person is one grant; changing what analysts can see is one change to an access role.</li>
+  </ul>
+
+  <h4>Setting it up</h4>
+  <pre><code>USE ROLE USERADMIN;
+CREATE ROLE analytics_read;                  -- access role
+CREATE ROLE analyst;                         -- functional role
+
+USE ROLE SECURITYADMIN;
+GRANT USAGE  ON DATABASE analytics                         TO ROLE analytics_read;
+GRANT USAGE  ON ALL SCHEMAS    IN DATABASE analytics       TO ROLE analytics_read;  -- schemas that exist now
+GRANT USAGE  ON FUTURE SCHEMAS IN DATABASE analytics       TO ROLE analytics_read;  -- schemas created later
+GRANT SELECT ON ALL TABLES     IN DATABASE analytics       TO ROLE analytics_read;
+GRANT SELECT ON FUTURE TABLES  IN DATABASE analytics       TO ROLE analytics_read;
+GRANT SELECT ON FUTURE VIEWS   IN DATABASE analytics       TO ROLE analytics_read;
+
+GRANT ROLE analytics_read TO ROLE analyst;   -- access role → functional role
+GRANT USAGE ON WAREHOUSE bi_wh TO ROLE analyst;
+GRANT ROLE analyst TO ROLE SYSADMIN;         -- keep the hierarchy connected
+GRANT ROLE analyst TO USER priya;
+
+SHOW GRANTS TO ROLE analyst;                 -- what the role can do
+SHOW GRANTS OF ROLE analyst;                 -- who has the role
+SHOW FUTURE GRANTS IN DATABASE analytics;</code></pre>
+  <ol class="steps">
+    <li><b>USERADMIN creates roles</b>, SECURITYADMIN (or each object's owner) grants privileges. Keeping these jobs with the right system roles means ACCOUNTADMIN isn't needed.</li>
+    <li><b><code>ON ALL … IN DATABASE</code></b> grants on objects that exist <i>right now</i>. It's a one-off: tables created tomorrow aren't included.</li>
+    <li><b><code>ON FUTURE …</code></b> grants on objects created <i>later</i>, automatically, as each one is created. You almost always need both: ALL for today, FUTURE for tomorrow.</li>
+    <li><b>Granting the functional role to SYSADMIN</b> keeps it inside the hierarchy, so administrators can see and manage what it owns. An unattached custom role creates objects that SYSADMIN can't touch.</li>
+  </ol>
+
+  <h4>Future grants: two gotchas</h4>
+  <ul>
+    <li><b>Schema-level beats database-level.</b> If a schema has its own future grants for tables, the database-level future grants for tables are ignored in that schema. A team adds one schema-level future grant, and suddenly your database-wide read access stops working for new tables there.</li>
+    <li><b>Replacing an object.</b> <code>CREATE OR REPLACE TABLE</code> creates a new object. Future grants apply to it, but grants made directly on the old table are lost unless you add <code>COPY GRANTS</code>.</li>
+  </ul>
+
+  <h4>Ownership and managed access schemas</h4>
+  <p>Whoever creates an object owns it, and the owner can grant access to anyone. If dbt runs as <code>TRANSFORMER</code>, <code>TRANSFORMER</code> owns every table dbt builds. That's usually what you want, but it means access decisions are spread across object owners. A <b>managed access schema</b> (<code>CREATE SCHEMA … WITH MANAGED ACCESS</code>) changes that: only the schema owner, or a role with <code>MANAGE GRANTS</code>, can grant privileges on the objects inside it. Object owners can still create and change objects, but they can't hand out access themselves.</p>
+  <p>Snowflake also has <b>database roles</b>: roles that live inside one database. They're used to bundle access within a database, and they're how you give different consumers different access through a share (<a href="#t17">Topic 17</a>).</p>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Separate roles per environment: <code>DEV_TRANSFORMER</code>, <code>PROD_TRANSFORMER</code>, so a dev mistake can't touch production.</li>
+    <li>Service users for dbt, Airflow and ingestion tools, using key-pair authentication rather than passwords, each with one functional role.</li>
+    <li>Roles and grants managed as code (Terraform's Snowflake provider or a similar tool) and reviewed in pull requests, not typed by hand.</li>
+    <li>Users and their roles provisioned from the company's identity provider (Okta, Microsoft Entra ID) through SCIM, so leavers lose access automatically.</li>
+    <li>Regular access reviews from <code>SNOWFLAKE.<wbr>ACCOUNT_USAGE.<wbr>GRANTS_TO_USERS</code> and <code>GRANTS_TO_ROLES</code>.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> the permission check happens in cloud services before any warehouse starts.</li>
+    <li><b>Topic 3:</b> grants follow the object hierarchy: database, schema, object.</li>
+    <li><b>Topic 13:</b> who can create and resize warehouses is a cost decision as much as a security one.</li>
+    <li><b>Topic 16:</b> roles decide which tables you can query; policies decide what you see inside them.</li>
+    <li><b>Topic 20:</b> dbt's grants config and <code>copy_grants</code> keep access working when models are rebuilt.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Using ACCOUNTADMIN for daily work</b>, or as dbt's role. Objects end up owned by the most powerful role, and one mistake can do anything.</div>
+  <div class="callout bad"><b>Forgetting future grants.</b> dbt builds a new model overnight and analysts can't see it until someone grants access by hand.</div>
+  <div class="callout warn"><b>Custom roles not granted to SYSADMIN.</b> Their objects become islands that administrators can't manage.</div>
+  <div class="callout warn"><b>Granting to PUBLIC to "make it work".</b> It works for everyone, including people who shouldn't see it.</div>
+  <div class="callout warn"><b>One role per person.</b> It recreates the problem roles were meant to solve.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>RBAC</dt><dd>Role-based access control: privileges go to roles, roles go to users.</dd>
+    <dt>Securable object</dt><dd>Anything access can be granted on.</dd>
+    <dt>Privilege</dt><dd>One allowed action on one object, such as SELECT on a table.</dd>
+    <dt>Role hierarchy</dt><dd>Roles granted to other roles; a parent inherits its children's privileges.</dd>
+    <dt>Primary / secondary roles</dt><dd>The role a session is using, plus other granted roles it may also use for reading.</dd>
+    <dt>Access role</dt><dd>A role that only holds privileges on objects.</dd>
+    <dt>Functional role</dt><dd>A role that represents a job and is built from access roles.</dd>
+    <dt>Future grant</dt><dd>A grant that applies automatically to objects of a type created later in a database or schema.</dd>
+    <dt>Ownership</dt><dd>The privilege that gives a role full control of an object, including granting access.</dd>
+    <dt>Managed access schema</dt><dd>A schema where only its owner or MANAGE GRANTS can grant access to the objects inside.</dd>
+    <dt>Database role</dt><dd>A role that lives inside a database, often used for sharing.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. How does access control work in Snowflake?</summary><p>Privileges to roles, roles to users and roles, the hierarchy, ownership, primary and secondary roles.</p></details>
+  <details><summary>Q2. What are the system roles, and which would you use for what?</summary><p>ACCOUNTADMIN, SECURITYADMIN, USERADMIN, SYSADMIN, PUBLIC; least privilege; custom roles under SYSADMIN.</p></details>
+  <details><summary>Q3. Analysts can't see a table dbt created last night. Why, and how do you fix it for good?</summary><p>Ownership, missing future grants, schema-level overriding database-level, CREATE OR REPLACE.</p></details>
+  <details><summary>Q4. What are future grants, and what are their gotchas?</summary><p>Automatic grants on new objects; ALL vs FUTURE; precedence; replaced objects.</p></details>
+  <details><summary>Q5. Design a role model for dev and prod with dbt, BI and data science users.</summary><p>Access and functional roles per environment, service users, warehouses per workload, managed as code.</p></details>
+  <details><summary>Q6. What is a managed access schema, and why would you use one?</summary><p>Centralised grant control; object owners can't hand out access.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E15.1: Explain it back</div>
+    <p>A new analyst asks why they have to run <code>USE ROLE ANALYST</code> and why their manager can see more than they can. Explain roles and the hierarchy in under a minute.</p>
+    <details><summary>Hint</summary><p>Key rings, and key rings inside key rings.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E15.2: Which privileges?</div>
+    <p>List every privilege a role needs to run <code>INSERT INTO sales.core.orders SELECT * FROM sales.raw.orders</code> on warehouse <code>ETL_WH</code>.</p>
+    <details><summary>Hint</summary><p>Walk down the hierarchy for both tables, then think about the warehouse.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E15.3: Write the grants</div>
+    <p>Create access roles for reading and for writing database <code>SALES</code>, a functional role <code>DBT_PROD</code> that writes, and a role <code>BI</code> that reads, including future objects. Connect everything to SYSADMIN.</p>
+    <details><summary>Hint</summary><p>Writing needs more than INSERT: dbt creates and replaces tables and views in the schemas.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E15.4: Debug the error</div>
+    <p>A new service user's task fails with "Object does not exist or not authorized" on a table you can see perfectly well. List your checks in order, with the command for each.</p>
+    <details><summary>Hint</summary><p>Which role does the task run as, and what does <code>SHOW GRANTS TO ROLE</code> say for each level of the hierarchy?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E15.5: Design for a company</div>
+    <p>Three environments, four teams (data engineering, analytics, data science, finance), and one schema with PII that only finance and a few engineers may read. Design the roles, the warehouses they use, and how changes to access are requested, reviewed and applied.</p>
+    <details><summary>Hint</summary><p>Start with access roles per database and environment, then build functional roles from them. Who owns the grants: people, or code?</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t16" data-track="1" data-title="16. Masking, row access policies & tags" data-phase="Phase 4 · Security & governance">
+  <h2>16. Masking Policies, Row Access Policies &amp; Tags</h2>
+  <div class="meta"><span class="tag">Phase 4 · Security &amp; governance</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Roles decide which tables someone can query. Policies decide what they see <i>inside</i> those tables: which values are hidden and which rows are left out. Tags label data so the right policies follow it wherever it appears.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 15: roles and the role hierarchy. Topic 3: secure views.</div>
+    <div class="now"><b>This topic</b>Dynamic data masking, row access policies, object tags, tag-based masking, and how to run all of it at scale.</div>
+    <div><b>After this</b>Topic 17: policies still apply when data is shared. Topic 20: managing tags and policies alongside dbt.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Picture a staff list handed out in an office. Everyone gets the same list (the table), but HR's copy shows every salary, each manager's copy shows only their own team's rows (<b>row access</b>), and everyone else's copy has the salary column blacked out (<b>masking</b>). Nobody prints a separate list for each group: the blacking out happens as each copy is handed over. <b>Tags</b> are coloured stickers on columns ("PII", "confidential") so the right rule is applied wherever that sticker appears.</div>
+
+  <h3>What it is</h3>
+  <ul>
+    <li><b>Masking policy</b>: a rule attached to a column that decides, at query time, whether you see the real value or a masked one. The data stored in the table never changes.</li>
+    <li><b>Row access policy</b>: a rule attached to a table or view that returns TRUE or FALSE for each row. Rows that return FALSE are simply not there for you.</li>
+    <li><b>Tag</b>: a key–value label on an object or column, such as <code>pii = 'email'</code> or <code>cost_center = 'marketing'</code>. Tags are used to find sensitive data, to attribute cost, and to attach masking policies to many columns at once.</li>
+  </ul>
+  <p>Masking and row access policies are Enterprise edition features.</p>
+
+  <h3>Why it exists</h3>
+  <p>The older approach was one view per audience: <code>customers_full</code>, <code>customers_masked</code>, <code>customers_emea</code>… Every new audience meant a new view, every new column meant updating them all, and anyone with access to the base table bypassed them. Policies are attached to the data itself, so they apply to every query, view, tool and share that touches it, and they're defined once.</p>
+
+  <h3>How it works</h3>
+  <pre><code>-- 1. Masking policy
+CREATE MASKING POLICY governance.policies.mask_email AS (val STRING) RETURNS STRING -&gt;
+  CASE
+    WHEN IS_ROLE_IN_SESSION('PII_READER') THEN val
+    WHEN IS_ROLE_IN_SESSION('SUPPORT')    THEN REGEXP_REPLACE(val, '.+@', '*****@')  -- keep the domain
+    ELSE '***MASKED***'
+  END;
+
+ALTER TABLE core.customers MODIFY COLUMN email
+  SET MASKING POLICY governance.policies.mask_email;
+
+-- 2. Row access policy, driven by a mapping table
+CREATE TABLE governance.policies.region_access (role_name STRING, region STRING);
+INSERT INTO governance.policies.region_access VALUES ('SALES_EMEA', 'EMEA'), ('SALES_APAC', 'APAC');
+
+CREATE ROW ACCESS POLICY governance.policies.rap_region AS (row_region STRING) RETURNS BOOLEAN -&gt;
+  IS_ROLE_IN_SESSION('SALES_ADMIN')
+  OR EXISTS (SELECT 1 FROM governance.policies.region_access m
+             WHERE m.role_name = CURRENT_ROLE() AND m.region = row_region);
+
+ALTER TABLE core.orders ADD ROW ACCESS POLICY governance.policies.rap_region ON (region);
+
+-- 3. Tags, and a masking policy attached to a tag
+CREATE TAG governance.tags.pii ALLOWED_VALUES 'email', 'phone', 'name';
+ALTER TABLE core.customers MODIFY COLUMN email SET TAG governance.tags.pii = 'email';
+ALTER TAG governance.tags.pii SET MASKING POLICY governance.policies.mask_email;
+-- now every STRING column tagged pii is masked by this policy, including ones tagged later</code></pre>
+  <ol class="steps">
+    <li><b>The masking policy is a function.</b> It takes the column's value and returns something of the same type. The <code>CASE</code> looks at who is asking and returns the real value, a partly masked one, or a placeholder.</li>
+    <li><b>It runs at query time, everywhere the column is used.</b> That includes WHERE clauses and joins: they see the masked value too, so a join on a masked column may stop matching.</li>
+    <li><b>Owners aren't exempt.</b> The table owner and even ACCOUNTADMIN see masked values unless the policy lets them through. That separation is the point.</li>
+    <li><b>The row access policy is evaluated for each row</b>, with the listed column (<code>region</code>) passed in. The mapping table means adding a new team is an INSERT, not a policy change. Snowflake reads the mapping table with the policy owner's privileges, so users don't need access to it.</li>
+    <li><b><code>CURRENT_ROLE()</code> vs <code>IS_ROLE_IN_SESSION()</code>.</b> <code>CURRENT_ROLE()</code> is only the session's primary role. <code>IS_ROLE_IN_SESSION('X')</code> is true if X is the primary role, a secondary role, or anywhere below them in the hierarchy. For "is this person allowed" checks, <code>IS_ROLE_IN_SESSION</code> is usually what you mean; with a mapping table, make sure the role names you store are the ones users actually run as.</li>
+    <li><b>Tag-based masking</b> attaches a policy to a tag instead of to columns. Every column with that tag (and a matching data type) is protected, so a new PII column is covered the moment it's tagged.</li>
+  </ol>
+
+  <h4>Seeing what's protected</h4>
+  <pre><code>-- Which policies are on this table?
+SELECT policy_name, policy_kind, ref_column_name
+FROM TABLE(INFORMATION_SCHEMA.POLICY_REFERENCES(
+       REF_ENTITY_NAME =&gt; 'core.customers', REF_ENTITY_DOMAIN =&gt; 'table'));
+
+-- Where is the pii tag used? (ACCOUNT_USAGE, up to a couple of hours behind)
+SELECT object_database, object_schema, object_name, column_name, tag_value
+FROM snowflake.account_usage.tag_references
+WHERE tag_name = 'PII';</code></pre>
+  <p>Snowflake can also scan tables and suggest which columns hold personal data (names, emails, phone numbers) through <b>data classification</b>, which can apply tags for you. It's a starting point for finding PII you didn't know about, not a replacement for review.</p>
+
+  <h4>Policies or secure views?</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Secure views per audience</th><th>Policies</th></tr>
+    <tr><td>Defined</td><td>Once per audience</td><td>Once per rule</td></tr>
+    <tr><td>Applies to</td><td>Only queries through that view</td><td>Every query on the table, every view on top, every share</td></tr>
+    <tr><td>New column</td><td>Every view must be updated</td><td>Tag it, and tag-based masking covers it</td></tr>
+    <tr><td>Still useful for</td><td>Shaping data for a share or a consumer (joins, renames, filters)</td><td>Protecting the data itself</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>A central <code>governance</code> database holds all policies and tags, owned by a governance role that has the <code>APPLY MASKING POLICY</code>, <code>APPLY ROW ACCESS POLICY</code> and <code>APPLY TAG</code> privileges. Engineers who own tables can't remove the protection.</li>
+    <li>PII columns are tagged as part of the dbt build (for example from column metadata in YAML, applied by a post-hook), and tag-based masking does the rest.</li>
+    <li>Row access by country or region for sales data, and by tenant for multi-tenant product data.</li>
+    <li>Tags such as <code>cost_center</code> on warehouses for cost attribution (Topic 13).</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 15:</b> policies check roles, so a clean role design makes policies simple.</li>
+    <li><b>Topic 3:</b> secure views are the older tool; policies protect the table itself.</li>
+    <li><b>Topic 11:</b> a heavy row access policy runs inside every query on the table and shows up in the profile.</li>
+    <li><b>Topic 13:</b> tags on warehouses and tables support cost attribution.</li>
+    <li><b>Topic 17:</b> policies keep working when the table is shared with another account.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Testing only as an admin.</b> Test each policy as every role it's meant to treat differently, including roles that inherit from others.</div>
+  <div class="callout bad"><b>Joining on a masked column.</b> The masked value is what the join sees, so rows stop matching for masked users. Join on keys that aren't masked.</div>
+  <div class="callout warn"><b>Slow row access policies.</b> A complex subquery runs for every query on the table. Keep mapping tables small and the logic simple.</div>
+  <div class="callout warn"><b><code>CURRENT_ROLE()</code> when people rely on inherited or secondary roles.</b> Access is denied unexpectedly.</div>
+  <div class="callout warn"><b>Masking by column name by hand, table by table.</b> It doesn't scale; new PII columns slip through. Use tags.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Dynamic data masking</dt><dd>Showing a masked value at query time based on who is asking, without changing the stored data.</dd>
+    <dt>Masking policy</dt><dd>A schema-level object holding the masking rule, attached to columns or to a tag.</dd>
+    <dt>Row access policy</dt><dd>A rule that returns TRUE or FALSE per row to decide which rows a query can see.</dd>
+    <dt>Mapping table</dt><dd>A table a policy looks up, such as which role may see which region.</dd>
+    <dt>IS_ROLE_IN_SESSION</dt><dd>True if a role is active in the session, directly or through the hierarchy.</dd>
+    <dt>Tag</dt><dd>A key–value label on an object or column.</dd>
+    <dt>Tag-based masking</dt><dd>A masking policy attached to a tag, protecting every column with that tag.</dd>
+    <dt>Data classification</dt><dd>Snowflake scanning columns and suggesting which hold personal data.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. How would you hide PII from most users but let a few see it?</summary><p>Masking policies with role checks, partial masking, tags at scale, testing per role.</p></details>
+  <details><summary>Q2. Masking policy vs secure view: when would you use each?</summary><p>Protection on the data vs shaping per audience; maintenance; bypass risk.</p></details>
+  <details><summary>Q3. How does a row access policy work? Implement region-based access.</summary><p>Boolean per row, mapping table, admin override, policy owner's privileges.</p></details>
+  <details><summary>Q4. What is tag-based masking, and why does it matter at scale?</summary><p>One policy per tag; new columns covered on tagging; central governance.</p></details>
+  <details><summary>Q5. CURRENT_ROLE() vs IS_ROLE_IN_SESSION() in a policy?</summary><p>Primary role only vs the whole active hierarchy and secondary roles.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E16.1: Explain it back</div>
+    <p>A product manager asks how two people running exactly the same query can get different results. Explain in under a minute, without jargon.</p>
+    <details><summary>Hint</summary><p>Same list, different copies handed over.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E16.2: Phone masking</div>
+    <p>Write a masking policy for phone numbers: full number for <code>PII_READER</code>, only the last 4 digits for <code>SUPPORT</code>, and NULL for everyone else. Attach it through a tag.</p>
+    <details><summary>Hint</summary><p><code>RIGHT(val, 4)</code> and a CASE; the tag needs the policy set on it, and the column needs the tag.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E16.3: Managers by country</div>
+    <p>Country managers should see only their own country's orders; a global role sees everything. Design the mapping table and write the row access policy. How do you add a new country manager?</p>
+    <details><summary>Hint</summary><p>Should the mapping table hold roles or users? Think about what changes more often.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E16.4: Governance at scale</div>
+    <p>3,000 tables, new PII columns appear most weeks, and auditors want proof of who can see what. Design the approach: tagging, policies, ownership, monitoring, and what the audit report contains.</p>
+    <details><summary>Hint</summary><p>Where in the pipeline does a column get tagged, and what alerts you when a PII-looking column has no tag?</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t17" data-track="1" data-title="17. Secure data sharing & replication" data-phase="Phase 4 · Security & governance">
+  <h2>17. Secure Data Sharing &amp; Replication</h2>
+  <div class="meta"><span class="tag">Phase 4 · Security &amp; governance</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Snowflake can give another account live, read-only access to your data without copying it. Replication does the opposite: it keeps a copy in another region or cloud, for disaster recovery or for users far away. Interviewers ask about both, and especially about the difference.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 1: storage is separate from compute, which is what makes sharing without copying possible. Topic 3: secure views. Topics 15–16: roles and policies.</div>
+    <div class="now"><b>This topic</b>Providers, consumers and shares, who pays for what, reader accounts and listings, sharing across regions, and replication and failover.</div>
+    <div><b>After this</b>Topic 18: open table formats, another way for different systems to use the same data.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>Sharing is like giving a colleague a read-only link to your live spreadsheet instead of emailing a copy. They always see the latest version, they can't edit it, there's no second file, and their own computer does the work of opening it. Replication is keeping a synchronised copy of your files in another office, so work can carry on if your building loses power.</div>
+
+  <h3>What it is</h3>
+  <ul>
+    <li>A <b>provider</b> account creates a <b>share</b>: a named object that holds grants on a database and some of its schemas, tables and secure views. A share contains no data.</li>
+    <li>A <b>consumer</b> account creates a read-only database from the share and queries it with its own warehouse.</li>
+    <li>Nothing is copied and nothing needs to be scheduled. When the provider's table changes, the consumer sees the change immediately.</li>
+    <li><b>Reader accounts</b> are small accounts a provider creates for consumers who don't have Snowflake. The provider pays for their compute.</li>
+    <li><b>Listings</b> package a share with a description, terms and usage statistics, either privately for chosen accounts or publicly on the Snowflake Marketplace.</li>
+  </ul>
+  <div class="flowx">
+    <div class="g"><b>Provider tables</b><span>Stored once, in the provider's account</span></div>
+    <div><b>Share</b><span>Grants only: which objects, to which accounts</span></div>
+    <div><b>Consumer database</b><span>Read-only, created from the share</span></div>
+    <div class="w"><b>Consumer warehouse</b><span>Runs the queries; the consumer pays for it</span></div>
+  </div>
+
+  <h3>Why it exists</h3>
+  <p>The old way to give data to a partner or another business unit was an export: files to SFTP or a bucket, a schedule, a load job on their side, and endless questions about why the numbers differ. Every copy goes stale and has to be secured separately. Because Snowflake keeps storage apart from compute, it can simply let another account's compute read the same micro-partitions, under rules the provider controls.</p>
+
+  <h3>How it works</h3>
+  <pre><code>-- Provider account
+CREATE SHARE partner_share;
+GRANT USAGE  ON DATABASE sales                            TO SHARE partner_share;
+GRANT USAGE  ON SCHEMA   sales.shared                     TO SHARE partner_share;
+GRANT SELECT ON VIEW     sales.shared.partner_orders_v    TO SHARE partner_share;  -- a secure view
+ALTER SHARE partner_share ADD ACCOUNTS = partnerorg.partner_acct;
+
+-- Consumer account
+CREATE DATABASE partner_sales FROM SHARE providerorg.provider_acct.partner_share;
+GRANT IMPORTED PRIVILEGES ON DATABASE partner_sales TO ROLE analyst;</code></pre>
+  <ol class="steps">
+    <li><b>The share is a list of grants.</b> You grant it usage on the database and schema, then select on specific tables or secure views, and add consumer accounts.</li>
+    <li><b>Only secure views can be shared</b>, not standard ones, so the consumer can't read the view's SQL or use optimiser tricks to see rows the view filters out.</li>
+    <li><b>The consumer creates a database from the share.</b> It's read-only: no DML, no Time Travel on the shared objects, and the consumer can't share it onwards. They can join it with their own data and build views on top.</li>
+    <li><b>Who pays.</b> The provider pays for storage (it's their data). The consumer pays for the warehouse that runs their queries. With a reader account, the provider pays for both.</li>
+    <li><b>Policies still apply.</b> Masking and row access policies on the provider's tables are enforced in the consumer's queries too.</li>
+  </ol>
+
+  <h4>One share, different rows for each consumer</h4>
+  <p>A common pattern for sharing with many partners: one secure view that filters by the account running the query.</p>
+  <pre><code>CREATE SECURE VIEW sales.shared.partner_orders_v AS
+SELECT o.order_id, o.order_date, o.amount, o.status
+FROM sales.core.orders o
+JOIN sales.shared.partner_accounts p           -- mapping: partner_id ↔ Snowflake account
+  ON p.partner_id = o.partner_id
+WHERE p.snowflake_account = CURRENT_ACCOUNT();</code></pre>
+  <p><code>CURRENT_ACCOUNT()</code> returns the consumer's account when they run the query, so each partner only sees their own orders. <b>Database roles</b> give another option: grant different objects to different database roles, add the roles to the share, and each consumer grants the roles they need to their own users.</p>
+
+  <h4>Across regions and clouds</h4>
+  <p>A direct share only works between accounts in the same region on the same cloud, because the consumer reads the provider's storage directly. To share further away, the data has to be copied to the other region first: either by replicating a database to your own account there and sharing from it, or with a listing that uses <b>cross-cloud auto-fulfilment</b>, where Snowflake does that copying for you. Either way you pay for the transfer and for storage in the second region.</p>
+
+  <h3>Replication and failover</h3>
+  <p><b>Replication</b> keeps a read-only copy of databases (and, with replication or failover groups, account objects such as users, roles, warehouses and integrations) in another account of your organisation, usually in a different region. A <b>failover group</b> can be promoted, so the copy becomes the primary during an outage. Failover requires Business Critical edition or higher.</p>
+  <pre><code>-- In the source account (for example, AWS us-east-1)
+CREATE FAILOVER GROUP prod_fg
+  OBJECT_TYPES = DATABASES, ROLES, USERS, WAREHOUSES, INTEGRATIONS
+  ALLOWED_DATABASES = sales, analytics
+  ALLOWED_ACCOUNTS = myorg.prod_dr
+  REPLICATION_SCHEDULE = '10 MINUTE';
+
+-- In the disaster recovery account (for example, AWS eu-west-1)
+CREATE FAILOVER GROUP prod_fg AS REPLICA OF myorg.prod.prod_fg;
+
+-- During an outage, run in the DR account: it becomes the primary
+ALTER FAILOVER GROUP prod_fg PRIMARY;</code></pre>
+  <ol class="steps">
+    <li><b>The schedule decides how much you can lose.</b> With a 10-minute schedule, an outage can lose up to about 10 minutes of changes (your recovery point objective).</li>
+    <li><b>Each refresh copies only what changed</b> since the last one, but you pay for the data transfer, the compute that does the copying, and the storage in the second account.</li>
+    <li><b>Replicate roles and grants too.</b> A copy of the data that nobody has permission to read doesn't help in a disaster.</li>
+    <li><b>Client redirect</b> lets applications use one connection URL that you point at whichever account is primary, so tools don't need reconfiguring during a failover.</li>
+  </ol>
+
+  <h4>Sharing, replication or cloning?</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Sharing</th><th>Replication</th><th>Zero-copy clone</th></tr>
+    <tr><td>Copies data?</td><td>No</td><td>Yes, to another account</td><td>No, until either side changes it</td></tr>
+    <tr><td>Reaches</td><td>Other accounts, same region and cloud</td><td>Your other accounts, any region or cloud</td><td>The same account only</td></tr>
+    <tr><td>The other side can write?</td><td>No, read-only</td><td>No, until promoted</td><td>Yes</td></tr>
+    <tr><td>Freshness</td><td>Live</td><td>As of the last refresh</td><td>Frozen at clone time</td></tr>
+    <tr><td>Use it for</td><td>Partners, customers, other business units</td><td>Disaster recovery, serving far-away users, migrations</td><td>Dev and test copies (<a href="#t4">Topic 4</a>)</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Business units with their own Snowflake accounts share curated data products with each other instead of exporting files.</li>
+    <li>SaaS companies share each customer's data back to them through one share and a filtered secure view.</li>
+    <li>Teams buy reference data (weather, exchange rates, company data) from the Marketplace and join it straight into their models.</li>
+    <li>Failover groups to a second region, with a documented runbook and a failover test every quarter or so.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 1:</b> separate storage and compute is what lets another account's warehouse read your data.</li>
+    <li><b>Topic 3:</b> secure views are the usual unit of sharing.</li>
+    <li><b>Topic 4:</b> clones copy within an account; shares and replication reach other accounts.</li>
+    <li><b>Topics 15 and 16:</b> database roles shape what each consumer sees, and policies stay enforced.</li>
+    <li><b>Topic 13:</b> replication shows up as transfer, compute and storage costs.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Sharing raw tables that contain sensitive columns</b> instead of a secure view that exposes only what the consumer needs.</div>
+  <div class="callout bad"><b>Treating replication as a backup.</b> A bad DELETE replicates too. Time Travel and clones protect against mistakes; replication protects against losing a region.</div>
+  <div class="callout warn"><b>Replicating data but not roles, users and grants</b>, so the DR account has data nobody can query.</div>
+  <div class="callout warn"><b>Expecting a direct share to reach another region.</b> It needs replication or auto-fulfilment first.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Provider / consumer</dt><dd>The account that shares data, and the account that reads it.</dd>
+    <dt>Share</dt><dd>An object holding grants on shared objects and the list of consumer accounts.</dd>
+    <dt>Reader account</dt><dd>An account the provider creates and pays for, for a consumer without Snowflake.</dd>
+    <dt>Listing</dt><dd>A share packaged with metadata and terms, private or on the Marketplace.</dd>
+    <dt>IMPORTED PRIVILEGES</dt><dd>The grant a consumer uses to let its roles read a shared database.</dd>
+    <dt>CURRENT_ACCOUNT()</dt><dd>Returns the account running the query; used to filter per consumer.</dd>
+    <dt>Replication</dt><dd>Keeping a refreshed, read-only copy of databases and account objects in another account.</dd>
+    <dt>Failover group</dt><dd>A set of replicated objects that can be promoted to primary in another account.</dd>
+    <dt>RPO / RTO</dt><dd>How much data you can afford to lose, and how quickly you must be running again.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. How does secure data sharing work without copying data?</summary><p>Shares are grants; the consumer's warehouse reads the provider's storage; live and read-only.</p></details>
+  <details><summary>Q2. Who pays for what when data is shared?</summary><p>Provider storage, consumer compute; reader accounts; cross-region costs.</p></details>
+  <details><summary>Q3. How would you share data with a partner who doesn't use Snowflake?</summary><p>Reader account, or an export if they need files; trade-offs.</p></details>
+  <details><summary>Q4. How do you show each consumer only their own rows through one share?</summary><p>Secure view with CURRENT_ACCOUNT() and a mapping table, or database roles.</p></details>
+  <details><summary>Q5. Sharing vs replication. How would you design disaster recovery for Snowflake?</summary><p>Failover groups, schedule vs RPO, what to replicate, client redirect, testing, cost.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E17.1: Explain it back</div>
+    <p>Explain to a partner's product manager how they'll get your data through a share, why it's always up to date, and what it will cost them.</p>
+    <details><summary>Hint</summary><p>The read-only link to a live spreadsheet; who runs the queries.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E17.2: One share for many partners</div>
+    <p>Write the provider-side SQL so that 40 partners each see only their own shipments through a single share. Include the mapping table and how a new partner is added.</p>
+    <details><summary>Hint</summary><p>What does each partner's query know about who is running it?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E17.3: Different region</div>
+    <p>Your biggest partner's Snowflake account is in a different region from yours. What changes in your setup, and what new costs appear?</p>
+    <details><summary>Hint</summary><p>A direct share reads your storage. Where does a copy have to exist?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E17.4: Disaster recovery</div>
+    <p>The business wants to lose at most 30 minutes of data and be running again within 1 hour if a region fails. Design it: what you replicate, the schedule, how tools reconnect, how you test it, and how you'd estimate the cost.</p>
+    <details><summary>Hint</summary><p>Data alone isn't enough to keep working. List everything a user and a pipeline need on day one in the other region.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<!-- PHASE 5 · ECOSYSTEM -->
+<!-- ===================================================== -->
+<section class="topic" id="t18" data-track="1" data-title="18. External & Iceberg tables" data-phase="Phase 5 · Ecosystem">
+  <h2>18. External Tables &amp; Iceberg Tables</h2>
+  <div class="meta"><span class="tag">Phase 5 · Ecosystem</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">Not all data has to be loaded into Snowflake's own storage. External tables and Iceberg tables let Snowflake query files that stay in your bucket. This topic explains how each works, and when keeping data outside Snowflake is the better choice.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 5: files in your bucket vs data "inside Snowflake". Topic 2: why native micro-partitions and their metadata make tables fast.</div>
+    <div class="now"><b>This topic</b>External tables, the Apache Iceberg format, Snowflake-managed vs externally managed Iceberg tables, external volumes and catalogs, and the trade-offs.</div>
+    <div><b>After this</b>Topic 19: Snowpark code can read and write these tables. Topic 20: dbt can build Iceberg tables too.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>A native table is a book you've bought and shelved in your own library, arranged your way. An <b>external table</b> is a catalogue card pointing to a book in someone else's library: you can read it, but fetching it is slower and you don't control how it's shelved. An <b>Iceberg table</b> is a book kept in a shared library in a standard binding, with an index that several readers (Snowflake, Spark, Trino) all understand, so everyone can use the same copy.</div>
+
+  <h3>What it is</h3>
+  <ul>
+    <li><b>External table</b>: a read-only table over files in an external stage. Each file row becomes a row with a <code>VALUE</code> column (a VARIANT) plus any columns you define from it. Snowflake keeps a list of the files, not the data.</li>
+    <li><b>Apache Iceberg</b>: an open table format. The data is ordinary Parquet files; alongside them, metadata files record which data files belong to the table, the schema, statistics, and every snapshot of its history. Any engine that understands Iceberg can read the table, and with care, write to it.</li>
+    <li><b>Iceberg table in Snowflake</b>: a table whose data and Iceberg metadata live in your bucket, reached through an <b>external volume</b>. A <b>catalog</b> keeps track of the current version of each table. Either Snowflake is the catalog (Snowflake-managed) or another system is (externally managed, such as AWS Glue or an Iceberg REST catalog).</li>
+  </ul>
+
+  <h3>Why it exists</h3>
+  <p>Loading copies data into a format only Snowflake can read. That's fast, but some companies keep a data lake that Spark, Trino and machine learning tools also use, and copying the same data into Snowflake doubles storage and creates two versions of the truth. External tables were the first answer: query the lake files directly, at the cost of speed. Iceberg is the better answer: an open format that Snowflake can query at close to native speed, while other engines read the same files.</p>
+
+  <h3>How it works</h3>
+  <h4>External tables</h4>
+  <pre><code>-- Files laid out as s3://acme-lake/clicks/2026-12-10/part-0001.parquet
+CREATE EXTERNAL TABLE raw.ext_clicks (
+  event_date DATE   AS (TO_DATE(SPLIT_PART(METADATA$FILENAME, '/', 2))),  -- from the path
+  user_id    NUMBER AS (VALUE:user_id::NUMBER),
+  url        STRING AS (VALUE:url::STRING)
+)
+PARTITION BY (event_date)
+LOCATION = @lake_stage/clicks/
+FILE_FORMAT = (TYPE = PARQUET)
+AUTO_REFRESH = TRUE;          -- keep the file list current using bucket event notifications
+
+SELECT COUNT(*) FROM raw.ext_clicks WHERE event_date = '2026-12-10';  -- reads one folder only</code></pre>
+  <ol class="steps">
+    <li><b>Columns are expressions</b> over <code>VALUE</code> (the file row) or <code>METADATA$FILENAME</code>. Nothing is stored; they're worked out every time you query.</li>
+    <li><b>Partition columns come from the file path.</b> Here the date folder becomes <code>event_date</code>, so a filter on it skips whole folders. The <code>SPLIT_PART</code> position depends on your folder layout, so check it against real file names. Without partitions, every query reads every file.</li>
+    <li><b>The file list must stay current.</b> With <code>AUTO_REFRESH</code>, bucket notifications tell Snowflake about new files (like Snowpipe). Otherwise run <code>ALTER EXTERNAL TABLE … REFRESH</code>. New files that aren't registered are invisible.</li>
+    <li><b>It's read-only and slower</b> than a native table: there are no micro-partitions or per-column min/max metadata to prune with beyond the partitions, and CSV or JSON files must be parsed on every query.</li>
+  </ol>
+
+  <h4>Iceberg tables</h4>
+  <pre><code>-- Where Iceberg data and metadata will live (set up once, like a storage integration)
+CREATE EXTERNAL VOLUME lake_vol
+  STORAGE_LOCATIONS = ((
+    NAME = 'lake-s3'
+    STORAGE_PROVIDER = 'S3'
+    STORAGE_BASE_URL = 's3://acme-lake/iceberg/'
+    STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::123456789012:role/snowflake-iceberg'
+  ));
+
+-- Snowflake-managed: Snowflake is the catalog, and can read and write
+CREATE ICEBERG TABLE analytics.orders_ice (
+  order_id NUMBER, customer_id NUMBER, amount NUMBER(12,2), order_ts TIMESTAMP_NTZ(6)
+)
+  CATALOG = 'SNOWFLAKE'
+  EXTERNAL_VOLUME = 'lake_vol'
+  BASE_LOCATION = 'orders_ice/';
+
+-- Externally managed: AWS Glue is the catalog (via a catalog integration); Snowflake reads
+CREATE ICEBERG TABLE analytics.events_ice
+  EXTERNAL_VOLUME = 'lake_vol'
+  CATALOG = 'glue_catalog_int'
+  CATALOG_TABLE_NAME = 'events';</code></pre>
+  <ol class="steps">
+    <li><b>External volume.</b> Like a storage integration, but for Iceberg: the bucket location and the IAM role Snowflake uses to read and write there.</li>
+    <li><b>Snowflake-managed table.</b> You use it like a normal table: INSERT, MERGE, UPDATE, Time Travel. Snowflake writes Parquet files and Iceberg metadata into your bucket. Spark or Trino can read the same table through Snowflake's catalog (Snowflake provides an Iceberg REST catalog for this).</li>
+    <li><b>Externally managed table.</b> Another engine owns writes and records each new version in its catalog. Snowflake reads the table as of the latest version it knows about; refresh it (automatically or with <code>ALTER ICEBERG TABLE … REFRESH</code>) to pick up new snapshots.</li>
+    <li><b>Storage is on your cloud bill</b>, because the files are in your bucket. Snowflake still bills for the compute that reads and writes them.</li>
+  </ol>
+
+  <h4>Side by side</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Native table</th><th>External table</th><th>Iceberg, Snowflake-managed</th><th>Iceberg, external catalog</th></tr>
+    <tr><td>Data lives in</td><td>Snowflake-managed storage</td><td>Your bucket</td><td>Your bucket</td><td>Your bucket</td></tr>
+    <tr><td>Format</td><td>Snowflake's own micro-partitions</td><td>Any files (CSV, JSON, Parquet…)</td><td>Parquet + Iceberg metadata</td><td>Parquet + Iceberg metadata</td></tr>
+    <tr><td>Writes from Snowflake</td><td>Full DML</td><td>None</td><td>Full DML</td><td>Usually read-only; the other engine writes</td></tr>
+    <tr><td>Speed in Snowflake</td><td>Best</td><td>Slowest</td><td>Close to native</td><td>Good; depends on how the writer laid out the files</td></tr>
+    <tr><td>Other engines can read it</td><td>No</td><td>Yes (the files)</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Storage bill</td><td>Snowflake</td><td>Your cloud provider</td><td>Your cloud provider</td><td>Your cloud provider</td></tr>
+  </table></div>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>A lakehouse where Spark jobs write Iceberg tables registered in Glue, and Snowflake reads them for analytics without copying.</li>
+    <li>Snowflake-managed Iceberg tables for data that machine learning teams also read with Spark, so there's no export job.</li>
+    <li>External tables over old archives that are queried a few times a year, where loading isn't worth the storage.</li>
+    <li>External tables (or a quick <code>SELECT … FROM @stage</code>) to explore new files before deciding how to load them.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 5:</b> external tables and Iceberg are the "query it where it is" alternatives to COPY.</li>
+    <li><b>Topic 2:</b> native micro-partitions and metadata are why loaded data is faster.</li>
+    <li><b>Topic 6:</b> external tables' auto-refresh uses the same bucket notifications as Snowpipe.</li>
+    <li><b>Topic 8:</b> insert-only streams work on external tables.</li>
+    <li><b>Topic 13:</b> storage moves to your cloud bill; compute stays on Snowflake's.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Expecting native speed from external tables</b>, especially over CSV or JSON.</div>
+  <div class="callout bad"><b>Two engines writing one Iceberg table through different catalogs.</b> Each thinks it holds the latest version. Pick one catalog to own writes.</div>
+  <div class="callout warn"><b>No partitions on an external table</b>, so every query lists and reads every file.</div>
+  <div class="callout warn"><b>Forgetting to refresh</b> an external table or an externally managed Iceberg table, so new data is invisible.</div>
+  <div class="callout warn"><b>Thousands of tiny Parquet files</b> from a streaming writer. Iceberg tables need regular compaction to stay fast.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>External table</dt><dd>A read-only table over files in an external stage.</dd>
+    <dt>Apache Iceberg</dt><dd>An open table format: Parquet data files plus metadata describing the table and its snapshots.</dd>
+    <dt>Iceberg table</dt><dd>A Snowflake table whose data and metadata are stored as Iceberg in your bucket.</dd>
+    <dt>External volume</dt><dd>The Snowflake object that points to the bucket where Iceberg files live, with the role to access it.</dd>
+    <dt>Catalog</dt><dd>The system that records the current version of each Iceberg table (Snowflake, AWS Glue, a REST catalog).</dd>
+    <dt>Catalog integration</dt><dd>The Snowflake object that connects to an external catalog.</dd>
+    <dt>Snapshot</dt><dd>One version of an Iceberg table, recorded in its metadata.</dd>
+    <dt>Compaction</dt><dd>Rewriting many small files into fewer larger ones.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. External table vs native table: what are the trade-offs?</summary><p>Where data lives, speed, DML, refresh, cost, who else can read it.</p></details>
+  <details><summary>Q2. What is Apache Iceberg, and why does Snowflake support it?</summary><p>Open format, metadata and snapshots, many engines, no copies.</p></details>
+  <details><summary>Q3. Snowflake-managed vs externally managed Iceberg tables?</summary><p>Who is the catalog, who writes, refresh, features available.</p></details>
+  <details><summary>Q4. When would you choose not to load data into Snowflake?</summary><p>Shared lake, rarely queried archives, exploration; and when you would load anyway.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E18.1: Explain it back</div>
+    <p>Explain Iceberg to a teammate who knows Parquet but has never heard of table formats. What does Iceberg add on top of a folder of Parquet files?</p>
+    <details><summary>Hint</summary><p>What happens when two jobs write to the same folder at once, or a job fails halfway?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E18.2: Slow external table</div>
+    <p>An external table over three years of hourly JSON files takes four minutes to return one day's data. What's probably wrong, and how do you fix it, short term and long term?</p>
+    <details><summary>Hint</summary><p>How does Snowflake know which files hold that day? And what does JSON cost on every query?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E18.3: Who owns the table?</div>
+    <p>The data science team uses Spark on S3; finance reports come from Snowflake. Both need the same orders data, updated hourly. Where should the table live, which engine writes it, and which catalog do you use?</p>
+    <details><summary>Hint</summary><p>Start from who produces the data and who only reads it.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E18.4: Plan a migration</div>
+    <p>Plan moving a 50 TB native fact table to a Snowflake-managed Iceberg table. What do you check first, how do you move it without downtime, and what could go wrong?</p>
+    <details><summary>Hint</summary><p>Data types, features you rely on today, dependent views and pipelines, and a period of running both.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t19" data-track="1" data-title="19. UDFs, stored procedures & Snowpark" data-phase="Phase 5 · Ecosystem">
+  <h2>19. UDFs, Stored Procedures &amp; Snowpark</h2>
+  <div class="meta"><span class="tag">Phase 5 · Ecosystem</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">SQL covers most of the work, but not all of it. UDFs add your own functions to SQL. Stored procedures run multi-step logic with variables, loops and error handling. Snowpark lets you write Python (or Java or Scala) that runs inside Snowflake instead of pulling the data out.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 8: tasks can call procedures. Topic 1: warehouses run whatever code you send. Topic 15: whose privileges code runs with.</div>
+    <div class="now"><b>This topic</b>UDFs and table functions, stored procedures and owner's vs caller's rights, Snowpark DataFrames, Python packages and calling external APIs.</div>
+    <div><b>After this</b>Topic 20: dbt Python models run on Snowpark.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>A <b>UDF</b> is a new button added to a calculator: once it's there, anyone can press it inside any formula. A <b>stored procedure</b> is a recipe card with steps and decisions ("if the dough is too wet, add flour"). <b>Snowpark</b> is cooking in the restaurant's kitchen instead of carrying the ingredients home: the data stays where it is, and the work goes to it.</div>
+
+  <h3>What it is</h3>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>UDF</th><th>UDTF (table function)</th><th>Stored procedure</th><th>Snowpark</th></tr>
+    <tr><td>Returns</td><td>One value per input row</td><td>Zero or more rows per input row</td><td>One value (or a table) per call</td><td>DataFrames</td></tr>
+    <tr><td>Called with</td><td><code>SELECT f(x)</code></td><td><code>FROM TABLE(f(x))</code></td><td><code>CALL p()</code></td><td>Python, Java or Scala code</td></tr>
+    <tr><td>Can run DDL and DML?</td><td>No</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Languages</td><td>SQL, Python, Java, Scala, JavaScript</td><td>The same</td><td>SQL (Snowflake Scripting), Python, Java, Scala, JavaScript</td><td>Python, Java, Scala</td></tr>
+  </table></div>
+
+  <h3>Why it exists</h3>
+  <p>Some logic is awkward or impossible in plain SQL: parsing messy phone numbers with a library, running a machine learning model, looping over a list of tables, branching on results. The old answer was to pull data out into a Python script or a Spark cluster, process it, and load it back. That's slow, costly, and means sensitive data leaves Snowflake. These features let the code run next to the data instead.</p>
+
+  <h3>How it works</h3>
+  <h4>UDFs</h4>
+  <pre><code>-- SQL UDF: a reusable expression
+CREATE OR REPLACE FUNCTION util.safe_div(n FLOAT, d FLOAT)
+RETURNS FLOAT
+AS 'IFF(d = 0, NULL, n / d)';
+
+-- Python UDF using a package from Snowflake's Anaconda channel
+CREATE OR REPLACE FUNCTION util.normalize_phone(p STRING)
+RETURNS STRING
+LANGUAGE PYTHON
+RUNTIME_VERSION = '3.11'
+PACKAGES = ('phonenumbers')
+HANDLER = 'norm'
+AS $$
+import phonenumbers
+
+def norm(p):
+    if p is None:
+        return None
+    try:
+        n = phonenumbers.parse(p, "IN")
+        return phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.E164)
+    except phonenumbers.NumberParseException:
+        return None
+$$;
+
+SELECT customer_id, util.normalize_phone(phone) AS phone_e164 FROM raw.customers;</code></pre>
+  <ol class="steps">
+    <li><b>SQL UDFs</b> are expanded into the query, so they cost almost nothing extra. Use them to give a name to logic you repeat.</li>
+    <li><b>Python UDFs</b> run in a secure sandbox on the warehouse's servers. Rows are passed from the query engine into Python and back, which has a cost per row. <code>PACKAGES</code> pulls approved libraries from Snowflake's Anaconda channel; your own code can be uploaded to a stage and listed in <code>IMPORTS</code>.</li>
+    <li><b>Vectorised Python UDFs</b> receive rows in batches as pandas objects instead of one by one, which is much faster for heavy work.</li>
+    <li><b>Calling the internet</b> from Python code is blocked by default. You allow specific hosts with a <b>network rule</b> and an <b>external access integration</b>, and keep API keys in a <b>secret</b>.</li>
+  </ol>
+
+  <h4>Stored procedures</h4>
+  <pre><code>CREATE OR REPLACE PROCEDURE etl.purge_old_rows(table_name STRING, days INT)
+RETURNS STRING
+LANGUAGE SQL
+EXECUTE AS OWNER
+AS
+$$
+DECLARE
+  n INT;
+BEGIN
+  DELETE FROM IDENTIFIER(:table_name)
+  WHERE _loaded_at &lt; DATEADD(day, -1 * :days, CURRENT_TIMESTAMP());
+  n := SQLROWCOUNT;
+  RETURN 'Deleted ' || n || ' rows from ' || table_name;
+END;
+$$;
+
+CALL etl.purge_old_rows('raw.events', 90);</code></pre>
+  <ol class="steps">
+    <li><b>Snowflake Scripting</b> adds variables (<code>DECLARE</code>), blocks, IF, loops, cursors and exception handling to SQL. Inside a SQL statement, variables are written with a colon (<code>:days</code>).</li>
+    <li><b><code>IDENTIFIER(:table_name)</code></b> uses a variable as an object name safely. Building SQL by gluing strings together invites SQL injection.</li>
+    <li><b><code>SQLROWCOUNT</code></b> holds the number of rows the last statement changed.</li>
+    <li><b><code>EXECUTE AS OWNER</code></b> runs the procedure with the owner role's privileges, so a caller can do exactly this purge without being allowed to delete anything else. <code>EXECUTE AS CALLER</code> uses the caller's own privileges instead. Owner's rights are powerful, so keep the owner role narrow and the procedure's job specific.</li>
+  </ol>
+
+  <h4>Snowpark</h4>
+  <pre><code>from snowflake.snowpark import Session
+from snowflake.snowpark.functions import col, to_date, sum as sum_
+
+session = Session.builder.configs(connection_params).create()
+
+daily = (session.table("core.orders")
+         .filter(col("order_ts") &gt;= "2026-12-01")
+         .group_by(to_date(col("order_ts")).alias("order_date"))
+         .agg(sum_("amount").alias("revenue")))
+
+daily.write.save_as_table("mart.daily_revenue", mode="overwrite")</code></pre>
+  <ol class="steps">
+    <li><b>Nothing runs while you build the DataFrame.</b> Each method adds to a plan, like PySpark's lazy evaluation.</li>
+    <li><b>An action sends one SQL query.</b> <code>save_as_table</code>, <code>collect()</code> or <code>show()</code> turns the plan into SQL and runs it on your warehouse. The data never comes to your laptop unless you ask for it.</li>
+    <li><b>Python that can't become SQL</b> (your own functions, ML libraries) runs as UDFs or stored procedures inside Snowflake, with the same sandbox as above.</li>
+    <li><b>Snowpark-optimised warehouses</b> give each server much more memory, for work such as training a model inside a stored procedure.</li>
+  </ol>
+  <p>Compared with PySpark: the API feels similar, but there's no cluster to manage, and the work runs on Snowflake's engine as SQL wherever possible.</p>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>Data quality checks in a stored procedure, called by a task after each load, writing results to a table and alerting on failures.</li>
+    <li>Python UDFs for parsing and normalising (phone numbers, addresses, user agents) using well-tested libraries.</li>
+    <li>Snowpark for feature engineering and model training, so data never leaves Snowflake.</li>
+    <li>Admin automation: procedures that apply grants, clean up old CI databases, or rotate settings.</li>
+    <li>dbt Python models, which dbt runs as Snowpark stored procedures (Topic 20).</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 8:</b> a task's body is often <code>CALL some_procedure()</code>.</li>
+    <li><b>Topic 15:</b> owner's and caller's rights are about which role's privileges apply.</li>
+    <li><b>Topic 11:</b> a Python UDF shows up in the profile; heavy per-row work is often the slow node.</li>
+    <li><b>Topic 13:</b> code runs on warehouses and is billed like any other query.</li>
+    <li><b>Topic 20:</b> dbt Python models and Snowpark.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Row-by-row loops in procedures</b>: a cursor that inserts one row at a time can take hours for work one set-based INSERT … SELECT does in seconds.</div>
+  <div class="callout bad"><b>Building SQL from strings with user input</b>. Use <code>IDENTIFIER()</code> and bind variables.</div>
+  <div class="callout warn"><b>A Python UDF for something SQL already does.</b> Built-in functions are faster than any per-row Python.</div>
+  <div class="callout warn"><b><code>to_pandas()</code> or <code>collect()</code> on a huge DataFrame</b> pulls everything into client memory.</div>
+  <div class="callout warn"><b>EXECUTE AS OWNER with a powerful owner role.</b> Anyone allowed to call the procedure borrows that power.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>UDF</dt><dd>User-defined function: returns one value per row and can be used anywhere in SQL.</dd>
+    <dt>UDTF</dt><dd>User-defined table function: returns rows, used in a FROM clause.</dd>
+    <dt>Vectorised UDF</dt><dd>A Python UDF that processes rows in batches with pandas.</dd>
+    <dt>Stored procedure</dt><dd>Code called with CALL that can run DDL and DML and use control flow.</dd>
+    <dt>Snowflake Scripting</dt><dd>Snowflake's procedural extension to SQL: variables, IF, loops, exceptions.</dd>
+    <dt>Owner's rights / caller's rights</dt><dd>Whether a procedure runs with its owner's privileges or the caller's.</dd>
+    <dt>Snowpark</dt><dd>Libraries for Python, Java and Scala whose DataFrames run as SQL inside Snowflake.</dd>
+    <dt>Lazy evaluation</dt><dd>Building a plan without running it until an action asks for results.</dd>
+    <dt>External access integration</dt><dd>Permission for UDFs and procedures to reach specific external hosts.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. UDF vs stored procedure: when do you use each?</summary><p>Per-row value in a query vs multi-step logic with DDL and DML.</p></details>
+  <details><summary>Q2. What's the difference between owner's rights and caller's rights?</summary><p>Whose privileges apply; controlled elevation; the risks.</p></details>
+  <details><summary>Q3. What is Snowpark, and how is it different from running PySpark or pandas outside Snowflake?</summary><p>Lazy DataFrames compiled to SQL, no cluster, data stays put, UDFs for custom Python.</p></details>
+  <details><summary>Q4. When would a Python UDF be slow, and what would you do about it?</summary><p>Per-row overhead; built-ins first, then vectorised UDFs, then a bigger or Snowpark-optimised warehouse.</p></details>
+  <details><summary>Q5. How would you call an external API from Snowflake?</summary><p>Network rule, external access integration, secret, and a Python UDF or procedure.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E19.1: Explain it back</div>
+    <p>Explain Snowpark to a PySpark developer in under a minute: what feels the same, and what's different underneath.</p>
+    <details><summary>Hint</summary><p>Where does the work actually run, and what does each action send?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E19.2: Fiscal quarter</div>
+    <p>Write a SQL UDF <code>fiscal_quarter(d DATE)</code> that returns labels like <code>FY27-Q1</code> for a fiscal year that starts on 1 April (so April 2026 is FY27-Q1).</p>
+    <details><summary>Hint</summary><p>Shift the date by nine months first, then take the year and the quarter.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E19.3: Rewrite the loop</div>
+    <p>A procedure opens a cursor over 1 million staging rows and, for each one, runs an UPDATE or an INSERT into the target. It takes three hours. Rewrite the approach and explain why it's faster.</p>
+    <details><summary>Hint</summary><p>Topic 10 has a single statement that does exactly this.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E19.4: Data quality framework</div>
+    <p>Design a daily data quality framework inside Snowflake: a table of checks, a procedure that runs them, a results table, and alerting. Which parts are SQL, which are Python, and what runs it?</p>
+    <details><summary>Hint</summary><p>Each check can be a SQL query that returns the number of bad rows.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
+</section>
+
+<!-- ===================================================== -->
+<section class="topic" id="t20" data-track="1" data-title="20. dbt on Snowflake & CI/CD" data-phase="Phase 5 · Ecosystem">
+  <h2>20. dbt on Snowflake &amp; CI/CD</h2>
+  <div class="meta"><span class="tag">Phase 5 · Ecosystem</span><span class="tag status-ready">Notes ready · exercises pending</span>
+    <label class="done-toggle"><input type="checkbox" class="done-box"> Mark complete</label></div>
+  <p class="lede">You already have a dbt handbook and a CI/CD handbook. This topic is the Snowflake side of both: what dbt actually creates in Snowflake, the settings that matter for cost and speed, and how cloning and swapping make testing and deploying safer.</p>
+  <div class="ba">
+    <div><b>Before this</b>Topic 3: table and view types. Topic 4: zero-copy cloning and SWAP. Topic 9: dynamic tables. Topic 10: MERGE and SCD Type 2. Topic 15: roles.</div>
+    <div class="now"><b>This topic</b>What each materialization runs in Snowflake, incremental strategies, Snowflake-specific configs, environments, CI with clones and deferral, and zero-downtime deploys.</div>
+    <div><b>After this</b>Mock interviews. Your dbt and CI/CD handbooks cover the tools themselves in depth.</div>
+  </div>
+
+  <div class="plain"><b>In everyday terms</b>dbt is the architect's drawings and Snowflake is the building site. dbt decides what should exist and in what order; Snowflake does the building. CI with clones is testing a renovation on an exact copy of the house, made in seconds, so the real house is never at risk. A blue/green deploy is finishing the new house next door, then swapping the address signs.</div>
+
+  <h3>What dbt runs in Snowflake</h3>
+  <div class="table-wrap"><table>
+    <tr><th>Materialization</th><th>What dbt runs</th><th>Notes</th></tr>
+    <tr><td><code>view</code></td><td><code>CREATE OR REPLACE VIEW … AS SELECT</code></td><td>No storage; computed on every query</td></tr>
+    <tr><td><code>table</code></td><td><code>CREATE OR REPLACE TRANSIENT TABLE … AS SELECT</code></td><td>dbt-snowflake builds <b>transient</b> tables by default (no Fail-safe; <a href="#t3">Topic 3</a>)</td></tr>
+    <tr><td><code>incremental</code></td><td>First run: create the table. Later runs: build the new rows into a temporary table, then MERGE (or delete + insert, or insert) into the target</td><td>The strategy decides the statement (below)</td></tr>
+    <tr><td><code>ephemeral</code></td><td>Nothing; the SQL becomes a CTE in the models that use it</td><td>Can't be queried on its own</td></tr>
+    <tr><td><code>dynamic_table</code></td><td><code>CREATE DYNAMIC TABLE … TARGET_LAG = … WAREHOUSE = …</code></td><td>Snowflake keeps it fresh between dbt runs (<a href="#t9">Topic 9</a>)</td></tr>
+    <tr><td>snapshot</td><td>A MERGE that closes changed rows and inserts new versions</td><td>SCD Type 2 with <code>dbt_valid_from</code> / <code>dbt_valid_to</code> (<a href="#t10">Topic 10</a>)</td></tr>
+  </table></div>
+
+  <h3>Why it matters</h3>
+  <p>Interviewers who see dbt and Snowflake on your CV want to know you understand what happens underneath: which statements dbt generates, what they cost, why a model is slow, and how changes reach production safely. "dbt handles it" isn't an answer at 3–5 years.</p>
+
+  <h3>How it works</h3>
+  <h4>Project-level settings</h4>
+  <pre><code># dbt_project.yml
+models:
+  acme:
+    +transient: true              # the default: no Fail-safe storage for rebuildable tables
+    +copy_grants: true            # keep existing grants when a table or view is replaced
+    +query_tag: "dbt"             # find dbt's queries in QUERY_HISTORY
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+      +grants:
+        select: ['ANALYTICS_READ']</code></pre>
+
+  <h4>An incremental model</h4>
+  <pre><code>{{ config(
+    materialized = 'incremental',
+    unique_key = 'order_id',
+    incremental_strategy = 'merge',
+    cluster_by = ['order_date'],
+    snowflake_warehouse = 'TRANSFORM_L_WH',
+    on_schema_change = 'append_new_columns'
+) }}
+
+SELECT order_id, customer_id, amount, order_ts,
+       order_ts::DATE AS order_date, _loaded_at
+FROM {{ ref('stg_orders') }}
+{% if is_incremental() %}
+WHERE _loaded_at &gt; (SELECT MAX(_loaded_at) FROM {{ this }})
+{% endif %}
+QUALIFY ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY _loaded_at DESC) = 1</code></pre>
+  <ol class="steps">
+    <li><b><code>is_incremental()</code></b> is false on the first run (dbt creates the whole table) and true afterwards, when only rows loaded since the last run are selected. The watermark is load time, not event time, for the reason in Topic 10.</li>
+    <li><b><code>QUALIFY</code></b> keeps one row per key, so the MERGE never sees duplicates.</li>
+    <li><b><code>incremental_strategy</code></b> chooses the statement: <code>merge</code> (match on <code>unique_key</code>, the default), <code>delete+insert</code> (delete matching keys, then insert), <code>append</code> (insert only, no key), or <code>microbatch</code> (process the data in time-based batches that can be retried one at a time).</li>
+    <li><b><code>cluster_by</code></b> makes dbt sort the data by those columns when it builds the table and sets a clustering key (<a href="#t2">Topic 2</a>).</li>
+    <li><b><code>snowflake_warehouse</code></b> runs just this model on a bigger warehouse; everything else uses the default one.</li>
+    <li><b><code>on_schema_change</code></b> decides what happens when the model gains columns: fail, ignore, add them, or keep the two in sync.</li>
+  </ol>
+
+  <h4>Environments</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Environment</th><th>Where models are built</th><th>Runs as</th></tr>
+    <tr><td>Development</td><td>Each developer's own schema in a dev database (<code>dev.dbt_priya</code>)</td><td>The developer, with a dev role and a small warehouse</td></tr>
+    <tr><td>CI</td><td>A schema or database per pull request</td><td>A CI service user with a CI role</td></tr>
+    <tr><td>Production</td><td>The production databases</td><td>A production service user with the TRANSFORMER role</td></tr>
+  </table></div>
+
+  <h4>CI on Snowflake: build only what changed</h4>
+  <pre><code># In the pull request's CI job
+dbt build --select state:modified+ --defer --state ./prod-artifacts --target ci</code></pre>
+  <ol class="steps">
+    <li><b><code>--state</code></b> points to the <code>manifest.json</code> from the last production run.</li>
+    <li><b><code>state:modified+</code></b> selects models whose code changed, plus everything downstream of them.</li>
+    <li><b><code>--defer</code></b> means: for any parent model that wasn't rebuilt, read it from production instead of building it. A one-model change builds one model and its children, not the whole project.</li>
+  </ol>
+  <p>Zero-copy clones give another option, useful when tests need realistic data in every table:</p>
+  <pre><code>CREATE DATABASE ci_pr_482 CLONE analytics;    -- seconds, and no extra storage until something changes
+-- dbt build --target ci   (profile points at ci_pr_482)
+DROP DATABASE ci_pr_482;                       -- always clean up, even when the job fails</code></pre>
+
+  <h4>Zero-downtime deploys</h4>
+  <pre><code>CREATE DATABASE analytics_green CLONE analytics;
+-- dbt build --target green     (rebuilds changed models in analytics_green and runs the tests)
+-- tests pass:
+ALTER DATABASE analytics SWAP WITH analytics_green;   -- one instant switch for every user
+-- something wrong? swap back</code></pre>
+  <p>This is the <b>blue/green</b> pattern: users keep reading the old version until the new one is complete and tested, then they all move at once. Without it, a long production run can leave some models rebuilt and others not while people are querying.</p>
+
+  <h3>How it's used in real projects</h3>
+  <ul>
+    <li>A pull request triggers Slim CI (changed models only, deferring to production), and the results are posted back to the PR.</li>
+    <li>Merging to main triggers the production run (from Airflow, dbt Cloud or a CI runner), followed by <code>dbt docs</code> and freshness checks.</li>
+    <li>Query tags per model, and <code>QUERY_HISTORY</code> analysis, to find the expensive models.</li>
+    <li>Big incremental models get their own larger warehouse; everything else shares a small one.</li>
+  </ul>
+
+  <h3>How it connects</h3>
+  <ul>
+    <li><b>Topic 3:</b> materializations map onto table and view types; transient is the default.</li>
+    <li><b>Topic 4:</b> clones and SWAP make CI and blue/green deploys cheap and instant.</li>
+    <li><b>Topics 9 and 10:</b> dynamic tables, MERGE and snapshots are what dbt generates.</li>
+    <li><b>Topic 13:</b> warehouse choice, full refreshes and query tags drive dbt's cost.</li>
+    <li><b>Topic 15:</b> service users, roles, <code>grants</code> and <code>copy_grants</code>.</li>
+  </ul>
+
+  <h3>Common mistakes &amp; trade-offs</h3>
+  <div class="callout bad"><b>Running production dbt as ACCOUNTADMIN or as a person's own user.</b> Use a service user with a dedicated role.</div>
+  <div class="callout bad"><b>Incremental model without a unique key</b> (or with duplicate source rows): duplicates, or the MERGE "duplicate row" error.</div>
+  <div class="callout warn"><b>Full-refreshing a huge table every night.</b> Slow, expensive, and on permanent tables it multiplies Time Travel and Fail-safe storage.</div>
+  <div class="callout warn"><b>CI that builds the whole project on every pull request.</b> Use <code>state:modified+</code> and <code>--defer</code>.</div>
+  <div class="callout warn"><b>Leaving CI clones behind.</b> As production changes, old clones keep holding the micro-partitions that production replaced, and storage grows.</div>
+
+  <h3>Key terms</h3>
+  <dl class="terms">
+    <dt>Materialization</dt><dd>How dbt builds a model: view, table, incremental, ephemeral, dynamic table.</dd>
+    <dt>Incremental strategy</dt><dd>The statement dbt uses to add new data: merge, delete+insert, append, microbatch.</dd>
+    <dt>is_incremental()</dt><dd>A dbt macro that's true when the table exists and the run isn't a full refresh.</dd>
+    <dt>Slim CI</dt><dd>Building and testing only changed models and their children.</dd>
+    <dt>state:modified+</dt><dd>The dbt selector for changed models plus everything downstream.</dd>
+    <dt>--defer</dt><dd>Read unchanged parents from another environment (usually production) instead of building them.</dd>
+    <dt>Blue/green deployment</dt><dd>Building the new version beside the old one, then switching over in one step.</dd>
+    <dt>copy_grants</dt><dd>A config that keeps grants when dbt replaces a table or view.</dd>
+  </dl>
+
+  <h3>Interview questions</h3>
+  <details><summary>Q1. What does dbt actually run in Snowflake for each materialization?</summary><p>CREATE OR REPLACE VIEW / TRANSIENT TABLE, temporary table plus MERGE, CTEs, dynamic tables.</p></details>
+  <details><summary>Q2. How do incremental models work on Snowflake, and which strategy would you choose?</summary><p>is_incremental, watermark, unique_key, merge vs delete+insert vs append vs microbatch.</p></details>
+  <details><summary>Q3. How would you set up CI for a dbt project on Snowflake?</summary><p>Per-PR schema, Slim CI with defer, or clones; tests; cleanup; who the CI user is.</p></details>
+  <details><summary>Q4. How do you deploy to production without users seeing half-built data?</summary><p>Blue/green with clone and SWAP; what can go wrong.</p></details>
+  <details><summary>Q5. How do you keep dbt's Snowflake costs under control?</summary><p>Incremental for big tables, warehouses per model, transient tables, query tags, avoiding full refreshes.</p></details>
+
+  <h3>Exercises</h3>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Basic</span> E20.1: Explain it back</div>
+    <p>An interviewer asks: "What does dbt do, and what does Snowflake do, when you run <code>dbt run</code>?" Answer in under a minute.</p>
+    <details><summary>Hint</summary><p>Compile, order, send SQL; Snowflake executes and stores.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E20.2: Choose materializations</div>
+    <p>Pick a materialization (and any key configs) for: (a) staging models over raw tables, (b) a 3-billion-row events fact with late updates, (c) a 5,000-row product dimension, (d) a dashboard table that must be at most 10 minutes behind. Justify each.</p>
+    <details><summary>Hint</summary><p>How big is it, how often does it change, and who needs it how fresh?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E20.3: Write the CI job</div>
+    <p>Write the steps of a CI job for a pull request: what it creates in Snowflake, the dbt command, what it posts back, and how it cleans up even when tests fail.</p>
+    <details><summary>Hint</summary><p>Where does the production manifest come from, and what runs in a "finally" step?</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E20.4: Duplicates after a backfill</div>
+    <p>After someone backfilled a month of data, an incremental model has duplicate <code>order_id</code>s. Explain at least two ways this can happen, how you'd confirm which one, how you'd fix the data, and what you'd change so it can't recur.</p>
+    <details><summary>Hint</summary><p>Look at the strategy, the unique key, and whether the source had duplicates within one batch.</p></details>
+  </div>
+  <h3>My answers &amp; feedback</h3>
+  <p><i>To be added when we work through these together.</i></p>
 </section>
 
 <div id="noResults" class="hidden">No matches. Try a different word.</div>
