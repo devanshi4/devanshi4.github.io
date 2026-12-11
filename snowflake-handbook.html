@@ -188,7 +188,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
     <li><b>Session 2 (6 Dec 2026):</b> Added notes for Phase 2 (Topics 5–10: loading &amp; pipelines) and Phase 3 (Topics 11–14: performance &amp; cost), plus two capstone scenarios. Exercises to be done together.</li>
     <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. You then asked for stages and COPY INTO in more depth: where data comes from, internal vs external stages, and what "inside Snowflake" means. That is now part of Topic 5. Deepened Topics 5–14 the same way (Topic 12, caching, rewritten in full) and wrote Topics 15–20, which had been listed in the roadmap but were missing. Added a "what to study next" note to the roadmap.</li>
-    <li><b>Session 4 (11 Dec 2026):</b> You found the table types part of Topic 3 confusing and shared an explanation that made it click: start from a pipeline, picture three boxes, then treat Time Travel and Fail-safe as two separate safety nets. Topic 3 now teaches it that way. Exercise E3.3 was changed to harder cases, because the new dbt layer table answers the old version.</li>
+    <li><b>Session 4 (11 Dec 2026):</b> You found the table types part of Topic 3 confusing and shared an explanation that made it click: start from a pipeline, picture three boxes, then treat Time Travel and Fail-safe as two separate safety nets. Topic 3 now teaches it that way. Exercise E3.3 was changed to harder cases, because the new dbt layer table answers the old version. You also asked how names like <code>analytics.staging</code> work and whether the database comes first. Topic 3 now has a "Reading a name" table, and the "Creating each type" example creates every database and walks through each line.</li>
   </ul>
 </section>
 
@@ -771,7 +771,7 @@ ALTER TABLE events DROP CLUSTERING KEY;</code></pre>
     <div><b>After this</b>Topic 4: Time Travel and Fail-safe, the recovery features that differ by table type.</div>
   </div>
 
-  <div class="plain"><b>In everyday terms</b>A company's filing system: the building is the <b>account</b>, filing cabinets are <b>databases</b>, drawers are <b>schemas</b>, and folders are <b>tables and views</b>. Every folder has a full address: cabinet, drawer, folder. The three kinds of table get their own picture further down: three boxes with different levels of protection.</div>
+  <div class="plain"><b>In everyday terms</b>Think of a campus. Your <b>account</b> is the whole campus, each <b>database</b> is a building on it, each <b>schema</b> is a room inside a building, and <b>tables and views</b> are the cabinets in a room. A cabinet can't float around in a building: it always sits in a room. Its full address is building, room, cabinet. The three kinds of table get their own picture further down: three boxes with different levels of protection.</div>
 
   <h3>The object hierarchy</h3>
   <pre><code>Organization          your company; can own several accounts
@@ -783,7 +783,15 @@ ALTER TABLE events DROP CLUSTERING KEY;</code></pre>
                 sequences, functions, procedures, dynamic tables      ← schema-level</code></pre>
   <ul>
     <li><b>Account-level objects</b> (warehouses, users, roles, storage integrations) don't belong to any database. That's why one warehouse can query every database, and one role can be granted access across many.</li>
-    <li><b>Schema-level objects</b> always live in a database and a schema. Their full name has three parts: <code>ANALYTICS.MARTS.FCT_ORDERS</code>.</li>
+    <li><b>Schema-level objects</b> always live in a database and a schema. Their full name has three parts: <code>ANALYTICS.MARTS.FCT_ORDERS</code>. A table can never sit directly in a database. It's always inside a schema. Every new database comes with a schema called <code>PUBLIC</code>, which is used when you don't pick one.</li>
+    <li><b>Reading a name:</b> read it left to right as <code>database.schema.table</code>. If you write fewer parts, Snowflake fills in the missing ones from your current context, which <code>USE DATABASE</code> and <code>USE SCHEMA</code> set:
+      <table>
+        <tr><th>You write</th><th>Snowflake reads it as</th></tr>
+        <tr><td><code>raw.stripe.charges</code></td><td>database <code>raw</code>, schema <code>stripe</code>, table <code>charges</code></td></tr>
+        <tr><td><code>stripe.charges</code></td><td>your current database, schema <code>stripe</code>, table <code>charges</code></td></tr>
+        <tr><td><code>charges</code></td><td>your current database and current schema, table <code>charges</code></td></tr>
+      </table>
+      In production code (dbt models, tasks, procedures) use the full three-part name. Context depends on who runs the code and where, so a short name can point at the wrong table.</li>
     <li>Your session has a <b>context</b>: a current role, warehouse, database and schema (<code>USE ROLE</code>, <code>USE WAREHOUSE</code>, <code>USE DATABASE</code>, <code>USE SCHEMA</code>). Short names like <code>fct_orders</code> are looked up in the current database and schema. Scheduled jobs should always use full names, so they don't depend on context.</li>
     <li><b>Names and capital letters:</b> Snowflake stores unquoted names in upper case, so <code>fct_orders</code> and <code>FCT_ORDERS</code> are the same table. A quoted name like <code>"fct_orders"</code> keeps its exact case and is a <i>different</i> object. Tools that quote names can create tables you then can't find without quotes.</li>
   </ul>
@@ -915,27 +923,53 @@ models:
       +transient: false    # make the marts permanent; everything else stays transient</code></pre>
 
   <h4>Creating each type in practice</h4>
-  <pre><code>CREATE DATABASE raw;
-CREATE SCHEMA raw.stripe;
-CREATE TRANSIENT SCHEMA analytics.staging;              -- (1)
+  <p>(Session 4) You asked why <code>raw.stripe.charges</code> clearly sits in a schema while the transient and temporary tables don't seem to, and whether <code>analytics.staging</code> needs the database first. Fair catch: the earlier version of this example never created the <code>analytics</code> database and never explained the short name <code>new_ids</code>. Here is the full version, line by line.</p>
+  <pre><code>CREATE DATABASE raw;                                     -- (1)
+CREATE SCHEMA raw.stripe;                                -- (2)
 
-CREATE TABLE raw.stripe.charges (                        -- (2)
+CREATE DATABASE analytics;                               -- (3)
+CREATE TRANSIENT SCHEMA analytics.staging;
+
+CREATE TABLE raw.stripe.charges (                        -- (4)
   charge_id STRING, order_id NUMBER, amount NUMBER(12,2), created_at TIMESTAMP_NTZ);
 
-CREATE TRANSIENT TABLE analytics.staging.stg_charges AS  -- (3)
+CREATE TRANSIENT TABLE analytics.staging.stg_charges AS  -- (5)
 SELECT charge_id, order_id, amount FROM raw.stripe.charges;
 
-CREATE TEMPORARY TABLE new_ids AS                        -- (4)
+USE DATABASE analytics;                                  -- (6)
+USE SCHEMA staging;
+CREATE TEMPORARY TABLE new_ids AS
 SELECT DISTINCT order_id FROM raw.stripe.charges WHERE created_at &gt;= '2026-12-01';
 
-SHOW TABLES IN SCHEMA analytics.staging;                 -- (5)</code></pre>
+SHOW TABLES IN SCHEMA analytics.staging;                 -- (7)</code></pre>
   <ol class="steps">
-    <li>A <b>transient schema</b> makes every table created inside it transient, so nobody can forget the keyword.</li>
-    <li>No keyword means <b>permanent</b>. Raw data from a source is the one thing you can't rebuild, so it gets full protection.</li>
-    <li>A staging table can be rebuilt from raw at any time, so paying for 7 days of Fail-safe on it is wasted money. dbt on Snowflake creates table models as transient by default for exactly this reason.</li>
-    <li>A temporary table disappears when your session ends. If it has the same name as an existing table, it <i>hides</i> that table for the rest of your session, which can be very confusing.</li>
-    <li>The <code>kind</code> column in the output shows whether each table is permanent, transient or temporary.</li>
+    <li>A database is the top level, so its name has one part: <code>raw</code>.</li>
+    <li>A schema always lives in a database, so you name the database first: <code>raw.stripe</code> means "schema <code>stripe</code> inside database <code>raw</code>". No keyword, so it's a normal (permanent) schema.</li>
+    <li>Same pattern for <code>analytics.staging</code>, but the database <code>analytics</code> <b>must already exist</b>, so it's created first. Without that line, <code>CREATE SCHEMA</code> fails because the database doesn't exist. Here <code>TRANSIENT</code> describes the <i>schema</i>: every table created inside it is automatically transient, and you can't create a permanent table in it.</li>
+    <li>A three-part name: database <code>raw</code>, schema <code>stripe</code>, table <code>charges</code>. No keyword, so it's <b>permanent</b>. Raw source data is the one thing you can't rebuild, so it gets full protection.</li>
+    <li>Also three parts: database <code>analytics</code>, schema <code>staging</code>, table <code>stg_charges</code>. Because <code>staging</code> is a transient schema, the table would be transient even without the keyword. It's written anyway so the reader doesn't have to know how the schema was created. A staging table can be rebuilt from raw at any time, so paying for 7 days of Fail-safe on it would be wasted money. dbt on Snowflake creates table models as transient by default for the same reason.</li>
+    <li><code>new_ids</code> has only one part, so Snowflake takes the database and schema from your current context. After the two <code>USE</code> lines it becomes <code>analytics.staging.new_ids</code>. You could skip the <code>USE</code> lines and write <code>CREATE TEMPORARY TABLE analytics.staging.new_ids</code> instead, with the same result. It's <b>temporary</b>: only your session can see it, and it disappears when the session ends. If it has the same name as an existing table, it <i>hides</i> that table for the rest of your session, which can be very confusing.</li>
+    <li>The <code>kind</code> column in the output shows whether each table is permanent, transient or temporary. You see <code>stg_charges</code> and, only in your own session, <code>new_ids</code>.</li>
   </ol>
+  <p><b>The keyword describes the object you're creating.</b> A transient schema and a transient table are separate things. One sets the default for everything inside it; the other is a single table.</p>
+  <table>
+    <tr><th>Statement</th><th>What it creates</th></tr>
+    <tr><td><code>CREATE DATABASE</code></td><td>A normal database</td></tr>
+    <tr><td><code>CREATE SCHEMA</code></td><td>A normal schema; tables in it are permanent unless you say otherwise</td></tr>
+    <tr><td><code>CREATE TRANSIENT SCHEMA</code></td><td>A schema where every table is automatically transient</td></tr>
+    <tr><td><code>CREATE TABLE</code></td><td>A permanent table (in a normal schema)</td></tr>
+    <tr><td><code>CREATE TRANSIENT TABLE</code></td><td>A transient table</td></tr>
+    <tr><td><code>CREATE TEMPORARY TABLE</code></td><td>A temporary table, for this session only</td></tr>
+  </table>
+  <p>After running the script, the account looks like this:</p>
+  <pre><code>Account
+├── raw                         (database)
+│   └── stripe                  (schema)
+│       └── charges             permanent table
+└── analytics                   (database)
+    └── staging                 transient schema
+        ├── stg_charges         transient table
+        └── new_ids             temporary table, visible only in your session</code></pre>
   <p><b>You can't change a table's type after creating it.</b> To turn a transient table into a permanent one, create a new permanent table, copy the data in (<code>CREATE TABLE … AS SELECT</code>), and swap the names (<a href="#t4">Topic 4</a>).</p>
 
   <h3>Views</h3>
