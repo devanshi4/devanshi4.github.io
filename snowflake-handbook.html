@@ -194,7 +194,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <tr><td><span class="tag p2">2 · Know what &amp; when</span></td><td>Recognize it, explain it simply and say when you'd use it. No need to memorize every command.</td><td>Zero-copy cloning, clustering keys</td></tr>
     <tr><td><span class="tag p3">3 · Reference</span></td><td>Know it exists. Look up the details when a project needs them.</td><td>How streams and tasks behave when cloned, exact retention cost maths</td></tr>
   </table></div>
-  <p>Topics 3 and 4 have their table so far. On a first read, focus on the Level 1 rows and skip Level 3.</p>
+  <p>Every topic has this table, right after its "In everyday terms" box. On a first read, focus on the Level 1 rows and skip Level 3.</p>
   <h3>Session log</h3>
   <ul class="log">
     <li><b>Session 1 (2 Dec 2026):</b> Built roadmap, ran baseline assessment, started Topic 1 — Architecture &amp; Virtual Warehouses.</li>
@@ -202,6 +202,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. You then asked for stages and COPY INTO in more depth: where data comes from, internal vs external stages, and what "inside Snowflake" means. That is now part of Topic 5. Deepened Topics 5–14 the same way (Topic 12, caching, rewritten in full) and wrote Topics 15–20, which had been listed in the roadmap but were missing. Added a "what to study next" note to the roadmap.</li>
     <li><b>Session 4 (11 Dec 2026):</b> You found the table types part of Topic 3 confusing and shared an explanation that made it click: start from a pipeline, picture three boxes, then treat Time Travel and Fail-safe as two separate safety nets. Topic 3 now teaches it that way. Exercise E3.3 was changed to harder cases, because the new dbt layer table answers the old version. You also asked how names like <code>analytics.staging</code> work and whether the database comes first. Topic 3 now has a "Reading a name" table, and the "Creating each type" example creates every database and walks through each line.</li>
     <li><b>Session 5 (18 Dec 2026):</b> You said the object hierarchy and zero-copy cloning were too much at once, and that you need to learn Snowflake from a data engineer's point of view, not every feature. Added three learning levels (above), a priority tag on every topic, and a "What you need as a data engineer" table in Topics 3 and 4. Topic 3 now shows what the hierarchy looks like when you log in, and how warehouses, roles and databases work together. The cloning part of Topic 4 was rewritten step by step, starting from the problem it solves.</li>
+    <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then a quiz on Topic 3.</li>
   </ul>
 </section>
 
@@ -306,6 +307,19 @@ h4{font-size:.98rem;margin:18px 0 6px}
   </div>
 
   <div class="plain"><b>In everyday terms</b>Think of a big library. The books are kept once, on shelves in one building: that's <b>storage</b>. People do their work in reading rooms: those are <b>warehouses</b>. You can open as many reading rooms as you like, each with its own staff, and close them when nobody's using them. The front desk is <b>cloud services</b>: it checks your library card, knows exactly which shelf holds what, and keeps photocopies of answers it has already looked up.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Storage, compute and cloud services are separate layers</td><td><span class="tag p1">1</span></td><td>Draw the three layers and say what each one does</td></tr>
+    <tr><td>Virtual warehouses: sizes and credits</td><td><span class="tag p1">1</span></td><td>Create one, pick a size, and know each size up doubles the credits per hour</td></tr>
+    <tr><td>Per-second billing with a 60-second minimum</td><td><span class="tag p1">1</span></td><td>Explain why a warehouse that resumes for a 2-second query still costs a minute</td></tr>
+    <tr><td><code>AUTO_SUSPEND</code> and <code>AUTO_RESUME</code></td><td><span class="tag p1">1</span></td><td>Set them on every warehouse you create</td></tr>
+    <tr><td>Scale up vs scale out</td><td><span class="tag p1">1</span></td><td>Bigger size for one slow query; more clusters when many queries queue</td></tr>
+    <tr><td>The three caches</td><td><span class="tag p1">1</span></td><td>Name each one, what it remembers, and the order Snowflake checks them (<a href="#t12">Topic 12</a> goes deeper)</td></tr>
+    <tr><td>What happens when you run a query</td><td><span class="tag p2">2</span></td><td>Walk through cloud services → warehouse → storage in a few sentences</td></tr>
+    <tr><td>A separate warehouse for each workload</td><td><span class="tag p2">2</span></td><td>Explain why loading, dbt and BI get their own warehouses</td></tr>
+    <tr><td>Multi-cluster scaling policies (Standard, Economy)</td><td><span class="tag p3">3</span></td><td>Look them up when you configure a multi-cluster warehouse</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p>Snowflake splits the database into <b>three independent layers</b>:</p>
@@ -588,6 +602,18 @@ USE WAREHOUSE bi_wh;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Picture an archive room with thousands of boxes of receipts. Every box has a label: "3–5 March, amounts $2 to $480". To find receipts from 4 March, you only open the boxes whose label covers 4 March. That's <b>pruning</b>. If receipts had been thrown into boxes at random, every label would say "1 January–31 December" and you'd have to open every box. <b>Clustering</b> means packing the boxes so each one covers a narrow range.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Micro-partitions: immutable, columnar, about 50–500 MB</td><td><span class="tag p1">1</span></td><td>Explain how Snowflake stores a table, in two sentences</td></tr>
+    <tr><td>Pruning with min/max metadata</td><td><span class="tag p1">1</span></td><td>Explain why a filter on a date column can skip most of a table</td></tr>
+    <tr><td>What stops pruning</td><td><span class="tag p1">1</span></td><td>Write filters that prune, and spot ones that don't (a function or cast on the column)</td></tr>
+    <tr><td>Clustering: how well-organised a table is</td><td><span class="tag p2">2</span></td><td>Explain why load order decides how well a table prunes</td></tr>
+    <tr><td>Clustering keys and Automatic Clustering</td><td><span class="tag p2">2</span></td><td>Say when one is worth its cost: a very large table, filtered the same way, pruning badly</td></tr>
+    <tr><td>Checking clustering with <code>SYSTEM$CLUSTERING_INFORMATION</code></td><td><span class="tag p2">2</span></td><td>Recognize it and know what depth means</td></tr>
+    <tr><td>Updates and deletes rewrite whole micro-partitions</td><td><span class="tag p2">2</span></td><td>Know why many small updates are slow and add storage</td></tr>
+    <tr><td>Alternatives: sorting on load, search optimization</td><td><span class="tag p3">3</span></td><td>Know they exist (<a href="#t14">Topic 14</a>)</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <h4>Micro-partitions</h4>
@@ -1452,6 +1478,22 @@ WHERE order_id = 101;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Think of an office post room. Parcels are left in a locker: either the building's own locker (an <b>internal stage</b>) or a locker you rent elsewhere (an <b>external stage</b>, such as your S3 bucket). A note on the locker says how the parcels are packed: boxes or envelopes, how they're sealed, what an empty slot looks like (the <b>file format</b>). A clerk opens each parcel and files the contents into the right cabinet (<b>COPY INTO</b>, using a warehouse). The clerk also signs a register for every parcel already opened (<b>load metadata</b>), so a parcel put back in the locker by mistake isn't filed twice.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Where files come from, and what a stage is</td><td><span class="tag p1">1</span></td><td>Explain a stage as the place files wait before Snowflake loads them</td></tr>
+    <tr><td>Internal vs external stages</td><td><span class="tag p1">1</span></td><td>Pick one for a project and create it</td></tr>
+    <tr><td>File formats (CSV, JSON, Parquet)</td><td><span class="tag p1">1</span></td><td>Create a named file format and use it in COPY</td></tr>
+    <tr><td><code>COPY INTO</code> a table</td><td><span class="tag p1">1</span></td><td>Write it with <code>FROM</code>, <code>FILE_FORMAT</code> and <code>PATTERN</code></td></tr>
+    <tr><td>Load metadata: re-running COPY is safe</td><td><span class="tag p1">1</span></td><td>Explain why the same file isn't loaded twice (64 days), and what <code>FORCE</code> does</td></tr>
+    <tr><td><code>ON_ERROR</code> and <code>VALIDATION_MODE</code></td><td><span class="tag p1">1</span></td><td>Choose how bad rows are handled, and check files before loading</td></tr>
+    <tr><td>User, table and named stages (<code>@~</code>, <code>@%t</code>, <code>@name</code>)</td><td><span class="tag p2">2</span></td><td>Recognize the three symbols</td></tr>
+    <tr><td>Storage integrations</td><td><span class="tag p2">2</span></td><td>Know they let an external stage reach S3 without putting keys in SQL</td></tr>
+    <tr><td><code>PUT</code>, <code>LIST</code>, <code>REMOVE</code></td><td><span class="tag p2">2</span></td><td>Recognize them for internal stages</td></tr>
+    <tr><td>File sizing (about 100–250 MB compressed)</td><td><span class="tag p2">2</span></td><td>Know the recommendation and why it helps parallel loading</td></tr>
+    <tr><td>Unloading with <code>COPY INTO @stage</code></td><td><span class="tag p2">2</span></td><td>Know COPY works in the other direction too</td></tr>
+    <tr><td>Other options (<code>MATCH_BY_COLUMN_NAME</code>, <code>PURGE</code>, …)</td><td><span class="tag p3">3</span></td><td>Look them up when you need them</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p>Bulk loading in Snowflake is three objects working together:</p>
@@ -1787,6 +1829,17 @@ MAX_FILE_SIZE = 268435456;   -- about 256 MB per file; Snowflake writes several 
   </div>
 
   <div class="plain"><b>In everyday terms</b>A scheduled COPY is like checking your letterbox every 15 minutes, whether or not any post has come. <b>Snowpipe</b> is a doorbell: the courier rings when a parcel arrives (the event notification), and someone comes to the door to take it in. Nobody has to stand by the door all day, and you pay for each trip to the door. <b>Snowpipe Streaming</b> is someone passing items through an open window one at a time: there's no parcel to unwrap at all.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>What Snowpipe is: COPY that runs when a file arrives</td><td><span class="tag p1">1</span></td><td>Explain it vs a scheduled COPY, and when you'd pick each</td></tr>
+    <tr><td><code>CREATE PIPE … AUTO_INGEST</code> with cloud event notifications</td><td><span class="tag p2">2</span></td><td>Recognize the setup and the pieces it needs</td></tr>
+    <tr><td>Serverless billing and per-file overhead</td><td><span class="tag p2">2</span></td><td>Explain why thousands of tiny files cost more</td></tr>
+    <tr><td>No duplicate loads (load history)</td><td><span class="tag p2">2</span></td><td>Know a pipe skips files it has already loaded</td></tr>
+    <tr><td>Troubleshooting: <code>SYSTEM$PIPE_STATUS</code>, <code>COPY_HISTORY</code></td><td><span class="tag p2">2</span></td><td>Know where to look when files aren't loading</td></tr>
+    <tr><td>Snowpipe Streaming</td><td><span class="tag p2">2</span></td><td>Rows instead of files, seconds of latency; often fed by Kafka</td></tr>
+    <tr><td>The REST API (<code>insertFiles</code>)</td><td><span class="tag p3">3</span></td><td>Know it exists</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p><b>Snowpipe</b> is a <code>COPY INTO</code> statement wrapped in a <b>pipe</b> object that runs automatically whenever new files arrive. It uses <b>serverless compute</b> managed by Snowflake, not your warehouse. <b>Snowpipe Streaming</b> goes further: it ingests <i>rows</i> directly through an SDK or the Kafka connector, with no files at all.</p>
@@ -1926,6 +1979,17 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;   -- pause safely</
   </div>
 
   <div class="plain"><b>In everyday terms</b>Picture each row holding a folder of papers instead of a fixed form. <code>payload:user.id</code> means "open the folder, find the <i>user</i> section, read the <i>id</i> line". Casting with <code>::NUMBER</code> is deciding what kind of value you've just read. <b>FLATTEN</b> is taking a folder that holds a list of three receipts and laying the three receipts out side by side, each still clipped to the folder it came from.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td><code>VARIANT</code> columns and loading JSON</td><td><span class="tag p1">1</span></td><td>Load raw JSON into a single <code>VARIANT</code> column</td></tr>
+    <tr><td>Path notation (<code>:</code>, <code>.</code>, <code>[0]</code>)</td><td><span class="tag p1">1</span></td><td>Read nested fields and array items</td></tr>
+    <tr><td>Casting with <code>::</code></td><td><span class="tag p1">1</span></td><td>Cast every field before you compare, join or store it</td></tr>
+    <tr><td><code>LATERAL FLATTEN</code></td><td><span class="tag p1">1</span></td><td>Turn an array into one row per item</td></tr>
+    <tr><td>JSON null vs SQL NULL</td><td><span class="tag p2">2</span></td><td>Recognize it when a filter or count looks wrong</td></tr>
+    <tr><td><code>STRIP_OUTER_ARRAY</code>, <code>PARSE_JSON</code>, <code>OBJECT_CONSTRUCT</code></td><td><span class="tag p2">2</span></td><td>Recognize them and know when each is used</td></tr>
+    <tr><td>How <code>VARIANT</code> is stored</td><td><span class="tag p3">3</span></td><td>Know common paths are stored like columns, so they prune</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p><code>VARIANT</code> is a column type that can hold any JSON-like value: object, array, string, number or null. Alongside it are <code>OBJECT</code> and <code>ARRAY</code>. You query inside it with <b>path notation</b> and turn arrays into rows with <b><code>FLATTEN</code></b>.</p>
@@ -2093,6 +2157,19 @@ FROM raw.events e,
   </div>
 
   <div class="plain"><b>In everyday terms</b>A stream is a bookmark in a ledger that keeps getting new entries. Looking at the stream shows you every entry written since the bookmark. The bookmark only moves when you've processed those entries <i>and saved the result</i>. A task is an alarm clock that runs one piece of SQL when it goes off, and it can be told: "only bother if there's something past the bookmark."</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>What a stream stores: an offset, not a copy of the data</td><td><span class="tag p1">1</span></td><td>Explain the bookmark and when it moves</td></tr>
+    <tr><td><code>METADATA$ACTION</code> and <code>METADATA$ISUPDATE</code></td><td><span class="tag p1">1</span></td><td>Read inserts, updates and deletes from a stream</td></tr>
+    <tr><td>Consuming a stream in DML</td><td><span class="tag p1">1</span></td><td>Know only a committed INSERT or MERGE that reads it moves the offset</td></tr>
+    <tr><td>Tasks: schedule, warehouse, <code>RESUME</code></td><td><span class="tag p1">1</span></td><td>Create a task and remember it starts suspended</td></tr>
+    <tr><td><code>SYSTEM$STREAM_HAS_DATA</code> in a task's <code>WHEN</code></td><td><span class="tag p1">1</span></td><td>Skip runs when there's nothing new</td></tr>
+    <tr><td>Task graphs with <code>AFTER</code></td><td><span class="tag p2">2</span></td><td>Chain tasks so one runs after another</td></tr>
+    <tr><td>Kinds of streams (standard, append-only)</td><td><span class="tag p2">2</span></td><td>Pick append-only for insert-only sources</td></tr>
+    <tr><td>Stale streams</td><td><span class="tag p2">2</span></td><td>Know a stream not read within the retention period breaks</td></tr>
+    <tr><td><code>TASK_HISTORY</code> and serverless tasks</td><td><span class="tag p3">3</span></td><td>Look them up when you monitor or tune tasks</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <ul>
@@ -2294,6 +2371,16 @@ FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</cod
   </div>
 
   <div class="plain"><b>In everyday terms</b>A standing order at a bakery: "every morning I want a box with these twelve items, and nothing in it older than a day." You don't tell the baker when to bake or in what order; the baker works that out. The <code>SELECT</code> is the list of items, and <b>target lag</b> is "nothing older than a day".</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>What a dynamic table is: a SELECT plus a target lag</td><td><span class="tag p1">1</span></td><td>Explain it in one sentence</td></tr>
+    <tr><td><code>CREATE DYNAMIC TABLE … TARGET_LAG … WAREHOUSE</code></td><td><span class="tag p1">1</span></td><td>Write the basic statement</td></tr>
+    <tr><td>Dynamic tables vs streams and tasks</td><td><span class="tag p1">1</span></td><td>Pick one for a pipeline and say why</td></tr>
+    <tr><td>Incremental vs full refresh</td><td><span class="tag p2">2</span></td><td>Know some queries can't refresh incrementally</td></tr>
+    <tr><td><code>DOWNSTREAM</code> lag in a chain</td><td><span class="tag p2">2</span></td><td>Know an upstream table can refresh only when the next one needs it</td></tr>
+    <tr><td>Refresh history and monitoring</td><td><span class="tag p3">3</span></td><td>Look it up when a refresh fails or is slow</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p>A <b>dynamic table</b> is a table defined by a <code>SELECT</code> query plus a <b>target lag</b>, meaning how stale it's allowed to get. Snowflake keeps it refreshed automatically, incrementally where it can. You declare <i>what</i> the result should be, not <i>how</i> to update it.</p>
@@ -2419,6 +2506,18 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Think of the contacts on your phone. When a friend changes their number and you overwrite it, you can no longer tell what the old number was: that's <b>Type 1</b>. If instead you keep a dated card for every number they've had ("used from March to December"), you can always answer "which number did they have when they called me in June?": that's <b>Type 2</b>. <b>MERGE</b> is going through a list of updates and deciding, for each name, whether to change a card, add a new one, or remove one.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td><code>MERGE</code> (<code>WHEN MATCHED</code> / <code>WHEN NOT MATCHED</code>)</td><td><span class="tag p1">1</span></td><td>Write an upsert from memory</td></tr>
+    <tr><td>The duplicate-source trap</td><td><span class="tag p1">1</span></td><td>Dedupe the source first with <code>QUALIFY ROW_NUMBER()</code></td></tr>
+    <tr><td>Incremental strategies</td><td><span class="tag p1">1</span></td><td>Choose between watermark append, MERGE, delete + insert and streams</td></tr>
+    <tr><td>Idempotency</td><td><span class="tag p1">1</span></td><td>Make every load safe to run twice</td></tr>
+    <tr><td>SCD Type 1 vs Type 2</td><td><span class="tag p1">1</span></td><td>Explain both and when each is used</td></tr>
+    <tr><td>SCD Type 2 with MERGE</td><td><span class="tag p1">1</span></td><td>Write the close-old-row, insert-new-row pattern</td></tr>
+    <tr><td>Hash columns to detect changes</td><td><span class="tag p2">2</span></td><td>Compare one hash instead of every column</td></tr>
+    <tr><td>dbt snapshots</td><td><span class="tag p2">2</span></td><td>Know they build SCD Type 2 for you (<a href="#t20">Topic 20</a>)</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <ul>
@@ -2624,6 +2723,18 @@ COMMIT;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>The profile is a delivery driver's log for the day. It lists every stop (each <b>operator</b>), how long each took, and how many parcels came in and went out. If one stop took 80% of the day, that's where you look. If 10 parcels arrived at a stop and 10,000 left it, something went wrong there. If the van was too small and the driver kept unloading into a storage unit and coming back for it, that's <b>spilling</b>.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Opening the Query Profile and finding the costliest node</td><td><span class="tag p1">1</span></td><td>Start every slow-query investigation here</td></tr>
+    <tr><td>Partitions scanned vs partitions total</td><td><span class="tag p1">1</span></td><td>Tell whether pruning worked</td></tr>
+    <tr><td>Spilling to local and remote storage</td><td><span class="tag p1">1</span></td><td>Explain what it means and the usual fixes</td></tr>
+    <tr><td>Exploding joins</td><td><span class="tag p1">1</span></td><td>Spot a join whose output is far bigger than its inputs</td></tr>
+    <tr><td>Queued time vs execution time</td><td><span class="tag p2">2</span></td><td>Tell a busy warehouse from a slow query</td></tr>
+    <tr><td>Symptom → cause → fix</td><td><span class="tag p2">2</span></td><td>Match common symptoms to their fixes</td></tr>
+    <tr><td>Operators you'll see most</td><td><span class="tag p2">2</span></td><td>Recognize TableScan, Join, Aggregate and Sort</td></tr>
+    <tr><td><code>QUERY_HISTORY</code> views</td><td><span class="tag p2">2</span></td><td>Find the slowest or most expensive queries with SQL</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p>The <b>Query Profile</b> (Snowsight → Query History → a query → Query Profile) shows the execution plan as a tree of operators (TableScan, Filter, Join, Aggregate, Sort…) with time spent, rows in and out, and key statistics. It's where you find out <i>why</i> a query is slow instead of guessing.</p>
@@ -2787,6 +2898,17 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Topic 1's library, one more time. The <b>result cache</b> is a photocopy of an answer someone already looked up: ask exactly the same question and you get the copy. <b>Metadata</b> is the index at the back of the book: some questions ("how many pages are there?") can be answered from the index without reading a page. The <b>warehouse cache</b> is the books already on your desk: a <i>different</i> question about the same books is quicker, because you don't walk to the shelves again. When you leave (the warehouse suspends), the desk is cleared.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Result cache rules</td><td><span class="tag p1">1</span></td><td>Know when a result is reused: same query text, unchanged data, within 24 hours</td></tr>
+    <tr><td>Warehouse cache: lost on suspend</td><td><span class="tag p1">1</span></td><td>Explain why the first query after a resume is slower</td></tr>
+    <tr><td>Metadata answers some queries</td><td><span class="tag p2">2</span></td><td>Know <code>COUNT(*)</code> and <code>MIN</code>/<code>MAX</code> can run without a warehouse</td></tr>
+    <tr><td>The auto-suspend trade-off</td><td><span class="tag p2">2</span></td><td>Balance warm cache against idle credits</td></tr>
+    <tr><td>How to tell which cache was used</td><td><span class="tag p2">2</span></td><td>Read it from the Query Profile</td></tr>
+    <tr><td><code>USE_CACHED_RESULT = FALSE</code></td><td><span class="tag p2">2</span></td><td>Turn the result cache off when you benchmark</td></tr>
+    <tr><td><code>RESULT_SCAN(LAST_QUERY_ID())</code></td><td><span class="tag p3">3</span></td><td>Know you can query a previous result</td></tr>
+  </table></div>
 
   <h3>1. The result cache in depth</h3>
   <h4>What happens when a query arrives</h4>
@@ -2961,6 +3083,18 @@ ORDER BY start_time DESC;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Think of a household electricity bill. <b>Warehouses</b> are appliances you switch on: the bigger the appliance and the longer it's on, the more you pay, including while it's on and nobody is using it. <b>Serverless features</b> are appliances that switch themselves on when needed, like a fridge (Snowpipe, automatic clustering). <b>Storage</b> is rent for the space your things take up, including the boxes of old things you keep for a while (Time Travel and Fail-safe).</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>What you pay for: compute, storage, cloud services, serverless</td><td><span class="tag p1">1</span></td><td>List the four and say which is usually the biggest</td></tr>
+    <tr><td>Credits per warehouse size</td><td><span class="tag p1">1</span></td><td>Work out the credits for a warehouse running for an hour</td></tr>
+    <tr><td>Levers: auto-suspend, right-sizing, separate warehouses</td><td><span class="tag p1">1</span></td><td>Name the first things you'd change to cut a bill</td></tr>
+    <tr><td>Resource monitors</td><td><span class="tag p2">2</span></td><td>Know they cap a warehouse's credits and can suspend it</td></tr>
+    <tr><td>The cloud services 10% adjustment</td><td><span class="tag p2">2</span></td><td>Explain why cloud services is often free</td></tr>
+    <tr><td>Finding where the money goes (<code>WAREHOUSE_METERING_HISTORY</code>, <code>QUERY_HISTORY</code>)</td><td><span class="tag p2">2</span></td><td>Recognize the views and what they show</td></tr>
+    <tr><td>Storage cost of Time Travel, Fail-safe and clones</td><td><span class="tag p2">2</span></td><td>Know history and clones can grow the storage bill</td></tr>
+    <tr><td>Budgets and per-query cost attribution</td><td><span class="tag p3">3</span></td><td>Look them up when you need them</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p>Knowing <b>where Snowflake money goes</b>, how to see it, and the levers to control it. At 3–5 years you're expected to own the cost of your pipelines, not just make them work.</p>
@@ -3133,6 +3267,17 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Back to the archive room from Topic 2. <b>Clustering</b> is packing the boxes by date so each label covers a narrow range. <b>Search optimization</b> is a separate card index that says "the email x@y.com can only be in boxes 812 and 4,031". <b>Query acceleration</b> is calling in temporary helpers for one enormous job, so the regular team isn't tied up. A <b>materialized view</b> is a summary sheet that's updated every time a box changes.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Why min/max pruning can't find a needle</td><td><span class="tag p2">2</span></td><td>Explain why one email in a billion rows still scans everything</td></tr>
+    <tr><td>Search optimization</td><td><span class="tag p2">2</span></td><td>Point lookups on high-cardinality columns</td></tr>
+    <tr><td>Query acceleration</td><td><span class="tag p2">2</span></td><td>Extra serverless compute for occasional huge scans</td></tr>
+    <tr><td>Materialized views</td><td><span class="tag p2">2</span></td><td>A stored, automatically maintained result of one table's query</td></tr>
+    <tr><td>Choosing between them and clustering</td><td><span class="tag p2">2</span></td><td>Pick one for a given slow query</td></tr>
+    <tr><td>Setup syntax</td><td><span class="tag p3">3</span></td><td>Look it up when you enable one</td></tr>
+    <tr><td>Their maintenance costs</td><td><span class="tag p3">3</span></td><td>Know each one is billed in the background</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <p>Three paid accelerators for specific query shapes. All are <b>Enterprise edition</b> features and all add <b>serverless cost</b>, so the skill is matching the right one to the problem, or deciding none is needed.</p>
@@ -3281,6 +3426,17 @@ GROUP BY event_date, event_type;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Think of a large office building. Every door has a lock (a <b>securable object</b>), and each action needs its own permission: enter the room, read the files, change the files (<b>privileges</b>). Instead of handing keys to people one at a time, keys go onto key rings (<b>roles</b>), and people are given key rings. A key ring can also hold other key rings: the "finance manager" ring includes the whole "finance analyst" ring, so managers can open everything analysts can (the <b>role hierarchy</b>).</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Privileges go to roles, roles go to users</td><td><span class="tag p1">1</span></td><td>Explain RBAC in two sentences</td></tr>
+    <tr><td>What a single SELECT needs</td><td><span class="tag p1">1</span></td><td><code>USAGE</code> on the warehouse, database and schema, plus <code>SELECT</code> on the table</td></tr>
+    <tr><td>The system roles</td><td><span class="tag p1">1</span></td><td>Know what <code>ACCOUNTADMIN</code>, <code>SYSADMIN</code>, <code>SECURITYADMIN</code> and <code>USERADMIN</code> are for</td></tr>
+    <tr><td><code>GRANT</code> and <code>SHOW GRANTS</code></td><td><span class="tag p1">1</span></td><td>Write the grants for a new analyst role</td></tr>
+    <tr><td>A typical hierarchy: access roles under functional roles</td><td><span class="tag p2">2</span></td><td>Sketch one for a team</td></tr>
+    <tr><td>Future grants and their gotchas</td><td><span class="tag p2">2</span></td><td>Know they cover new objects only, and schema-level ones win</td></tr>
+    <tr><td>Ownership and managed access schemas</td><td><span class="tag p3">3</span></td><td>Know who can grant what</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <ul>
@@ -3457,6 +3613,17 @@ SHOW FUTURE GRANTS IN DATABASE analytics;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Picture a staff list handed out in an office. Everyone gets the same list (the table), but HR's copy shows every salary, each manager's copy shows only their own team's rows (<b>row access</b>), and everyone else's copy has the salary column blacked out (<b>masking</b>). Nobody prints a separate list for each group: the blacking out happens as each copy is handed over. <b>Tags</b> are coloured stickers on columns ("PII", "confidential") so the right rule is applied wherever that sticker appears.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Masking policies</td><td><span class="tag p2">2</span></td><td>Explain how one column shows different values to different roles</td></tr>
+    <tr><td>Row access policies</td><td><span class="tag p2">2</span></td><td>Explain how one table shows different rows to different roles</td></tr>
+    <tr><td>Mapping tables</td><td><span class="tag p2">2</span></td><td>Know row access is usually driven by a role-to-region table</td></tr>
+    <tr><td>Policies or secure views?</td><td><span class="tag p2">2</span></td><td>Say when you'd pick each</td></tr>
+    <tr><td>Policy syntax (<code>CASE</code> on <code>IS_ROLE_IN_SESSION</code>)</td><td><span class="tag p3">3</span></td><td>Recognize it; look it up when you write one</td></tr>
+    <tr><td>Tags and tag-based masking</td><td><span class="tag p3">3</span></td><td>Know a policy can follow a tag such as PII</td></tr>
+    <tr><td>Seeing what's protected (<code>POLICY_REFERENCES</code>)</td><td><span class="tag p3">3</span></td><td>Know where to look</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <ul>
@@ -3604,6 +3771,16 @@ WHERE tag_name = 'PII';</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>Sharing is like giving a colleague a read-only link to your live spreadsheet instead of emailing a copy. They always see the latest version, they can't edit it, there's no second file, and their own computer does the work of opening it. Replication is keeping a synchronised copy of your files in another office, so work can carry on if your building loses power.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>Secure data sharing: no copy, read-only, live</td><td><span class="tag p2">2</span></td><td>Explain how a share works and who pays for compute</td></tr>
+    <tr><td>Providers, consumers and reader accounts</td><td><span class="tag p2">2</span></td><td>Know a reader account is for a consumer without Snowflake</td></tr>
+    <tr><td>Sharing, replication or cloning?</td><td><span class="tag p2">2</span></td><td>Pick the right one for a scenario</td></tr>
+    <tr><td>One share, different rows per consumer</td><td><span class="tag p3">3</span></td><td>Know secure views can filter on <code>CURRENT_ACCOUNT()</code></td></tr>
+    <tr><td>Across regions and clouds; listings</td><td><span class="tag p3">3</span></td><td>Know they need replication or a listing</td></tr>
+    <tr><td>Replication and failover groups</td><td><span class="tag p3">3</span></td><td>Know they exist for disaster recovery</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <ul>
@@ -3765,6 +3942,15 @@ ALTER FAILOVER GROUP prod_fg PRIMARY;</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>A native table is a book you've bought and shelved in your own library, arranged your way. An <b>external table</b> is a catalogue card pointing to a book in someone else's library: you can read it, but fetching it is slower and you don't control how it's shelved. An <b>Iceberg table</b> is a book kept in a shared library in a standard binding, with an index that several readers (Snowflake, Spark, Trino) all understand, so everyone can use the same copy.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>External tables: query files where they are</td><td><span class="tag p2">2</span></td><td>Explain them and why they're slower than native tables</td></tr>
+    <tr><td>Iceberg tables: an open table format</td><td><span class="tag p2">2</span></td><td>Explain why teams use them to share data with other engines</td></tr>
+    <tr><td>Native, external or Iceberg?</td><td><span class="tag p2">2</span></td><td>Pick one for a scenario</td></tr>
+    <tr><td>Snowflake-managed vs external catalog</td><td><span class="tag p3">3</span></td><td>Know Iceberg tables can be managed either way</td></tr>
+    <tr><td>External volumes, <code>AUTO_REFRESH</code> and partition columns</td><td><span class="tag p3">3</span></td><td>Look them up when you set one up</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <ul>
@@ -3914,6 +4100,16 @@ CREATE ICEBERG TABLE analytics.events_ice
   </div>
 
   <div class="plain"><b>In everyday terms</b>A <b>UDF</b> is a new button added to a calculator: once it's there, anyone can press it inside any formula. A <b>stored procedure</b> is a recipe card with steps and decisions ("if the dough is too wet, add flour"). <b>Snowpark</b> is cooking in the restaurant's kitchen instead of carrying the ingredients home: the data stays where it is, and the work goes to it.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>UDF vs stored procedure</td><td><span class="tag p2">2</span></td><td>A UDF returns a value inside a query; a procedure runs steps</td></tr>
+    <tr><td>A simple SQL UDF</td><td><span class="tag p2">2</span></td><td>Recognize <code>CREATE FUNCTION</code> and read one</td></tr>
+    <tr><td>Snowpark: DataFrames that run inside Snowflake</td><td><span class="tag p2">2</span></td><td>Explain why the data doesn't leave Snowflake</td></tr>
+    <tr><td>Plain SQL first</td><td><span class="tag p2">2</span></td><td>Know set-based SQL usually beats a UDF</td></tr>
+    <tr><td>Caller's vs owner's rights</td><td><span class="tag p3">3</span></td><td>Know a procedure can run with its owner's privileges</td></tr>
+    <tr><td>UDTFs and Python or Java handlers</td><td><span class="tag p3">3</span></td><td>Look them up when you need them</td></tr>
+  </table></div>
 
   <h3>What it is</h3>
   <div class="table-wrap"><table>
@@ -4086,6 +4282,17 @@ daily.write.save_as_table("mart.daily_revenue", mode="overwrite")</code></pre>
   </div>
 
   <div class="plain"><b>In everyday terms</b>dbt is the architect's drawings and Snowflake is the building site. dbt decides what should exist and in what order; Snowflake does the building. CI with clones is testing a renovation on an exact copy of the house, made in seconds, so the real house is never at risk. A blue/green deploy is finishing the new house next door, then swapping the address signs.</div>
+  <h4>What you need as a data engineer</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Idea</th><th>Level</th><th>What that means for you</th></tr>
+    <tr><td>What dbt runs in Snowflake</td><td><span class="tag p1">1</span></td><td>Know each model becomes a <code>CREATE VIEW</code>, <code>CREATE TABLE AS</code> or <code>MERGE</code></td></tr>
+    <tr><td>Materializations: view, table, incremental, ephemeral</td><td><span class="tag p1">1</span></td><td>Pick one for each model</td></tr>
+    <tr><td>Incremental models (<code>is_incremental()</code>, <code>unique_key</code>)</td><td><span class="tag p1">1</span></td><td>Write a basic one</td></tr>
+    <tr><td>Environments: dev and prod</td><td><span class="tag p2">2</span></td><td>Know each developer builds in their own schema</td></tr>
+    <tr><td>Project-level settings (<code>+transient</code>, warehouse, <code>query_tag</code>)</td><td><span class="tag p2">2</span></td><td>Recognize them in <code>dbt_project.yml</code></td></tr>
+    <tr><td>CI with zero-copy clones and <code>state:modified+</code></td><td><span class="tag p2">2</span></td><td>Explain how CI builds only what changed</td></tr>
+    <tr><td>Zero-downtime deploys (<code>SWAP</code>)</td><td><span class="tag p3">3</span></td><td>Know the idea</td></tr>
+  </table></div>
 
   <h3>What dbt runs in Snowflake</h3>
   <div class="table-wrap"><table>
