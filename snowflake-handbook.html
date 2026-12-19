@@ -203,7 +203,8 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 3 (10 Dec 2026):</b> You asked why Topics 2–4 were empty, said the caches section was hard to follow, and said many explanations weren't deep enough. Wrote Topics 2–4 in full, rewrote Topic 1 (how a query runs, billing, and a step-by-step explanation of the three caches), and started deepening the other topics. You then asked for stages and COPY INTO in more depth: where data comes from, internal vs external stages, and what "inside Snowflake" means. That is now part of Topic 5. Deepened Topics 5–14 the same way (Topic 12, caching, rewritten in full) and wrote Topics 15–20, which had been listed in the roadmap but were missing. Added a "what to study next" note to the roadmap.</li>
     <li><b>Session 4 (11 Dec 2026):</b> You found the table types part of Topic 3 confusing and shared an explanation that made it click: start from a pipeline, picture three boxes, then treat Time Travel and Fail-safe as two separate safety nets. Topic 3 now teaches it that way. Exercise E3.3 was changed to harder cases, because the new dbt layer table answers the old version. You also asked how names like <code>analytics.staging</code> work and whether the database comes first. Topic 3 now has a "Reading a name" table, and the "Creating each type" example creates every database and walks through each line.</li>
     <li><b>Session 5 (18 Dec 2026):</b> You said the object hierarchy and zero-copy cloning were too much at once, and that you need to learn Snowflake from a data engineer's point of view, not every feature. Added three learning levels (above), a priority tag on every topic, and a "What you need as a data engineer" table in Topics 3 and 4. Topic 3 now shows what the hierarchy looks like when you log in, and how warehouses, roles and databases work together. The cloning part of Topic 4 was rewritten step by step, starting from the problem it solves.</li>
-    <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then a quiz on Topic 3.</li>
+    <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then started a quiz on Topic 3 (paused after question 1).</li>
+    <li><b>Session 7 (19 Dec 2026):</b> You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way. Topic 5 now opens with three short lessons (what a stage is, the three internal stages, file formats), each with the problem first, line-by-line SQL and a quick check. The detailed stage notes follow under "Going deeper".</li>
   </ul>
 </section>
 
@@ -1496,20 +1497,143 @@ WHERE order_id = 101;</code></pre>
     <tr><td>Other options (<code>MATCH_BY_COLUMN_NAME</code>, <code>PURGE</code>, …)</td><td><span class="tag p3">3</span></td><td>Look them up when you need them</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
-  <p>Bulk loading in Snowflake is three objects working together:</p>
-  <ul>
-    <li><b>Stage</b>: a named pointer to a place where files sit, either inside Snowflake (internal) or in your cloud bucket (external).</li>
-    <li><b>File format</b>: how to read those files (CSV, JSON, Parquet, Avro, ORC, XML, plus delimiter, header, quoting and null handling).</li>
-    <li><b><code>COPY INTO</code></b>: the command that reads staged files with a warehouse and writes rows into a table. It also runs in reverse (<code>COPY INTO @stage FROM table</code>) to <i>unload</i> data.</li>
-  </ul>
+  <p><i>(Session 7) You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way: one idea at a time, the problem first, one running example. Topic 5 now opens with three short lessons. The deeper notes follow them.</i></p>
+
+  <h3>Lesson 1: What a stage is <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>You work for an online shop. Its app stores orders in PostgreSQL. Every night a job exports yesterday's orders to a CSV file called <code>orders_2026_12_18.csv</code>:</p>
   <div class="table-wrap"><table>
-    <tr><th>Stage type</th><th>Reference</th><th>Typical use</th></tr>
-    <tr><td>User stage</td><td><code>@~</code></td><td>Personal scratch files, one user only</td></tr>
-    <tr><td>Table stage</td><td><code>@%orders</code></td><td>Files that only ever load into one table</td></tr>
-    <tr><td>Named internal stage</td><td><code>@my_stage</code></td><td>Files uploaded with <code>PUT</code> from a machine or tool, shared across tables and users</td></tr>
-    <tr><td>Named external stage</td><td><code>@orders_stage</code> → <code>s3://…</code></td><td><b>Most common in production</b>: data already lands in S3, Azure Blob or GCS</td></tr>
+    <tr><th>order_id</th><th>customer</th><th>amount</th></tr>
+    <tr><td>101</td><td>Alice</td><td>50</td></tr>
+    <tr><td>102</td><td>Bob</td><td>75</td></tr>
+    <tr><td>103</td><td>Sarah</td><td>30</td></tr>
   </table></div>
+  <p>Your job is to get this into a Snowflake table. Before it becomes rows, the file has to sit somewhere Snowflake can reach it. That place is a <b>stage</b>.</p>
+  <div class="plain"><b>One line</b>A stage is a place where files are stored, or made reachable, so Snowflake can load them into tables.</div>
+  <div class="flowx">
+    <div><b>PostgreSQL</b><span>the original orders</span></div>
+    <div><b>CSV file</b><span>nightly export</span></div>
+    <div class="g"><b>Stage</b><span>the file waits here</span></div>
+    <div><b>COPY INTO</b><span>reads the file</span></div>
+    <div><b>Table</b><span>orders as rows</span></div>
+  </div>
+  <p><b>A stage holds files. A table holds rows.</b> Putting a file in a stage doesn't make it a table. Nothing is in a table until <code>COPY INTO</code> runs.</p>
+  <h4>Two kinds of stage</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Internal stage</th><th>External stage</th></tr>
+    <tr><td>Where the file physically is</td><td>Snowflake-managed storage</td><td>Your company's bucket: Amazon S3, Azure Blob or Google Cloud Storage</td></tr>
+    <tr><td>What the stage is</td><td>A storage locker that Snowflake runs</td><td>A saved pointer to your bucket, plus permission to read it</td></tr>
+    <tr><td>Who owns the storage</td><td>Snowflake</td><td>Your company</td></tr>
+  </table></div>
+  <p>In production, <b>external stages are the most common</b>, because companies usually already land incoming files in a cloud bucket.</p>
+  <h4>Remember these three things</h4>
+  <ol class="steps">
+    <li>Data usually arrives as files.</li>
+    <li>A stage is where those files sit before loading.</li>
+    <li>A stage is internal (Snowflake stores the file) or external (your bucket stores it).</li>
+  </ol>
+  <p><b>Skip for now:</b> the SQL to create stages. It comes in "How it works" below.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q5.1</div>
+    <p>Your company keeps its daily order CSV files in an Amazon S3 bucket, and Snowflake reads them through an external stage. Where are the files physically stored? (a) In a Snowflake table (b) In Snowflake's internal stage (c) In the company's S3 bucket</p>
+  </div>
+
+  <h3>Lesson 2: The three internal stages <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Sometimes you're testing a file yourself. Sometimes a file belongs to just one table. Sometimes your whole team needs a shared place for a nightly pipeline. Snowflake gives you a different internal stage for each case.</p>
+  <div class="plain"><b>One line</b>Every user gets a stage, every table gets a stage, and you can create named stages for anything shared.</div>
+  <h4>A. User stage: <code>@~</code></h4>
+  <p>Your personal stage. Every user gets one automatically.</p>
+  <pre><code>PUT file:///Users/devanshi/Downloads/orders.csv @~/scratch/;</code></pre>
+  <ol class="steps">
+    <li><code>PUT</code>: upload a file.</li>
+    <li><code>file:///…/orders.csv</code>: where the file is on your computer.</li>
+    <li><code>@~</code>: your personal stage. <code>scratch/</code> is a folder inside it.</li>
+  </ol>
+  <p><b>Use it for</b> testing or exploring a file on your own. Nobody else can load from it.</p>
+  <h4>B. Table stage: <code>@%orders</code></h4>
+  <p>Every table gets its own stage automatically. The <code>orders</code> table's stage is <code>@%orders</code>.</p>
+  <pre><code>PUT file:///data/orders.csv @%orders;
+COPY INTO orders FROM @%orders;</code></pre>
+  <ol class="steps">
+    <li>Line 1 uploads the file into the <code>orders</code> table's stage.</li>
+    <li>Line 2 loads it into that table. A table stage can only load into its own table.</li>
+  </ol>
+  <p><b>Use it for</b> a quick, simple load into one table.</p>
+  <h4>C. Named internal stage: <code>@landing_stage</code></h4>
+  <p>A stage you create yourself, like any other object.</p>
+  <pre><code>CREATE STAGE raw.landing_stage;</code></pre>
+  <ol class="steps">
+    <li>Creates a stage called <code>landing_stage</code> in the <code>raw</code> schema. Your team can upload files to it, and you share it with grants.</li>
+  </ol>
+  <p><b>Use it for</b> repeatable, shared pipelines whose files may load into different tables.</p>
+  <h4>Side by side</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Type</th><th>Reference</th><th>Typical use</th></tr>
+    <tr><td>User stage</td><td><code>@~</code></td><td>Personal testing</td></tr>
+    <tr><td>Table stage</td><td><code>@%orders</code></td><td>One particular table</td></tr>
+    <tr><td>Named internal stage</td><td><code>@landing_stage</code></td><td>Shared, repeatable pipelines</td></tr>
+  </table></div>
+  <p><b>Must know:</b> all three and their symbols. <b>Know what &amp; when:</b> creating and sharing a named stage. <b>Skip for now:</b> memorizing <code>PUT</code> options and stage permissions.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q5.2</div>
+    <p>A daily pipeline uploads CSV files that several data engineers need to reach, and the files load into different tables. Which internal stage fits best? (a) <code>@~</code> (b) <code>@%orders</code> (c) a named internal stage</p>
+  </div>
+
+  <h3>Lesson 3: File formats <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Tonight's file in S3 looks like this:</p>
+  <pre><code>order_id,customer_name,amount
+1001,"Ava, Patel",25.50
+1002,John,40.00
+1003,,NULL</code></pre>
+  <p>Snowflake can reach the file through a stage. But how does it know which character separates columns, that line 1 is column names, that the comma in <code>"Ava, Patel"</code> is part of the name, and that an empty field or the text <code>NULL</code> means no value?</p>
+  <div class="plain"><b>One line</b>A file format is a reusable object that tells Snowflake how to read a file.</div>
+  <div class="flowx">
+    <div><b>Stage</b><span>Where are the files? <code>@orders_stage</code></span></div>
+    <div class="g"><b>File format</b><span>How do I read them? <code>ff_csv</code></span></div>
+    <div><b>COPY INTO</b><span>Load them into <code>raw.orders</code></span></div>
+  </div>
+  <h4>The settings that matter for CSV</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Setting</th><th>What it tells Snowflake</th></tr>
+    <tr><td><code>TYPE</code></td><td>The kind of file: CSV, JSON, Parquet, Avro, ORC or XML</td></tr>
+    <tr><td><code>FIELD_DELIMITER</code></td><td>What separates columns (a comma by default for CSV)</td></tr>
+    <tr><td><code>SKIP_HEADER</code></td><td>How many header lines to skip</td></tr>
+    <tr><td><code>FIELD_OPTIONALLY_ENCLOSED_BY</code></td><td>The character that may wrap a field, usually <code>"</code></td></tr>
+    <tr><td><code>NULL_IF</code></td><td>Which text values become SQL NULL</td></tr>
+    <tr><td><code>EMPTY_FIELD_AS_NULL</code></td><td>Whether an empty field becomes NULL</td></tr>
+    <tr><td><code>COMPRESSION</code></td><td>Whether files are compressed; <code>AUTO</code> detects common types</td></tr>
+  </table></div>
+  <p><code>1001,"Ava, Patel",25.50</code> has <b>three</b> columns, not four. The quoting setting is what tells Snowflake the comma inside the quotes belongs to the name.</p>
+  <h4>The SQL, line by line</h4>
+  <pre><code>CREATE FILE FORMAT ff_csv
+  TYPE = CSV
+  SKIP_HEADER = 1
+  FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+  NULL_IF = ('', 'NULL')
+  EMPTY_FIELD_AS_NULL = TRUE;</code></pre>
+  <ol class="steps">
+    <li><code>CREATE FILE FORMAT ff_csv</code>: create a reusable file format named <code>ff_csv</code>.</li>
+    <li><code>TYPE = CSV</code>: the files are CSV.</li>
+    <li><code>SKIP_HEADER = 1</code>: skip line 1, so the column names aren't loaded as an order.</li>
+    <li><code>FIELD_OPTIONALLY_ENCLOSED_BY = '"'</code>: a field may be wrapped in double quotes, so <code>"Ava, Patel"</code> stays one value.</li>
+    <li><code>NULL_IF = ('', 'NULL')</code>: an empty string or the text <code>NULL</code> becomes SQL NULL.</li>
+    <li><code>EMPTY_FIELD_AS_NULL = TRUE</code>: an empty field, like the customer in row 1003, becomes NULL.</li>
+  </ol>
+  <h4>How a data engineer uses it</h4>
+  <p>Create the format once, and make it the stage's default:</p>
+  <pre><code>CREATE STAGE orders_stage
+  URL = 's3://acme-landing/orders/'
+  STORAGE_INTEGRATION = s3_int
+  FILE_FORMAT = ff_csv;</code></pre>
+  <p>Now Snowflake knows <b>where</b> the files are (S3, through <code>orders_stage</code>) and <b>how</b> to read them (<code>ff_csv</code>). Every COPY from this stage uses it, so you never repeat the CSV settings.</p>
+  <p><b>Skip for now:</b> JSON and Parquet options. JSON gets its own topic (<a href="#t7">Topic 7</a>).</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q5.3</div>
+    <p>A daily CSV arrives in S3. Its first line has column names, and some names contain commas, like <code>"Ava, Patel"</code>. Which two settings matter most? (a) <code>SKIP_HEADER = 1</code> and <code>FIELD_OPTIONALLY_ENCLOSED_BY = '"'</code> (b) <code>TYPE = JSON</code> and <code>COMPRESSION = AUTO</code> (c) <code>NULL_IF = ('NULL')</code> and <code>EMPTY_FIELD_AS_NULL = TRUE</code></p>
+  </div>
+  <p><b>Next lesson:</b> how <code>COPY INTO</code> uses the stage and the file format together.</p>
+
+  <h3>Going deeper: stages <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <p>Read this once Lessons 1–3 feel clear. It answers the bigger questions behind them.</p>
 
   <h4>Where the data comes from</h4>
   <p>"Where is the data coming from, and what does it mean to keep it inside Snowflake?" You asked this in Session 3, and it's the right place to start, because every pipeline begins here.</p>
