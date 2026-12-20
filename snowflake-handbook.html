@@ -205,6 +205,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 5 (18 Dec 2026):</b> You said the object hierarchy and zero-copy cloning were too much at once, and that you need to learn Snowflake from a data engineer's point of view, not every feature. Added three learning levels (above), a priority tag on every topic, and a "What you need as a data engineer" table in Topics 3 and 4. Topic 3 now shows what the hierarchy looks like when you log in, and how warehouses, roles and databases work together. The cloning part of Topic 4 was rewritten step by step, starting from the problem it solves.</li>
     <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then started a quiz on Topic 3 (paused after question 1).</li>
     <li><b>Session 7 (19 Dec 2026):</b> You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way. Topic 5 now opens with three short lessons (what a stage is, the three internal stages, file formats), each with the problem first, line-by-line SQL and a quick check. The detailed stage notes follow under "Going deeper". Then added Lessons 4–11 to Topic 5 (external stages, COPY INTO, validation and ON_ERROR, choosing files, file size, PURGE, failures and reruns), with your questions answered in place: Airflow dates and wide folders, Spark vs Snowflake parallelism, what PURGE deletes, whether COPY commits row by row, connection drops, and why ON_ERROR is needed after validation. Two corrections: a plain VALIDATION_MODE check errors on every row when the table has extra columns, and S3 auto-ingest needs no notification integration. Rewrote Topic 6 as five lessons (why Snowpipe, how it hears about files, how a pipe differs from COPY, running a pipe and where Airflow fits, Snowpipe Streaming). Added exercise E5.6.</li>
+    <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve.</li>
   </ul>
 </section>
 
@@ -2481,89 +2482,285 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;</code></pre>
     <tr><td>How <code>VARIANT</code> is stored</td><td><span class="tag p3">3</span></td><td>Know common paths are stored like columns, so they prune</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
-  <p><code>VARIANT</code> is a column type that can hold any JSON-like value: object, array, string, number or null. Alongside it are <code>OBJECT</code> and <code>ARRAY</code>. You query inside it with <b>path notation</b> and turn arrays into rows with <b><code>FLATTEN</code></b>.</p>
+  <p><i>(Session 8) You shared a lesson-by-lesson explanation of this topic and the worked JSON → Silver exercise. Topic 7 is now taught that way. Corrections to that material are marked "Correction".</i></p>
 
-  <h3>Why it exists</h3>
-  <p>APIs, event streams and NoSQL exports produce nested JSON whose shape changes often. If you force it into fixed columns at load time, every new field breaks the pipeline. Landing it as VARIANT lets you <b>load first and model later</b>, while still querying with SQL at near-columnar speed. Snowflake internally stores frequently occurring paths as their own sub-columns.</p>
+  <h3>Lesson 1: What problem VARIANT solves <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Your company's API sends order events as JSON:</p>
+  <pre><code>{
+  "event_id": "e1",
+  "user":  { "id": 42, "country": "IN" },
+  "items": [ {"sku": "A1", "qty": 2},
+             {"sku": "B7", "qty": 1} ]
+}</code></pre>
+  <p>This is <b>nested JSON</b>: objects inside objects, and a list (an <i>array</i>) of items. A normal table is flat, with one column per field. You could pick the columns up front, like <code>event_id, user_id, country, sku, qty</code>. But what happens when:</p>
+  <ul>
+    <li>a new field such as <code>device_type</code> appears,</li>
+    <li>an event has five items instead of two,</li>
+    <li>an event has no <code>country</code>,</li>
+    <li>the API adds a nested <code>payment</code> object?</li>
+  </ul>
+  <p>Each change breaks the load, or makes you change the table first.</p>
+  <div class="plain"><b>One line</b><code>VARIANT</code> is a column type that holds a whole JSON value (object, array, string, number or null), so you can load first and decide on columns later.</div>
+  <h4>Loading JSON into a VARIANT column</h4>
+  <pre><code>CREATE TABLE raw.events (
+  payload    VARIANT,         -- the whole JSON record
+  _file      STRING,          -- which file it came from
+  _loaded_at TIMESTAMP_NTZ    -- when it was loaded
+);
 
-  <h3>How it works</h3>
-  <h4>Loading JSON</h4>
-  <pre><code>CREATE FILE FORMAT ff_json
+CREATE FILE FORMAT ff_json
   TYPE = JSON
-  STRIP_OUTER_ARRAY = TRUE;   -- file is one big [ {...}, {...} ] → one row per object
+  STRIP_OUTER_ARRAY = TRUE;
 
 COPY INTO raw.events (payload, _file, _loaded_at)
 FROM (SELECT $1, METADATA$FILENAME, CURRENT_TIMESTAMP() FROM @events_stage)
 FILE_FORMAT = (FORMAT_NAME = 'ff_json');</code></pre>
-  <p>With a JSON file format, <code>$1</code> is the whole object for each record, so it goes straight into the VARIANT column. Newline-delimited JSON (one object per line) works without <code>STRIP_OUTER_ARRAY</code>. If a file is one huge array and you don't strip it, the whole file becomes a single value in a single row: useless to query, and it can exceed the size limit for one value.</p>
-  <h4>Querying it</h4>
-  <pre><code>CREATE TABLE raw.events (payload VARIANT, _file STRING, _loaded_at TIMESTAMP_NTZ);
-
--- one payload:
--- { "event_id": "e1",
---   "user":  { "id": 42, "country": "IN" },
---   "ts":    "2026-12-01T10:15:00Z",
---   "items": [ {"sku":"A1","qty":2,"price":10.5},
---              {"sku":"B7","qty":1,"price":99} ] }
-
--- Path notation: colon for the first level, dot (or brackets) after that. Always cast with ::
-SELECT payload:event_id::STRING          AS event_id,
-       payload:user.id::NUMBER           AS user_id,
-       payload['user']['country']::STRING AS country,   -- bracket form, same thing
-       payload:ts::TIMESTAMP_TZ          AS event_ts
-FROM raw.events;
-
--- FLATTEN: one row per array element (the grain changes from event → event line)
-SELECT e.payload:event_id::STRING  AS event_id,
-       i.index                     AS line_no,
-       i.value:sku::STRING         AS sku,
-       i.value:qty::INT            AS qty,
-       i.value:price::NUMBER(10,2) AS price
-FROM raw.events e,
-     LATERAL FLATTEN(input => e.payload:items, OUTER => TRUE) i;
--- OUTER => TRUE keeps events whose items array is empty or missing (columns come back NULL)</code></pre>
   <ol class="steps">
-    <li><b><code>payload:event_id</code></b>: the colon steps into the VARIANT column. After the first level, use dots (<code>payload:user.id</code>) or brackets (<code>payload['user']['id']</code>). Brackets are needed when a key has spaces or special characters, and <code>[0]</code> picks an array element.</li>
-    <li><b><code>::STRING</code>, <code>::NUMBER</code></b>: a path returns a VARIANT. Casting turns it into a normal SQL type you can compare, join and sum. Without the cast, strings come back with their JSON quotes (<code>"e1"</code>).</li>
-    <li><b><code>LATERAL FLATTEN(input =&gt; e.payload:items)</code></b>: for each event row, produce one output row per element of its <code>items</code> array. <code>LATERAL</code> means the function can see the columns of the row to its left.</li>
-    <li><b><code>i.value</code>, <code>i.index</code></b>: each output row exposes the element (<code>value</code>) and its position (<code>index</code>), next to all the columns of its parent event.</li>
+    <li><code>payload VARIANT</code>: one column holds the entire JSON record. Each row is one record.</li>
+    <li><code>TYPE = JSON</code>: the files are JSON.</li>
+    <li><code>STRIP_OUTER_ARRAY = TRUE</code>: if a file is one big list, <code>[ {…}, {…} ]</code>, each object in it becomes its own row. Without it, the whole file becomes <b>one</b> row, which is useless and can be too big for one value. Files with one object per line don't need it.</li>
+    <li><code>$1</code>: for CSV, <code>$1</code> was the first field (Topic 5). For JSON, <code>$1</code> is the <b>whole record</b>, already parsed. It goes straight into <code>payload</code>.</li>
+    <li><code>METADATA$FILENAME</code>, <code>CURRENT_TIMESTAMP()</code>: the same lineage columns as Topic 5.</li>
   </ol>
-  <p>Here's what FLATTEN does to two events, one with two items and one with an empty list:</p>
-  <div class="cmp">
-    <div><h5>Before: one row per event</h5>
-      <div class="ln"><span class="c">e1</span><span class="c g">items: [A1, B7]</span></div>
-      <div class="ln"><span class="c">e2</span><span class="c w">items: [ ]</span></div>
-      <p>2 rows.</p></div>
-    <div><h5>After FLATTEN with OUTER =&gt; TRUE</h5>
-      <div class="ln"><span class="c">e1</span><span class="c">index 0</span><span class="c g">A1</span></div>
-      <div class="ln"><span class="c">e1</span><span class="c">index 1</span><span class="c g">B7</span></div>
-      <div class="ln"><span class="c">e2</span><span class="c">NULL</span><span class="c w">NULL</span></div>
-      <p>3 rows, one per item. Without <code>OUTER</code>, e2 disappears.</p></div>
+  <p>Nothing has been pulled out of the JSON yet. That happens when you query it (Lesson 2). VARIANT doesn't mean "unstructured": the structure is still there, you just don't have to turn it into columns when you load.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q7.1</div>
+    <p>A JSON file is one array of 50,000 order objects. You load it without <code>STRIP_OUTER_ARRAY</code>. How many rows does the table get, and why is that a problem?</p>
   </div>
-  <p>Notice that <code>e1</code> now appears twice. Anything stored once per event (an order total, a shipping fee) is repeated on every item row. That's the <b>grain</b> change, and it's the most common FLATTEN bug.</p>
-  <div class="table-wrap"><table>
-    <tr><th>Tool</th><th>Use</th></tr>
-    <tr><td><code>FLATTEN</code> output columns</td><td><code>value</code>, <code>index</code>, <code>key</code>, <code>path</code>, <code>seq</code></td></tr>
-    <tr><td><code>PARSE_JSON</code> / <code>TRY_PARSE_JSON</code></td><td>String → VARIANT (TRY returns NULL instead of erroring)</td></tr>
-    <tr><td><code>OBJECT_CONSTRUCT</code>, <code>ARRAY_AGG</code></td><td>Build JSON from rows (e.g. for an API export)</td></tr>
-    <tr><td><code>TYPEOF(v)</code>, <code>IS_NULL_VALUE(v)</code></td><td>Inspect types and spot JSON <code>null</code> vs SQL NULL</td></tr>
-    <tr><td><code>INFER_SCHEMA</code> + <code>USING TEMPLATE</code></td><td>Create a table from Parquet/Avro/ORC file schemas</td></tr>
-    <tr><td><code>ENABLE_SCHEMA_EVOLUTION = TRUE</code></td><td>Let COPY add new columns automatically (with MATCH_BY_COLUMN_NAME)</td></tr>
-  </table></div>
-  <div class="callout"><b>Gotchas:</b> keys are <b>case-sensitive</b> (<code>payload:UserId</code> ≠ <code>payload:userid</code>). A missing path returns NULL, not an error, so a typo fails silently. JSON <code>null</code> is a VARIANT value, not SQL NULL, until you cast it.</div>
 
-  <h4>JSON null vs SQL NULL</h4>
+  <h3>Lesson 2: Getting values out: paths and casts <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>An analyst asks for the event ID, user ID, country and amount. They're all inside <code>payload</code>:</p>
+  <pre><code>{ "event_id": "e1", "user": { "id": 42, "country": "IN" }, "amount": 150.50 }</code></pre>
+  <div class="plain"><b>One line</b>A colon steps into the VARIANT column, a dot steps further in, and <code>::</code> turns the value into a normal SQL type.</div>
+  <pre><code>SELECT payload:event_id::STRING        AS event_id,
+       payload:user.id::NUMBER         AS user_id,
+       payload:user.country::STRING    AS country,
+       payload:amount::NUMBER(10,2)    AS amount
+FROM raw.events;</code></pre>
+  <ol class="steps">
+    <li><code>payload:event_id</code>: the colon goes into the <code>payload</code> column and reads the key <code>event_id</code>.</li>
+    <li><code>payload:user.id</code>: go into <code>user</code>, then into <code>id</code>. Use a colon once, after the column name, and dots after that.</li>
+    <li><code>::STRING</code>, <code>::NUMBER</code>: a path gives back a VARIANT. The cast turns it into a type you can compare, join and sum.</li>
+  </ol>
   <div class="table-wrap"><table>
-    <tr><th>The JSON</th><th><code>payload:coupon</code> returns</th><th><code>payload:coupon IS NULL</code></th><th><code>payload:coupon::STRING</code></th></tr>
-    <tr><td><code>{"coupon": "X10"}</code></td><td><code>"X10"</code> (a VARIANT)</td><td>FALSE</td><td><code>X10</code></td></tr>
-    <tr><td><code>{"coupon": null}</code></td><td>a JSON null, stored as a VARIANT value</td><td><b>FALSE</b></td><td>NULL</td></tr>
-    <tr><td><code>{}</code> (key missing)</td><td>SQL NULL</td><td>TRUE</td><td>NULL</td></tr>
+    <tr><th>Expression</th><th>Result</th></tr>
+    <tr><td><code>payload:event_id</code></td><td><code>"e1"</code>: still a VARIANT, shown with its JSON quotes</td></tr>
+    <tr><td><code>payload:event_id::STRING</code></td><td><code>e1</code></td></tr>
+    <tr><td><code>payload:user.id::NUMBER</code></td><td><code>42</code></td></tr>
+    <tr><td><code>payload['user']['country']::STRING</code></td><td><code>IN</code>: bracket form, the same thing. Needed when a key has spaces or symbols.</td></tr>
+    <tr><td><code>payload:items[0].sku::STRING</code></td><td>The first item's SKU. <code>[0]</code> picks one array element.</td></tr>
   </table></div>
-  <p>So <code>WHERE payload:coupon IS NULL</code> misses the JSON-null rows. Cast first, or use <code>IS_NULL_VALUE()</code> when you want to find JSON nulls on purpose. The file format option <code>STRIP_NULL_VALUES = TRUE</code> drops keys whose value is null at load time, so both cases look the same.</p>
+  <h4>Three gotchas</h4>
+  <ul>
+    <li><b>Keys are case-sensitive.</b> <code>payload:UserId</code> and <code>payload:userid</code> are different keys.</li>
+    <li><b>A wrong path doesn't error.</b> It returns NULL, so a typo silently gives you an empty column.</li>
+    <li><b>Always cast</b> before you filter or join: <code>WHERE payload:user.country::STRING = 'IN'</code>.</li>
+  </ul>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q7.2</div>
+    <p><code>SELECT payload:User.Country::STRING FROM raw.events</code> runs without an error, but every value is NULL. Why?</p>
+  </div>
 
-  <h4>How Snowflake stores VARIANT</h4>
-  <p>When it writes a micro-partition, Snowflake looks at the paths inside the JSON. Paths that appear often and always hold the same type (say <code>payload:ts</code> is always a string and <code>payload:user.id</code> always a number) are pulled out and stored as hidden columns of their own, with min/max metadata like any other column. That's why a filter on <code>payload:ts</code> can still prune and run at close to normal column speed. Paths that are rare, or have mixed types, stay in a general blob that has to be read and parsed row by row.</p>
+  <h3>Lesson 3: FLATTEN: one row per array element <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Event <code>e1</code> has two items, but in <code>raw.events</code> it's one row. The analyst wants one row <b>per item</b>.</p>
+  <div class="plain"><b>One line</b><code>FLATTEN</code> turns each element of an array into its own row, next to the columns of the row it came from.</div>
+  <pre><code>SELECT e.payload:event_id::STRING AS event_id,
+       i.index                    AS line_no,
+       i.value:sku::STRING        AS sku,
+       i.value:qty::NUMBER        AS qty
+FROM raw.events e,
+     LATERAL FLATTEN(INPUT =&gt; e.payload:items) i;</code></pre>
+  <ol class="steps">
+    <li><code>raw.events e</code>: the table, with the short name <code>e</code>.</li>
+    <li><code>FLATTEN(INPUT =&gt; e.payload:items)</code>: take this row's <code>items</code> array and produce one row per element.</li>
+    <li><code>LATERAL</code>: lets FLATTEN use the current row of <code>e</code>. It runs once for each event.</li>
+    <li><code>i</code>: the short name for FLATTEN's output. <code>i.value</code> is one item, such as <code>{"sku": "A1", "qty": 2}</code>. <code>i.index</code> is its position: 0, 1, …</li>
+    <li><code>i.value:sku</code> reads from <b>one item</b>. <code>e.payload:…</code> reads from the <b>whole event</b>. Mixing them up is the most common mistake.</li>
+  </ol>
+  <h4>What happens to the rows</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Before: one row per event</th><th>After FLATTEN: one row per item</th></tr>
+    <tr><td>e1, items <code>[A1, B7]</code><br>e2, items <code>[ ]</code></td><td>e1, 0, A1<br>e1, 1, B7<br><i>e2 disappears</i></td></tr>
+  </table></div>
+  <ul>
+    <li><b>The grain changes.</b> <code>e1</code> now appears twice. Anything stored once per event (an order total, a shipping fee) is repeated on every item row. Sum it after FLATTEN and you count it twice.</li>
+    <li><b>Empty or missing arrays drop the event.</b> <code>e2</code> had no items, so it produced no rows. Add <code>OUTER =&gt; TRUE</code> to keep it, with NULL item columns:</li>
+  </ul>
+  <pre><code>LATERAL FLATTEN(INPUT =&gt; e.payload:items, OUTER =&gt; TRUE) i</code></pre>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q7.3</div>
+    <p>Each event has a top-level <code>shipping_fee</code> of 5. After flattening an event with three items, you <code>SUM(e.payload:shipping_fee::NUMBER)</code>. What do you get for that event, and what should it be?</p>
+  </div>
+
+  <h3>Lesson 4: Worked example: JSON to a Silver table <span class="tag p1">1 · Must know</span></h3>
+  <p>This is the exercise we solved together in Session 8, kept here as a worked example.</p>
+  <h4>The input</h4>
+  <pre><code>{
+  "event_id": "evt_101",
+  "event_type": "order_placed",
+  "user":  { "user_id": 501, "country": "US" },
+  "order": { "order_id": "ORD_9001", "amount": 149.99, "currency": "USD" },
+  "items": [
+    { "sku": "IPHONE_CASE", "quantity": 2, "price": 24.99 },
+    { "sku": "CHARGER",     "quantity": 1, "price": 100.01 }
+  ]
+}</code></pre>
+  <p>It's stored in <code>bronze.order_events (payload VARIANT, _file STRING, _loaded_at TIMESTAMP_NTZ)</code>. The analytics team wants <b>one row per order item</b>.</p>
+  <h4>Build it in four steps</h4>
+  <ol class="steps">
+    <li><b>Read the table:</b> <code>FROM bronze.order_events e</code>.</li>
+    <li><b>Take the parent fields</b> from <code>e.payload</code>: <code>event_id</code> is at the top level, <code>order_id</code> is inside <code>order</code>, <code>user_id</code> is inside <code>user</code>.</li>
+    <li><b>Flatten <code>items</code>:</b> one row per item, named <code>i</code>.</li>
+    <li><b>Take the item fields</b> from <code>i.value</code>.</li>
+  </ol>
+  <pre><code>SELECT
+    -- parent fields: from the whole event
+    e.payload:event_id::STRING        AS event_id,
+    e.payload:order.order_id::STRING  AS order_id,
+    e.payload:user.user_id::NUMBER    AS user_id,
+    -- item fields: from one item
+    i.value:sku::STRING               AS sku,
+    i.value:quantity::NUMBER          AS quantity,
+    i.value:price::NUMBER(10,2)       AS price
+FROM bronze.order_events e,
+     LATERAL FLATTEN(INPUT =&gt; e.payload:items) i;</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>event_id</th><th>order_id</th><th>user_id</th><th>sku</th><th>quantity</th><th>price</th></tr>
+    <tr><td>evt_101</td><td>ORD_9001</td><td>501</td><td>IPHONE_CASE</td><td>2</td><td>24.99</td></tr>
+    <tr><td>evt_101</td><td>ORD_9001</td><td>501</td><td>CHARGER</td><td>1</td><td>100.01</td></tr>
+  </table></div>
+  <p><b>The grain changed</b>: Bronze has one row per event, Silver has one row per item. The order's <code>amount</code> (149.99) isn't in this table on purpose. Repeated on each item row, it would double when summed. Order-level revenue belongs in a separate one-row-per-order table.</p>
+  <h4>Where this sits in a pipeline</h4>
+  <div class="flowx">
+    <div><b>API</b><span>sends nested JSON</span></div>
+    <div><b>S3</b><span>JSON files land</span></div>
+    <div><b>Bronze</b><span>COPY into <code>payload VARIANT</code>, unchanged</span></div>
+    <div class="g"><b>Silver</b><span>dbt: paths, casts, FLATTEN, checks</span></div>
+    <div><b>Gold</b><span>business tables, dashboards</span></div>
+  </div>
+  <p>Keep the raw payload in Bronze. When the logic changes, you can rebuild Silver from it without reloading anything.</p>
+
+  <h3>Lesson 5: JSON null vs SQL NULL <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Three customer records. You want to count the ones without a coupon:</p>
+  <pre><code>A: {"customer_id": 101, "coupon": "SAVE20"}
+B: {"customer_id": 102, "coupon": null}
+C: {"customer_id": 103}</code></pre>
+  <p>B and C look the same to a person. They aren't the same to Snowflake.</p>
+  <div class="plain"><b>One line</b>A missing key gives SQL NULL. A key whose value is <code>null</code> gives a <i>JSON null</i>, which is a real VARIANT value, not SQL NULL, until you cast it.</div>
+  <div class="table-wrap"><table>
+    <tr><th>Record</th><th><code>payload:coupon</code></th><th><code>… IS NULL</code></th><th><code>…::STRING</code></th><th><code>IS_NULL_VALUE(…)</code></th></tr>
+    <tr><td>A</td><td><code>"SAVE20"</code></td><td>FALSE</td><td>SAVE20</td><td>FALSE</td></tr>
+    <tr><td>B: <code>null</code></td><td>JSON null</td><td><b>FALSE</b></td><td>NULL</td><td>TRUE</td></tr>
+    <tr><td>C: no key</td><td>SQL NULL</td><td>TRUE</td><td>NULL</td><td>NULL</td></tr>
+  </table></div>
+  <p>So <code>WHERE payload:coupon IS NULL</code> finds C but <b>misses B</b>. Two ways to count both:</p>
+  <pre><code>-- 1. Cast first: both B and C become SQL NULL
+WHERE payload:coupon::STRING IS NULL
+
+-- 2. Say it explicitly
+WHERE payload:coupon IS NULL OR IS_NULL_VALUE(payload:coupon)</code></pre>
+  <ol class="steps">
+    <li>Casting turns a JSON null into SQL NULL, so option 1 is the simple choice when B and C mean the same thing to the business.</li>
+    <li>Option 2 is for when you want to see the two cases separately.</li>
+    <li>The file format option <code>STRIP_NULL_VALUES = TRUE</code> drops keys whose value is <code>null</code> at load time, so B is stored like C (Level 2).</li>
+  </ol>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q7.4</div>
+    <p><code>SELECT COUNT(*) FROM raw.customers WHERE payload:phone IS NULL</code> returns 40. The business says 55 customers have no phone. What is the most likely reason, and how do you fix the query?</p>
+  </div>
+
+  <h3>Lesson 6: PARSE_JSON and TRY_PARSE_JSON <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Sometimes JSON arrives as <b>text</b>: a <code>STRING</code> column from a database export or an API log, such as <code>'{"customer_id": 101, "name": "Alex"}'</code>. Path notation only works on a VARIANT, so you have to parse the text first.</p>
+  <div class="plain"><b>One line</b><code>PARSE_JSON</code> turns JSON text into a VARIANT. <code>TRY_PARSE_JSON</code> does the same, but returns NULL instead of failing when the text isn't valid JSON.</div>
+  <pre><code>SELECT PARSE_JSON('{"customer_id": 101, "name": "Alex"}'):customer_id::NUMBER;   -- 101
+
+SELECT raw_json,
+       TRY_PARSE_JSON(raw_json) AS payload
+FROM raw.api_events;</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th><code>raw_json</code></th><th><code>PARSE_JSON</code></th><th><code>TRY_PARSE_JSON</code></th></tr>
+    <tr><td>Valid JSON</td><td>VARIANT</td><td>VARIANT</td></tr>
+    <tr><td><code>{"customer_id": 101, "name": "Alex"</code> (missing <code>}</code>)</td><td><b>Error</b>: the whole query fails</td><td>NULL</td></tr>
+    <tr><td>SQL NULL</td><td>NULL</td><td>NULL</td></tr>
+  </table></div>
+  <p><b>How a data engineer uses it:</b> <code>TRY_PARSE_JSON</code> keeps one bad record from failing the whole job, but the bad record then <b>silently becomes NULL</b>. So also catch them:</p>
+  <pre><code>SELECT raw_json
+FROM raw.api_events
+WHERE raw_json IS NOT NULL
+  AND TRY_PARSE_JSON(raw_json) IS NULL;   -- text exists but isn't valid JSON</code></pre>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q7.5</div>
+    <p>Your Silver model uses <code>TRY_PARSE_JSON</code>. Row counts look fine, but some customers have every field NULL. What would you check?</p>
+  </div>
+
+  <h3>Lesson 7: When the JSON changes shape <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>The problem</h4>
+  <p>Next month the API adds <code>"device_type"</code> and <code>"payment_method"</code>. What has to change?</p>
+  <p><b>With VARIANT in Bronze: nothing in the load.</b> The new keys are just inside <code>payload</code>. You add them to the Silver model when someone needs them. That's what "load first, model later" means. You still need checks for required fields and type changes: VARIANT accepts anything, including mistakes.</p>
+  <h4>Finding new keys: RECURSIVE FLATTEN</h4>
+  <pre><code>SELECT DISTINCT f.path, TYPEOF(f.value) AS type
+FROM raw.events e,
+     LATERAL FLATTEN(INPUT =&gt; e.payload, RECURSIVE =&gt; TRUE) f;</code></pre>
+  <ol class="steps">
+    <li><code>RECURSIVE =&gt; TRUE</code>: walk through every nested object and array, not just one level.</li>
+    <li><code>f.path</code>: where each value sits, such as <code>user.address.city</code> or <code>items[0].sku</code>.</li>
+    <li><code>TYPEOF(f.value)</code>: its type, such as <code>VARCHAR</code>, <code>INTEGER</code> or <code>OBJECT</code>.</li>
+    <li>Compare the result with yesterday's to spot new keys, or keys whose type changed.</li>
+  </ol>
+  <div class="callout warn"><b>Correction.</b> The explanation you shared showed paths in capitals (<code>USER.ADDRESS.CITY</code>). JSON keys are case-sensitive, and FLATTEN keeps them as they are: <code>user.address.city</code>. This only discovers keys: it doesn't build a table with one column per key.</div>
+  <h4>Three features that are easy to mix up</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Feature</th><th>What it does</th><th>For</th></tr>
+    <tr><td>VARIANT column</td><td>Holds the whole record. New keys need no change.</td><td>JSON, especially nested JSON</td></tr>
+    <tr><td><code>ENABLE_SCHEMA_EVOLUTION = TRUE</code> on a table, with COPY using <code>MATCH_BY_COLUMN_NAME</code></td><td>COPY <b>adds real columns</b> to the table when files bring new ones</td><td>Files with named columns: Parquet, Avro, ORC, and CSV or JSON loaded by column name</td></tr>
+    <tr><td><code>INFER_SCHEMA</code> + <code>CREATE TABLE … USING TEMPLATE</code></td><td>Reads the files' column names and types, and <b>creates</b> a table from them once</td><td>A vendor's files whose columns you don't know yet</td></tr>
+  </table></div>
+  <pre><code>CREATE TABLE raw.vendor_data
+USING TEMPLATE (
+  SELECT ARRAY_AGG(OBJECT_CONSTRUCT(*))
+  FROM TABLE(INFER_SCHEMA(LOCATION =&gt; '@vendor_stage', FILE_FORMAT =&gt; 'ff_parquet'))
+);</code></pre>
+  <ol class="steps">
+    <li><code>INFER_SCHEMA</code> reads the files and returns one row per column: name, type, nullable.</li>
+    <li><code>OBJECT_CONSTRUCT(*)</code> turns each row into an object. <code>ARRAY_AGG</code> collects them into one list.</li>
+    <li><code>USING TEMPLATE</code> creates the table from that list. You still decide what it means: Snowflake only reads names and types.</li>
+  </ol>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q7.6</div>
+    <p>You don't need <code>ENABLE_SCHEMA_EVOLUTION</code> when the API adds a new key and you load into a VARIANT column. Why not?</p>
+  </div>
+
+  <h3>Lesson 8: How VARIANT is stored, and handy functions <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>Does Snowflake parse the whole JSON on every query?</h4>
+  <p>Mostly not. When Snowflake writes a micro-partition (<a href="#t2">Topic 2</a>), it looks at the paths in the JSON. Paths that appear often and always have the same type, such as <code>payload:event_ts</code> or <code>payload:user_id</code>, are stored as hidden columns of their own, with min/max metadata. So <code>WHERE payload:user_id::NUMBER = 42</code> can prune micro-partitions like a normal column. Rare paths, or paths whose type changes between records, stay in a general blob that has to be read and parsed.</p>
+  <p><b>What a data engineer does:</b> fields you filter, join or group by all the time (<code>event_ts</code>, <code>user_id</code>) become real typed columns in Silver. Queries are simpler, and pruning is reliable.</p>
+  <h4>Functions you'll meet</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Function</th><th>Does</th><th>Level</th></tr>
+    <tr><td><code>TYPEOF(v)</code></td><td>The type inside a VARIANT: <code>VARCHAR</code>, <code>INTEGER</code>, <code>OBJECT</code>, <code>ARRAY</code>, <code>NULL_VALUE</code>…</td><td><span class="tag p2">2</span></td></tr>
+    <tr><td><code>IS_NULL_VALUE(v)</code></td><td>TRUE for a JSON null (Lesson 5)</td><td><span class="tag p2">2</span></td></tr>
+    <tr><td><code>OBJECT_CONSTRUCT('k', col, …)</code></td><td>Builds a JSON object from columns, for an API export. <b>Keys whose value is NULL are left out</b>; use <code>OBJECT_CONSTRUCT_KEEP_NULL</code> to keep them.</td><td><span class="tag p2">2</span></td></tr>
+    <tr><td><code>ARRAY_AGG(col)</code></td><td>Collects many rows into one array, for example the SKUs of each order</td><td><span class="tag p2">2</span></td></tr>
+    <tr><td>FLATTEN's other columns: <code>key</code>, <code>path</code>, <code>seq</code></td><td>The key name, the full path, and which input row the output came from</td><td><span class="tag p3">3</span></td></tr>
+  </table></div>
+
+  <h3>Your turn: the next Silver table <span class="tag p1">1 · Must know</span></h3>
+  <p>You do this one. Same Bronze table, a new requirement. The answer isn't in the handbook: we'll go through yours together.</p>
+  <pre><code>{
+  "event_id": "evt_205",
+  "user":  { "user_id": 777, "address": { "city": "Pune", "country": "IN" } },
+  "order": { "order_id": "ORD_9100", "coupon": null },
+  "items": [ { "sku": "MOUSE", "quantity": 1, "price": 19.50 } ]
+}
+{
+  "event_id": "evt_206",
+  "user":  { "user_id": 778, "address": { "city": "Delhi", "country": "IN" } },
+  "order": { "order_id": "ORD_9101", "coupon": "SAVE10" },
+  "items": []
+}</code></pre>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E7.6: Order items with city and coupon</div>
+    <p>Write one SELECT on <code>bronze.order_events</code> that returns one row per item with <code>event_id</code>, <code>order_id</code>, <code>user_id</code>, <code>city</code>, <code>coupon</code>, <code>sku</code>, <code>quantity</code> and <code>price</code>. <code>ORD_9101</code> has no items but must still appear (with NULL item columns), and <code>coupon</code> must be SQL NULL when the JSON says <code>null</code>.</p>
+    <details><summary>Hint</summary><p>Three lessons meet here: a path two levels deep (Lesson 2), keeping events with an empty array (Lesson 3), and what a cast does to a JSON null (Lesson 5).</p></details>
+  </div>
 
   <h3>How it's used in real projects</h3>
   <ul>
