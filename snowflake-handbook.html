@@ -205,7 +205,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 5 (18 Dec 2026):</b> You said the object hierarchy and zero-copy cloning were too much at once, and that you need to learn Snowflake from a data engineer's point of view, not every feature. Added three learning levels (above), a priority tag on every topic, and a "What you need as a data engineer" table in Topics 3 and 4. Topic 3 now shows what the hierarchy looks like when you log in, and how warehouses, roles and databases work together. The cloning part of Topic 4 was rewritten step by step, starting from the problem it solves.</li>
     <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then started a quiz on Topic 3 (paused after question 1).</li>
     <li><b>Session 7 (19 Dec 2026):</b> You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way. Topic 5 now opens with three short lessons (what a stage is, the three internal stages, file formats), each with the problem first, line-by-line SQL and a quick check. The detailed stage notes follow under "Going deeper". Then added Lessons 4–11 to Topic 5 (external stages, COPY INTO, validation and ON_ERROR, choosing files, file size, PURGE, failures and reruns), with your questions answered in place: Airflow dates and wide folders, Spark vs Snowflake parallelism, what PURGE deletes, whether COPY commits row by row, connection drops, and why ON_ERROR is needed after validation. Two corrections: a plain VALIDATION_MODE check errors on every row when the table has extra columns, and S3 auto-ingest needs no notification integration. Rewrote Topic 6 as five lessons (why Snowpipe, how it hears about files, how a pipe differs from COPY, running a pipe and where Airflow fits, Snowpipe Streaming). Added exercise E5.6.</li>
-    <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve.</li>
+    <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve.</li> You then asked for Topics 8–12 to be explained the same way. Each now opens with short lessons: Topic 8 (why streams, reading a stream, when the bookmark moves, tasks vs Airflow, stream + task + MERGE), Topic 9 (why dynamic tables, target lag and refreshes, running them, which tool when), Topic 10 (MERGE, the duplicate-source trap, incremental loads and idempotency, SCD Type 1 vs 2, SCD2 in two statements, SCD2 in one MERGE), Topic 11 (reading a profile, a slow query diagnosed, pruning, exploding joins, spilling and queuing, finding slow queries) and Topic 12 (the three caches, result cache, metadata, warehouse cache, the auto-suspend trade-off).
   </ul>
 </section>
 
@@ -2858,12 +2858,16 @@ USING TEMPLATE (
     <tr><td><code>TASK_HISTORY</code> and serverless tasks</td><td><span class="tag p3">3</span></td><td>Look them up when you monitor or tune tasks</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
+  <p><i>(Session 8) You asked for Topics 8–12 to be explained the same way as Topics 5–7: the problem first, one line, small SQL explained line by line, a quick check. This topic is rewritten that way. Nothing from the old notes was dropped: the details are inside the lessons.</i></p>
+
+  <h3>Lesson 1: Why streams exist <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Snowpipe keeps adding orders to <code>raw.orders</code> (Topic 6). Every 5 minutes you want to merge the <b>new and changed</b> orders into a clean <code>core.orders</code> table. How do you find them?</p>
   <ul>
-    <li>A <b>stream</b> records <i>what changed</i> in a table since you last consumed it: inserts, updates and deletes. It doesn't copy the data. It stores an <b>offset</b> (a bookmark in the table's version history), and when you query it Snowflake works out the changed rows between that offset and now.</li>
-    <li>A <b>task</b> runs one SQL statement (or a stored procedure call) on a schedule, or after another task. Chained tasks form a <b>task graph</b> (DAG).</li>
+    <li><b>Reprocess everything?</b> <code>raw.orders</code> has 2 billion rows, and only 50,000 are new. Far too slow and expensive.</li>
+    <li><b>A watermark</b>, <code>WHERE updated_at &gt; last_run_time</code>? It misses deleted rows, and depends on the source always setting <code>updated_at</code> correctly.</li>
   </ul>
-  <p>Together they give you incremental pipelines inside Snowflake, with no external orchestrator.</p>
+  <div class="plain"><b>One line</b>A stream is a bookmark on a table. Querying it shows every row that was inserted, updated or deleted since the bookmark, and the bookmark moves only when you've successfully processed those rows.</div>
   <svg class="diagram" viewBox="0 0 640 130" role="img" aria-label="Raw table feeds a stream; a task every 5 minutes checks the stream and merges into the core table">
     <rect class="layer" x="10" y="35" width="130" height="60" rx="8"/><text x="24" y="61" font-weight="600">raw.orders</text><text x="24" y="81" class="small">Snowpipe inserts</text>
     <rect class="wh" x="180" y="35" width="140" height="60" rx="8"/><text x="194" y="61" font-weight="600">orders_stream</text><text x="194" y="81" class="small">bookmark: "changes since"</text>
@@ -2872,16 +2876,23 @@ USING TEMPLATE (
     <path d="M140 65 H180"/><path d="M320 65 H360"/><path d="M490 65 H530"/>
     <text x="10" y="120" class="small">The bookmark moves forward only when the MERGE commits.</text>
   </svg>
+  <p>It doesn't copy any data. It stores one thing, a position (the <b>offset</b>) in the table's version history, the same history Time Travel uses (<a href="#t4">Topic 4</a>). When you query it, Snowflake works out what changed between that position and now.</p>
+  <p><b>If you know Airflow or Spark:</b> it's like a Kafka consumer offset or a Spark Structured Streaming checkpoint, but on a table, and Snowflake manages it for you.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q8.1</div>
+    <p>Why does a watermark on <code>updated_at</code> miss deleted rows, when a stream doesn't?</p>
+  </div>
 
-  <h3>Why it exists</h3>
-  <p>Reprocessing a whole 2-billion-row table every hour to find the 50,000 new rows wastes time and credits. Watermark columns (<code>updated_at &gt; last_run</code>) miss deletes and depend on the source setting timestamps correctly. Streams give a reliable, transactional "what changed since last time", and tasks run the processing without Airflow.</p>
+  <h3>Lesson 2: Create a stream and read it <span class="tag p1">1 · Must know</span></h3>
+  <pre><code>CREATE STREAM raw.orders_stream ON TABLE raw.orders;
 
-  <h3>How it works</h3>
-  <pre><code>CREATE STREAM raw.orders_stream ON TABLE raw.orders;            -- standard (delta) stream
--- CREATE STREAM … APPEND_ONLY = TRUE;   inserts only: cheaper, ideal for insert-only landing tables
-
-SELECT *, METADATA$ACTION, METADATA$ISUPDATE, METADATA$ROW_ID
-FROM raw.orders_stream;          -- a plain SELECT does NOT move the bookmark</code></pre>
+SELECT *, METADATA$ACTION, METADATA$ISUPDATE
+FROM raw.orders_stream;</code></pre>
+  <ol class="steps">
+    <li><code>CREATE STREAM raw.orders_stream ON TABLE raw.orders</code>: put a bookmark on <code>raw.orders</code>, at its current version. Rows already in the table aren't changes, so a new stream is empty.</li>
+    <li><code>SELECT … FROM raw.orders_stream</code>: returns the changed rows, with the table's own columns.</li>
+    <li><code>METADATA$ACTION</code>: <code>INSERT</code> or <code>DELETE</code>. <code>METADATA$ISUPDATE</code>: TRUE when the row is half of an update.</li>
+  </ol>
+  <h4>How each kind of change shows up</h4>
   <div class="table-wrap"><table>
     <tr><th>Change to the table</th><th>What the standard stream shows</th></tr>
     <tr><td>INSERT</td><td>1 row: <code>ACTION = INSERT</code>, <code>ISUPDATE = FALSE</code></td></tr>
@@ -2889,19 +2900,15 @@ FROM raw.orders_stream;          -- a plain SELECT does NOT move the bookmark</c
     <tr><td>DELETE</td><td>1 row: <code>ACTION = DELETE</code>, <code>ISUPDATE = FALSE</code></td></tr>
     <tr><td>Row inserted then deleted before you consume</td><td>Nothing. Streams show the <b>net</b> change.</td></tr>
   </table></div>
-  <p><b>Consumption:</b> the offset advances only when the stream is read inside a <b>DML statement</b> (INSERT, MERGE, CTAS…) that <b>commits</b>. If the MERGE fails, the changes stay in the stream for the next run.</p>
-  <p><b>Staleness:</b> a stream must be consumed within the table's data retention period. Snowflake extends retention for streams up to <code>MAX_DATA_EXTENSION_TIME_IN_DAYS</code> (default 14). After that the stream goes <b>stale</b> and has to be recreated.</p>
+  <p>An update shows up as two rows: the old version (DELETE) and the new version (INSERT). To get "the latest version of each changed row", keep <code>METADATA$ACTION = 'INSERT'</code>.</p>
+  <p><b>Looking doesn't move the bookmark.</b> A plain SELECT on a stream can run as often as you like and return the same rows.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q8.2</div>
+    <p>An order is inserted at 09:01 and its amount is updated at 09:03. The stream hasn't been consumed since 09:00. How many rows does it show for that order, and with which METADATA$ACTION?</p>
+  </div>
 
-  <h4>What a stream actually stores</h4>
-  <ol class="steps">
-    <li><b>Change tracking is switched on.</b> When the first stream is created on a table, Snowflake adds a few hidden columns that record how each row changed. They take a little storage.</li>
-    <li><b>The stream saves one thing: its offset.</b> That's a position in the table's version history, like "version 412". No rows are copied.</li>
-    <li><b>Reading the stream compares versions.</b> Snowflake looks at what changed between the offset and the current version, works out the net effect per row, and returns it with the <code>METADATA$</code> columns.</li>
-    <li><b>Consuming it moves the offset.</b> When a DML statement that reads the stream commits, the offset jumps to the version that statement saw.</li>
-  </ol>
-
-  <h4>Watching the bookmark move</h4>
-  <p><code>raw.orders</code> already holds 1,000 rows when the stream is created. A task runs every 5 minutes.</p>
+  <h3>Lesson 3: When the bookmark moves <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <div class="plain"><b>One line</b>The offset moves only when a DML statement (INSERT, MERGE, CREATE TABLE AS…) that reads the stream <b>commits</b>. If it fails, the changes stay in the stream for the next run.</div>
+  <p><code>raw.orders</code> holds 1,000 rows when the stream is created. A task runs every 5 minutes:</p>
   <ul class="timeline">
     <li><span class="t">09:00</span><div><span class="pill cold">Empty</span><b>Stream created.</b><p>The offset is set to the table's current version. The 1,000 existing rows aren't changes, so the stream shows nothing. (<code>SHOW_INITIAL_ROWS = TRUE</code> would return them once, if you need a backfill.)</p></div></li>
     <li><span class="t">09:02</span><div><span class="pill wh">Waiting</span><b>Snowpipe inserts 40 orders.</b><p><code>SELECT * FROM raw.orders_stream</code> now returns 40 INSERT rows. Looking doesn't move the offset.</p></div></li>
@@ -2912,17 +2919,65 @@ FROM raw.orders_stream;          -- a plain SELECT does NOT move the bookmark</c
     <li><span class="t">09:20</span><div><span class="pill res">Offset moves</span><b>After the fix, the next run succeeds.</b><p>The 25 rows are merged and the offset moves past them.</p></div></li>
   </ul>
   <p>This is why streams make pipelines safe to retry: the data and the offset move together, in one transaction, or not at all.</p>
-
-  <h4>Kinds of streams</h4>
+  <h4>Two rules that cause real incidents</h4>
+  <ul>
+    <li><b>Staleness.</b> A stream must be read within the table's data retention period. Snowflake extends retention for a stream up to <code>MAX_DATA_EXTENSION_TIME_IN_DAYS</code> (default 14). After that the stream goes <b>stale</b> and must be recreated, and changes from the gap are lost to it.</li>
+    <li><b>One stream per consumer.</b> When one process consumes a stream, its rows are gone for everyone. Two pipelines reading the same changes need a stream each.</li>
+  </ul>
+  <h4>Kinds of streams <span class="tag p2">2</span></h4>
   <div class="table-wrap"><table>
     <tr><th>Type</th><th>Shows</th><th>Use it for</th></tr>
     <tr><td>Standard (delta)</td><td>Net inserts, updates (as DELETE + INSERT pairs) and deletes</td><td>Tables whose rows change: customers, orders with status updates</td></tr>
     <tr><td><code>APPEND_ONLY = TRUE</code></td><td>Inserts only; updates and deletes are ignored</td><td>Insert-only landing tables. Cheaper to work out.</td></tr>
     <tr><td><code>INSERT_ONLY = TRUE</code></td><td>Rows from newly added files</td><td>External tables (<a href="#t18">Topic 18</a>)</td></tr>
   </table></div>
-  <p>Streams can also be created on views, on dynamic tables, and on a stage's directory table (to react to new files). To look at changes without creating a stream, <code>SELECT … FROM t CHANGES(INFORMATION =&gt; DEFAULT) AT(TIMESTAMP =&gt; …)</code> reads them for any window within retention, as long as change tracking is on for the table.</p>
+  <p>Streams also work on views, dynamic tables and a stage's directory table (to react to new files): Level 3. To look at changes without a stream, <code>SELECT … FROM t CHANGES(INFORMATION =&gt; DEFAULT) AT(TIMESTAMP =&gt; …)</code> reads them for any window within retention, if change tracking is on: Level 3.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q8.3</div>
+    <p>A teammate runs <code>SELECT COUNT(*) FROM raw.orders_stream</code> to check the backlog, then the task's MERGE fails. Is anything lost? What happens on the next run?</p>
+  </div>
 
+  <h3>Lesson 4: Tasks: scheduled SQL inside Snowflake <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>The stream knows <i>what</i> changed. Something has to <i>run</i> the MERGE every 5 minutes. That could be Airflow, but for a simple "every 5 minutes, merge what's new" job, Snowflake can schedule it itself.</p>
+  <div class="plain"><b>One line</b>A task runs one SQL statement (or a stored procedure call) on a schedule, or after another task finishes.</div>
+  <pre><code>CREATE TASK etl.merge_orders
+  WAREHOUSE = transform_wh
+  SCHEDULE  = '5 MINUTE'
+  WHEN SYSTEM$STREAM_HAS_DATA('raw.orders_stream')
+AS
+  INSERT INTO core.orders_log SELECT * FROM raw.orders_stream;
 
+ALTER TASK etl.merge_orders RESUME;</code></pre>
+  <ol class="steps">
+    <li><code>CREATE TASK etl.merge_orders</code>: a task object in the <code>etl</code> schema.</li>
+    <li><code>WAREHOUSE</code>: the compute that runs the SQL. Leave it out and the task is <b>serverless</b>: Snowflake picks the size and bills it as serverless compute.</li>
+    <li><code>SCHEDULE</code>: <code>'5 MINUTE'</code>, or a cron such as <code>'USING CRON 0 2 * * * UTC'</code> (2 AM every day).</li>
+    <li><code>WHEN SYSTEM$STREAM_HAS_DATA(…)</code>: checked before the task runs, without starting a warehouse. If the stream is empty, the run is skipped and costs nothing.</li>
+    <li><code>AS …</code>: the SQL to run. Because it reads the stream inside an INSERT, a successful run moves the bookmark.</li>
+    <li><code>RESUME</code>: <b>tasks are created suspended</b>. Until you resume it, nothing runs. This catches everyone once.</li>
+  </ol>
+  <h4>Testing and checking a task</h4>
+  <pre><code>EXECUTE TASK etl.merge_orders;     -- run it once, now
+
+SELECT name, state, error_message, scheduled_time
+FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY())
+ORDER BY scheduled_time DESC;</code></pre>
+  <p><code>TASK_HISTORY</code> shows each run's state (SUCCEEDED, FAILED, SKIPPED…) and its error. It's where you look first when a task "isn't working".</p>
+  <h4>Tasks or Airflow?</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Snowflake tasks</th><th>Airflow</th></tr>
+    <tr><td>Runs</td><td>SQL inside Snowflake</td><td>Anything: Python, APIs, Spark, Snowflake</td></tr>
+    <tr><td>Extra infrastructure</td><td>None</td><td>An Airflow deployment</td></tr>
+    <tr><td>Can wait for a stream cheaply</td><td>Yes (<code>WHEN SYSTEM$STREAM_HAS_DATA</code>)</td><td>Needs a sensor or query</td></tr>
+    <tr><td>Good for</td><td>Frequent in-Snowflake steps (merge every 5 minutes)</td><td>Pipelines across many systems, with retries, alerts and a UI</td></tr>
+  </table></div>
+  <p>Many teams use both: Airflow for the cross-system daily pipeline, tasks for small frequent jobs inside Snowflake.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q8.4</div>
+    <p>You created a task an hour ago with <code>SCHEDULE = '5 MINUTE'</code>, and <code>TASK_HISTORY</code> is empty. What's the most likely reason?</p>
+  </div>
+
+  <h3>Lesson 5: The full pipeline: stream + task + MERGE, and task graphs <span class="tag p1">1 · Must know</span></h3>
+  <p>Now the real version: a task that merges the stream into <code>core.orders</code>, and a second task that runs after it.</p>
   <pre><code>CREATE TASK etl.merge_orders
   WAREHOUSE = transform_wh          -- omit to make it a serverless task
   SCHEDULE  = '5 MINUTE'            -- or 'USING CRON 0 2 * * * UTC'
@@ -2960,18 +3015,21 @@ FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</cod
     <li><b><code>AFTER etl.merge_orders</code>.</b> Makes a child task, which runs when its parent finishes successfully. A task can have several parents and waits for all of them.</li>
     <li><b>Resume.</b> Tasks are created suspended. <code>SYSTEM$TASK_DEPENDENTS_ENABLE</code> resumes a root task and all its children in one go.</li>
   </ol>
-  <p>Three more behaviours that come up in interviews:</p>
+  <p>A <b>task graph</b> is a chain of tasks: one root task with the schedule, and children linked with <code>AFTER</code>. It's like a small Airflow DAG that lives inside Snowflake.</p>
+  <h4>Three behaviours that come up in interviews <span class="tag p2">2</span></h4>
   <ul>
     <li><b>One run at a time.</b> By default a graph doesn't start a new run while the previous one is still going, so a slow run delays the next one instead of overlapping with it.</li>
     <li><b>Whose permissions?</b> A task runs with the privileges of the role that owns it, not of whoever created or resumed it.</li>
     <li><b>Repeated failures.</b> <code>SUSPEND_TASK_AFTER_NUM_FAILURES</code> suspends a task after that many failed runs in a row, so a broken task doesn't fail every 5 minutes forever.</li>
   </ul>
-
+  <h4>Other kinds of tasks <span class="tag p3">3</span></h4>
   <ul>
-    <li><b>Serverless tasks</b>: leave out <code>WAREHOUSE</code> and Snowflake sizes the compute. Good for small, frequent jobs.</li>
-    <li><b>Triggered tasks</b>: leave out <code>SCHEDULE</code> and keep <code>WHEN SYSTEM$STREAM_HAS_DATA(…)</code>. The task runs when the stream has new data.</li>
-    <li>A <b>finalizer task</b> on the root task runs at the end of every graph run, success or failure. Use it for cleanup or notifications.</li>
+    <li><b>Triggered tasks</b>: leave out <code>SCHEDULE</code> and keep <code>WHEN SYSTEM$STREAM_HAS_DATA(…)</code>. The task runs when the stream gets new data.</li>
+    <li>A <b>finalizer task</b> on the root runs at the end of every graph run, success or failure. Use it for cleanup or notifications.</li>
   </ul>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q8.5</div>
+    <p>In the graph above, <code>etl.merge_orders</code> fails at 10:05. Does <code>etl.build_daily_sales</code> run? What's in the stream at 10:10?</p>
+  </div>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -3069,37 +3127,32 @@ FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</cod
     <tr><td>Refresh history and monitoring</td><td><span class="tag p3">3</span></td><td>Look it up when a refresh fails or is slow</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
-  <p>A <b>dynamic table</b> is a table defined by a <code>SELECT</code> query plus a <b>target lag</b>, meaning how stale it's allowed to get. Snowflake keeps it refreshed automatically, incrementally where it can. You declare <i>what</i> the result should be, not <i>how</i> to update it.</p>
+  <p><i>(Session 8) You asked for Topics 8–12 to be explained the same way as Topics 5–7: the problem first, one line, small SQL explained line by line, a quick check. This topic is rewritten that way. Nothing from the old notes was dropped: the details are inside the lessons.</i></p>
 
-  <h3>Why it exists</h3>
-  <p>Streams and tasks work, but you write all the plumbing yourself: MERGE logic, offsets, schedules, dependency order. For the common case of "keep this transformed table about 15 minutes fresh", dynamic tables replace the plumbing with one statement, and Snowflake works out the refresh order across a chain of them.</p>
-
-  <h3>How it works</h3>
-  <pre><code>CREATE OR REPLACE DYNAMIC TABLE core.orders_enriched
-  TARGET_LAG   = DOWNSTREAM          -- refresh only as often as tables that depend on it need
-  WAREHOUSE    = transform_wh
-  REFRESH_MODE = AUTO                -- INCREMENTAL if the query allows, else FULL
-AS
-SELECT o.order_id, o.order_ts, o.amount, c.customer_name, c.segment
-FROM raw.orders o
-JOIN raw.customers c ON c.customer_id = o.customer_id;
-
-CREATE OR REPLACE DYNAMIC TABLE mart.daily_sales
+  <h3>Lesson 1: Why dynamic tables exist <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>In Topic 8 you built "keep <code>core.orders</code> up to date" by hand: a stream, a task, a schedule, a MERGE with dedup logic, and <code>AFTER</code> links for the next table. That's a lot of plumbing for "this table should equal this SELECT, give or take 15 minutes".</p>
+  <div class="plain"><b>One line</b>A dynamic table is a SELECT that Snowflake keeps refreshed for you. You say what the result should be and how stale it may get (the <b>target lag</b>). Snowflake works out when and how to update it.</div>
+  <pre><code>CREATE DYNAMIC TABLE mart.daily_sales
   TARGET_LAG = '15 minutes'
   WAREHOUSE  = transform_wh
 AS
-SELECT DATE(order_ts) AS order_date, segment, SUM(amount) AS revenue
-FROM core.orders_enriched
-GROUP BY 1, 2;
+SELECT DATE(order_ts) AS order_date, SUM(amount) AS revenue
+FROM core.orders
+GROUP BY 1;</code></pre>
+  <ol class="steps">
+    <li><code>CREATE DYNAMIC TABLE mart.daily_sales</code>: create it like a table.</li>
+    <li><code>TARGET_LAG = '15 minutes'</code>: it may be at most about 15 minutes behind <code>core.orders</code>.</li>
+    <li><code>WAREHOUSE</code>: the warehouse that does the refreshes.</li>
+    <li><code>AS SELECT …</code>: the definition. No MERGE, no stream, no schedule: that's the point.</li>
+  </ol>
+  <p>Compare it with Topic 8: a stream plus a task is <b>imperative</b> (you write <i>how</i> to update). A dynamic table is <b>declarative</b> (you write <i>what</i> the result is). It's the same idea as a dbt model, but Snowflake keeps it fresh without dbt running.</p>
+  <p>You can query, clone and Time Travel a dynamic table, and put a stream on it. You <b>can't</b> INSERT into it or UPDATE it: its contents always come from the SELECT.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.1</div>
+    <p>Your manager says: "Just make it a dynamic table, then we don't need the task." What does the dynamic table replace from the Topic 8 pipeline, and what does it still need?</p>
+  </div>
 
-SHOW DYNAMIC TABLES;      -- check refresh_mode and refresh_mode_reason (why it's FULL)
-SELECT * FROM TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY())
-ORDER BY refresh_start_time DESC;
-ALTER DYNAMIC TABLE mart.daily_sales REFRESH;    -- manual refresh
-ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
-
-  <h4>What happens on a refresh</h4>
+  <h3>Lesson 2: Target lag and what a refresh does <span class="tag p1">1 · Must know</span></h3>
   <ol class="steps">
     <li><b>Snowflake tracks the sources.</b> Creating a dynamic table turns on change tracking for the tables it reads: the same mechanism streams use.</li>
     <li><b>It schedules refreshes to meet the target lag.</b> Lag is the most the table may fall behind its sources. To keep a 15-minute lag, Snowflake has to refresh more often than every 15 minutes, because each refresh takes time.</li>
@@ -3108,9 +3161,45 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
     <li><b>Full refresh</b> runs the whole query again and replaces the contents. Snowflake uses this when the query contains something it can't maintain incrementally.</li>
     <li><b>Chains stay consistent.</b> In <code>orders_enriched → daily_sales</code>, Snowflake refreshes them in order and from the same point in time, so <code>daily_sales</code> never mixes old and new versions of <code>orders_enriched</code>.</li>
   </ol>
-  <p><code>TARGET_LAG = DOWNSTREAM</code> means "no schedule of my own: refresh whenever a table that reads from me needs to." It suits middle layers that nobody queries directly. A dynamic table set to <code>DOWNSTREAM</code> with nothing downstream of it doesn't refresh on any schedule.</p>
-  <p>When you create one, Snowflake fills it straight away by default (<code>INITIALIZE = ON_CREATE</code>), which can take a while on big sources. You can't INSERT into it or UPDATE it, but you can query it, clone it, use Time Travel on it and put a stream on it.</p>
+  <h4>Incremental or full?</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Refresh</th><th>What it does</th><th>When</th></tr>
+    <tr><td>Incremental</td><td>Reads only the changed source rows and applies their effect</td><td>The query uses supported operations (most joins, filters, GROUP BY…)</td></tr>
+    <tr><td>Full</td><td>Runs the whole query again and replaces the contents</td><td>The query uses something that can't be maintained incrementally</td></tr>
+  </table></div>
+  <p><code>REFRESH_MODE = AUTO</code> (the default) picks incremental when it can. <code>SHOW DYNAMIC TABLES</code> tells you which one it chose, and <code>refresh_mode_reason</code> says why it's full. A full refresh on a big table every few minutes is expensive, so check this.</p>
+  <h4>Chains, and <code>DOWNSTREAM</code></h4>
+  <pre><code>CREATE DYNAMIC TABLE core.orders_enriched
+  TARGET_LAG = DOWNSTREAM
+  WAREHOUSE  = transform_wh
+AS
+SELECT o.order_id, o.order_ts, o.amount, c.segment
+FROM raw.orders o JOIN raw.customers c ON c.customer_id = o.customer_id;</code></pre>
+  <ol class="steps">
+    <li><code>TARGET_LAG = DOWNSTREAM</code>: "no schedule of my own. Refresh when a table that reads from me needs it."</li>
+    <li>If <code>mart.daily_sales</code> read from <code>core.orders_enriched</code>, Snowflake would refresh <code>orders_enriched</code> first, then <code>daily_sales</code>, from the same point in time. You never write the order yourself.</li>
+    <li>Careful: a <code>DOWNSTREAM</code> table with nothing reading from it never refreshes on its own.</li>
+  </ol>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.2</div>
+    <p>A dynamic table with a 5-minute lag on a 3-billion-row table costs far more than expected. What's the first thing you check?</p>
+  </div>
 
+  <h3>Lesson 3: Running and checking dynamic tables <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <pre><code>SHOW DYNAMIC TABLES;
+
+SELECT * FROM TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY())
+ORDER BY refresh_start_time DESC;
+
+ALTER DYNAMIC TABLE mart.daily_sales REFRESH;
+ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;</code></pre>
+  <ol class="steps">
+    <li><code>SHOW DYNAMIC TABLES</code>: target lag, refresh mode and why, and whether it's running or suspended.</li>
+    <li><code>DYNAMIC_TABLE_REFRESH_HISTORY</code>: each refresh, how long it took, and errors.</li>
+    <li><code>REFRESH</code>: refresh now. <code>SUSPEND</code>: stop refreshing (<code>RESUME</code> starts it again).</li>
+  </ol>
+  <p>When you create one, Snowflake fills it straight away by default (<code>INITIALIZE = ON_CREATE</code>), which can take a while on big sources.</p>
+
+  <h3>Lesson 4: Which tool when? <span class="tag p1">1 · Must know · very common in interviews</span></h3>
   <div class="table-wrap"><table>
     <tr><th></th><th>Streams + Tasks</th><th>Dynamic Tables</th><th>Materialized Views</th><th>dbt incremental model</th></tr>
     <tr><td>Style</td><td>Imperative: you write the MERGE</td><td>Declarative SELECT</td><td>Declarative SELECT</td><td>SELECT plus an incremental strategy</td></tr>
@@ -3119,6 +3208,15 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
     <tr><td>Compute</td><td>Warehouse or serverless</td><td>Your warehouse</td><td>Serverless</td><td>Your warehouse</td></tr>
     <tr><td>Custom logic (SCD2, deletes, procedures)</td><td>Full control</td><td>Limited</td><td>No</td><td>Full control</td></tr>
   </table></div>
+  <ul>
+    <li><b>Dynamic table</b>: the result can be written as one SELECT, and "fresh within N minutes" is good enough.</li>
+    <li><b>Stream + task</b>: you need custom logic: SCD Type 2 (<a href="#t10">Topic 10</a>), handling deletes your own way, calling procedures, or exactly-once processing of each change.</li>
+    <li><b>dbt incremental model</b>: the team already builds everything in dbt and runs it on a schedule (<a href="#t20">Topic 20</a>).</li>
+    <li><b>Materialized view</b>: speeding up queries on one table (<a href="#t14">Topic 14</a>), not building pipelines.</li>
+  </ul>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.3</div>
+    <p>You need an SCD Type 2 customer history that closes the old row and inserts a new one on every change. Dynamic table, or stream + task? Why?</p>
+  </div>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -3206,18 +3304,63 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;    -- stop refreshing</code></pre>
     <tr><td>dbt snapshots</td><td><span class="tag p2">2</span></td><td>Know they build SCD Type 2 for you (<a href="#t20">Topic 20</a>)</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
+  <p><i>(Session 8) You asked for Topics 8–12 to be explained the same way as Topics 5–7: the problem first, one line, small SQL explained line by line, a quick check. This topic is rewritten that way. Nothing from the old notes was dropped: the details are inside the lessons.</i></p>
+
+  <h3>Lesson 1: MERGE: insert the new, update the changed <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>The problem</h4>
+  <p>Every night <code>stg.customers</code> gets yesterday's customer records from the app. Some customers are new. Some already exist but moved city. You want <code>core.customers</code> to have one up-to-date row per customer.</p>
   <ul>
-    <li><b><code>MERGE</code></b>: one statement that compares a source to a target and decides per row whether to <b>update</b>, <b>insert</b> or <b>delete</b> (an upsert).</li>
-    <li><b>Incremental load</b>: process only new or changed data instead of rebuilding the whole table.</li>
-    <li><b>Slowly Changing Dimensions (SCD)</b>: how a dimension handles attribute changes. <b>Type 1</b> overwrites (no history). <b>Type 2</b> keeps every version with validity dates.</li>
+    <li>Plain <code>INSERT</code>? Existing customers get a second row.</li>
+    <li>Delete everything and reload? Fine for 10,000 rows, not for 500 million.</li>
   </ul>
+  <div class="plain"><b>One line</b><code>MERGE</code> compares a source with a target on a key and, row by row, updates the ones that exist and inserts the ones that don't. This is called an <b>upsert</b>.</div>
+  <pre><code>MERGE INTO core.customers t
+USING stg.customers s
+ON t.customer_id = s.customer_id
+WHEN MATCHED THEN
+  UPDATE SET t.city = s.city, t.segment = s.segment
+WHEN NOT MATCHED THEN
+  INSERT (customer_id, city, segment)
+  VALUES (s.customer_id, s.city, s.segment);</code></pre>
+  <ol class="steps">
+    <li><code>MERGE INTO core.customers t</code>: the <b>target</b>, the table being changed, named <code>t</code>.</li>
+    <li><code>USING stg.customers s</code>: the <b>source</b>, today's records, named <code>s</code>. It can also be a subquery or a stream.</li>
+    <li><code>ON t.customer_id = s.customer_id</code>: how to tell that two rows are the same customer.</li>
+    <li><code>WHEN MATCHED THEN UPDATE</code>: the customer already exists, so overwrite city and segment.</li>
+    <li><code>WHEN NOT MATCHED THEN INSERT</code>: a new customer, so add a row.</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <tr><th>Source row</th><th>In target?</th><th>Result</th></tr>
+    <tr><td>customer 7, Bengaluru</td><td>Yes (Pune)</td><td>Updated to Bengaluru</td></tr>
+    <tr><td>customer 9, Kochi</td><td>No</td><td>Inserted</td></tr>
+  </table></div>
+  <h4>What Snowflake does when it runs a MERGE <span class="tag p2">2</span></h4>
+  <ol class="steps">
+    <li><b>Join.</b> The source is joined to the target on the <code>ON</code> condition. This is a real join, so the target is scanned. On a big target, an extra condition that lets it prune (for example <code>AND t.order_date &gt;= '2026-11-01'</code> when changes only touch recent orders) can cut the cost a lot.</li>
+    <li><b>Pick a clause for each row.</b> Each source row is MATCHED or NOT MATCHED. The <code>WHEN</code> clauses are checked from top to bottom and the first one that applies wins, which is why the delete clause comes before the plain update.</li>
+    <li><b>Rewrite micro-partitions.</b> Micro-partitions are immutable (<a href="#t2">Topic 2</a>), so changing one row rewrites the whole micro-partition it lives in. 10,000 updates spread across 5,000 micro-partitions rewrite 5,000 files; the same updates packed into 20 micro-partitions rewrite 20.</li>
+    <li><b>Commit.</b> All the inserts, updates and deletes become visible together. The replaced micro-partitions move into Time Travel (<a href="#t4">Topic 4</a>).</li>
+  </ol>
+  <p>There's no index lookup and no unique-key check. Snowflake doesn't enforce primary keys (<a href="#t3">Topic 3</a>), so preventing duplicates is up to your MERGE key and your deduplication (Lesson 2).</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.1</div>
+    <p>You run the MERGE above twice in a row with the same <code>stg.customers</code>. What changes on the second run?</p>
+  </div>
 
-  <h3>Why it exists</h3>
-  <p>Full rebuilds stop scaling at billions of rows, and the business often needs <i>history</i>. "What segment was this customer in <b>when</b> they placed that order?" can only be answered if old versions are kept. That's SCD2.</p>
-
-  <h3>How it works</h3>
-  <h4>MERGE and the duplicate-source trap</h4>
+  <h3>Lesson 2: The duplicate-source trap, and deletes <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>The problem</h4>
+  <p>Customer 7 changed city twice yesterday, so <code>stg.customers</code> has <b>two</b> rows for customer 7. Both match the same target row. Which one should win? Snowflake can't know, so the MERGE fails with <b>"Duplicate row detected during DML action"</b>.</p>
+  <div class="plain"><b>One line</b>Make the source one row per key before the MERGE, keeping the latest version with <code>QUALIFY ROW_NUMBER()</code>.</div>
+  <pre><code>SELECT *
+FROM stg.customers
+QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1;</code></pre>
+  <ol class="steps">
+    <li><code>PARTITION BY customer_id</code>: number the rows separately for each customer.</li>
+    <li><code>ORDER BY updated_at DESC</code>: the newest row gets number 1.</li>
+    <li><code>QUALIFY … = 1</code>: keep only number 1. <code>QUALIFY</code> filters on a window function, the way <code>HAVING</code> filters on an aggregate.</li>
+  </ol>
+  <p>Fix it by deduplicating the source, never by switching the error off: the error is protecting you from a random result.</p>
+  <h4>The full version: dedupe, plus deletes</h4>
+  <p>The source also has an <code>is_deleted</code> flag for customers who closed their account:</p>
   <pre><code>MERGE INTO core.customers t
 USING (
   SELECT * FROM stg.customers
@@ -3228,18 +3371,20 @@ WHEN MATCHED AND s.is_deleted THEN DELETE
 WHEN MATCHED THEN UPDATE SET t.city = s.city, t.segment = s.segment, t.updated_at = s.updated_at
 WHEN NOT MATCHED AND NOT s.is_deleted THEN
   INSERT (customer_id, city, segment, updated_at) VALUES (s.customer_id, s.city, s.segment, s.updated_at);</code></pre>
-  <p>If two source rows match the same target row, Snowflake raises a <b>"Duplicate row detected during DML action"</b> error because the result would be non-deterministic. Fix it by <b>deduplicating the source</b>, not by turning the check off.</p>
-  <p>How Snowflake runs this MERGE:</p>
   <ol class="steps">
-    <li><b>Join.</b> The source is joined to the target on the <code>ON</code> condition. This is a real join, so the target is scanned. On a big target, an extra condition that lets it prune (for example <code>AND t.order_date &gt;= '2026-11-01'</code> when changes only touch recent orders) can cut the cost a lot.</li>
-    <li><b>Pick a clause for each row.</b> Each source row is MATCHED or NOT MATCHED. The <code>WHEN</code> clauses are checked from top to bottom and the first one that applies wins, which is why the delete clause comes before the plain update.</li>
-    <li><b>Rewrite micro-partitions.</b> Micro-partitions are immutable (<a href="#t2">Topic 2</a>), so changing one row rewrites the whole micro-partition it lives in. 10,000 updates spread across 5,000 micro-partitions rewrite 5,000 files; the same updates packed into 20 micro-partitions rewrite 20.</li>
-    <li><b>Commit.</b> All the inserts, updates and deletes become visible together. The replaced micro-partitions move into Time Travel (<a href="#t4">Topic 4</a>).</li>
+    <li>The <code>USING ( … QUALIFY … )</code> subquery is the dedupe from above.</li>
+    <li><code>WHEN MATCHED AND s.is_deleted THEN DELETE</code>: an existing customer marked deleted is removed.</li>
+    <li><code>WHEN</code> clauses are checked top to bottom and the first match wins. That's why the delete clause comes before the plain update.</li>
+    <li><code>WHEN NOT MATCHED AND NOT s.is_deleted</code>: don't insert a customer who's new <i>and</i> already deleted.</li>
   </ol>
-  <p>Notice what's <i>not</i> in that list: no index lookup and no unique-key check. Snowflake doesn't enforce primary keys (<a href="#t3">Topic 3</a>), so preventing duplicates is the job of your MERGE key and your deduplication.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.2</div>
+    <p>Your MERGE source is a stream (Topic 8). Why can it contain two rows for the same order, and which filter from Topic 8 plus which line from this lesson fix it?</p>
+  </div>
 
-
-  <h4>Incremental strategies</h4>
+  <h3>Lesson 3: Incremental loads and idempotency <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Rebuilding <code>core.orders</code> from scratch every hour stops working at billions of rows. You want to process only what's new or changed: an <b>incremental load</b>. And because jobs get retried (Topic 5, Lesson 11), every load must be safe to run twice.</p>
+  <h4>Four ways to load incrementally</h4>
   <div class="table-wrap"><table>
     <tr><th>Strategy</th><th>How</th><th>Good for</th><th>Watch out</th></tr>
     <tr><td>Append with watermark</td><td><code>WHERE _loaded_at &gt; (SELECT MAX(_loaded_at) FROM target)</code></td><td>Immutable events</td><td>Use <b>load</b> time, not event time, or late events are missed</td></tr>
@@ -3247,9 +3392,9 @@ WHEN NOT MATCHED AND NOT s.is_deleted THEN
     <tr><td>Delete + insert window</td><td>Delete the last N days, reinsert from the source</td><td>Late-arriving facts, simple and idempotent</td><td>Choose N to cover lateness</td></tr>
     <tr><td>Stream-based CDC</td><td>Process the stream's delta</td><td>Inside Snowflake, includes deletes</td><td>One stream per consumer</td></tr>
   </table></div>
-
+  <p><b>Late events:</b> an order made at 23:58 may arrive at 00:20. If the watermark is on the order time, the 00:00 run already moved past 23:58 and that order is never picked up. A watermark on the <b>load</b> time (<code>_loaded_at</code>, from Topic 5) doesn't have this problem.</p>
   <h4>Idempotency: safe to run twice</h4>
-  <p>A load is <b>idempotent</b> when running it again with the same input leaves the target exactly as one run would. Jobs get retried after timeouts, backfills overlap with normal runs, and someone always presses "run" twice, so this matters more than speed.</p>
+  <div class="plain"><b>One line</b>A load is idempotent when running it twice with the same input leaves the table exactly as running it once would.</div>
   <div class="table-wrap"><table>
     <tr><th>Pattern</th><th>Idempotent?</th><th>Why</th></tr>
     <tr><td><code>INSERT INTO target SELECT * FROM batch</code></td><td>No</td><td>A second run inserts every row again.</td></tr>
@@ -3257,15 +3402,67 @@ WHEN NOT MATCHED AND NOT s.is_deleted THEN
     <tr><td>Delete the window, then insert it (in one transaction)</td><td>Yes</td><td>The second run deletes what the first inserted and inserts it again.</td></tr>
     <tr><td>COPY from a stage</td><td>Yes, within 64 days</td><td>Load metadata skips files already loaded (<a href="#t5">Topic 5</a>).</td></tr>
   </table></div>
+  <p>Jobs get retried after timeouts, backfills overlap with normal runs, and someone always presses "run" twice. In interviews, "how do you make it idempotent?" is as common as "how do you make it fast?"</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.3</div>
+    <p>An Airflow task runs <code>INSERT INTO core.orders SELECT * FROM stg.orders_today</code>. It times out, Airflow retries, and the retry succeeds. What may have happened, and how would you rewrite it?</p>
+  </div>
 
-  <h4>SCD Type 2</h4>
-  <p>Customer 7 moves from Pune to Bengaluru on 1 Dec:</p>
+  <h3>Lesson 4: Slowly changing dimensions: Type 1 vs Type 2 <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>The problem</h4>
+  <p>Customer 7 lived in Pune until 1 December, then moved to Bengaluru. Finance asks: "How much revenue came from Pune customers in November?" If the MERGE in Lesson 1 already overwrote Pune with Bengaluru, November's orders now look like Bengaluru orders. The history is gone.</p>
+  <div class="plain"><b>One line</b>Type 1 overwrites the old value (no history). Type 2 keeps every version as its own row, with the dates it was valid.</div>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>SCD Type 1</th><th>SCD Type 2</th></tr>
+    <tr><td>What a change does</td><td>Overwrites the row</td><td>Closes the old row, inserts a new one</td></tr>
+    <tr><td>Rows per customer</td><td>One</td><td>One per version</td></tr>
+    <tr><td>Can answer "what was true then?"</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Use for</td><td>Typo fixes, fields where history doesn't matter</td><td>Region, segment, plan: anything reports group by over time</td></tr>
+  </table></div>
+  <p>Customer 7 in a Type 2 table:</p>
   <div class="table-wrap"><table>
     <tr><th>customer_sk</th><th>customer_id</th><th>city</th><th>valid_from</th><th>valid_to</th><th>is_current</th></tr>
     <tr><td>101</td><td>7</td><td>Pune</td><td>2024-03-10</td><td>2026-12-01</td><td>FALSE</td></tr>
     <tr><td>245</td><td>7</td><td>Bengaluru</td><td>2026-12-01</td><td>NULL</td><td>TRUE</td></tr>
   </table></div>
-  <p>One change needs two actions: <b>close</b> the old row and <b>insert</b> the new one. A single MERGE can't both update and insert for the same matched key, so the classic trick feeds each changed row in <b>twice</b>:</p>
+  <ol class="steps">
+    <li><code>customer_sk</code>: a <b>surrogate key</b>, unique per version. <code>customer_id</code> repeats, so it can't be the key any more.</li>
+    <li><code>valid_from</code> / <code>valid_to</code>: when that version was true. The current row has <code>valid_to</code> NULL (some teams use 9999-12-31).</li>
+    <li><code>is_current</code>: a shortcut flag for the current version.</li>
+  </ol>
+  <p>A November order joins to the version that was valid on its date: <code>o.order_ts &gt;= d.valid_from AND (o.order_ts &lt; d.valid_to OR d.valid_to IS NULL)</code>.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.4</div>
+    <p>Is a customer's email address better as Type 1 or Type 2? And their subscription plan? One reason each.</p>
+  </div>
+
+  <h3>Lesson 5: SCD Type 2 in two statements <span class="tag p1">1 · Must know</span></h3>
+  <p>One change needs two actions: <b>close</b> the old row and <b>insert</b> the new one. The easiest way to write it is two statements in one transaction. Assume <code>stg.customer</code> is already deduplicated (Lesson 2) and has a <code>row_hash</code>, for example <code>MD5(CONCAT_WS('|', city, segment))</code>: one value that changes when any tracked column changes.</p>
+  <pre><code>BEGIN;
+-- 1. close the current rows that changed (stg.customer must have one row per customer)
+UPDATE dim.customer d
+SET valid_to = s.updated_at, is_current = FALSE
+FROM stg.customer s
+WHERE d.customer_id = s.customer_id AND d.is_current AND d.row_hash &lt;&gt; s.row_hash;
+
+-- 2. add a current row for every customer that now has none: brand new, or just closed
+INSERT INTO dim.customer (customer_id, city, segment, row_hash, valid_from, valid_to, is_current)
+SELECT s.customer_id, s.city, s.segment, s.row_hash, s.updated_at, NULL, TRUE
+FROM stg.customer s
+LEFT JOIN dim.customer d ON d.customer_id = s.customer_id AND d.is_current
+WHERE d.customer_id IS NULL;
+COMMIT;</code></pre>
+  <ol class="steps">
+    <li><code>BEGIN</code> … <code>COMMIT</code>: both statements succeed together or not at all, so a reader never sees a customer with no current row.</li>
+    <li><b>Statement 1, the UPDATE:</b> find current rows (<code>d.is_current</code>) whose hash differs from today's (<code>d.row_hash &lt;&gt; s.row_hash</code>). Set <code>valid_to</code> and mark them not current.</li>
+    <li><b>Statement 2, the INSERT:</b> the <code>LEFT JOIN … WHERE d.customer_id IS NULL</code> finds customers with <b>no current row</b>. That's brand-new customers, plus the ones statement 1 just closed. Each gets a new current row.</li>
+    <li>Unchanged customers: same hash, so statement 1 skips them. They still have a current row, so statement 2 skips them too.</li>
+  </ol>
+  <p><b>Why the hash?</b> Comparing one hash column is simpler than <code>d.city &lt;&gt; s.city OR d.segment &lt;&gt; s.segment OR …</code>, and it doesn't trip over NULLs (<code>NULL &lt;&gt; 'x'</code> isn't TRUE).</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.5</div>
+    <p>Run Lesson 5's two statements twice in a row with the same staging data. What does the second run do? Is it idempotent?</p>
+  </div>
+
+  <h3>Lesson 6: SCD Type 2 in one MERGE <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <p>Interviewers sometimes ask for it as a single MERGE. The problem: one MERGE can't both update <i>and</i> insert for the same matched row. The trick is to feed each changed customer in <b>twice</b>: once with its real key (to close the old row) and once with a NULL key (which never matches, so it's always inserted).</p>
   <pre><code>MERGE INTO dim.customer t
 USING (
   -- copy 1: keyed on customer_id → matches the current row → closes it (or inserts if brand new)
@@ -3284,8 +3481,6 @@ WHEN NOT MATCHED THEN INSERT
   (customer_id, city, segment, row_hash, valid_from, valid_to, is_current)
   VALUES (src.customer_id, src.city, src.segment, src.row_hash, src.updated_at, NULL, TRUE);
 -- row_hash = e.g. MD5(CONCAT_WS('|', city, segment)), computed in staging</code></pre>
-  <p>Trace the three cases: a <b>new</b> customer (only copy 1, no match, insert), a <b>changed</b> customer (copy 1 closes the old row, copy 2 inserts the new one), and an <b>unchanged</b> customer (copy 1 matches but the hash is equal so nothing happens, and copy 2 is filtered out).</p>
-  <p>In dbt, <b>snapshots</b> do this for you (<code>strategy='timestamp'</code> or <code>'check'</code>).</p>
   <p>Here is the <code>src</code> the MERGE sees for three customers: 9 is new, 7 moved to Bengaluru, and 8 didn't change.</p>
   <div class="table-wrap"><table>
     <tr><th>merge_key</th><th>customer_id</th><th>city</th><th>Matches a current row?</th><th>Result</th></tr>
@@ -3295,24 +3490,7 @@ WHEN NOT MATCHED THEN INSERT
     <tr><td>8</td><td>8</td><td>Delhi</td><td>Yes, and the hashes are equal</td><td>Nothing happens</td></tr>
   </table></div>
   <p>Customer 8 has no NULL-key copy, because the second half of the UNION keeps only rows whose hash changed.</p>
-
-  <h4>The two-statement version</h4>
-  <p>Many teams find this easier to read and review. Running both statements in one transaction means readers never see a customer with no current row.</p>
-  <pre><code>BEGIN;
--- 1. close the current rows that changed (stg.customer must have one row per customer)
-UPDATE dim.customer d
-SET valid_to = s.updated_at, is_current = FALSE
-FROM stg.customer s
-WHERE d.customer_id = s.customer_id AND d.is_current AND d.row_hash &lt;&gt; s.row_hash;
-
--- 2. add a current row for every customer that now has none: brand new, or just closed
-INSERT INTO dim.customer (customer_id, city, segment, row_hash, valid_from, valid_to, is_current)
-SELECT s.customer_id, s.city, s.segment, s.row_hash, s.updated_at, NULL, TRUE
-FROM stg.customer s
-LEFT JOIN dim.customer d ON d.customer_id = s.customer_id AND d.is_current
-WHERE d.customer_id IS NULL;
-COMMIT;</code></pre>
-
+  <p><b>In dbt</b>, <b>snapshots</b> build SCD Type 2 for you (<code>strategy='timestamp'</code> or <code>'check'</code>, see <a href="#t20">Topic 20</a>). Know how it works underneath anyway: it's an interview favourite.</p>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -3423,13 +3601,20 @@ COMMIT;</code></pre>
     <tr><td><code>QUERY_HISTORY</code> views</td><td><span class="tag p2">2</span></td><td>Find the slowest or most expensive queries with SQL</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
-  <p>The <b>Query Profile</b> (Snowsight → Query History → a query → Query Profile) shows the execution plan as a tree of operators (TableScan, Filter, Join, Aggregate, Sort…) with time spent, rows in and out, and key statistics. It's where you find out <i>why</i> a query is slow instead of guessing.</p>
+  <p><i>(Session 8) You asked for Topics 8–12 to be explained the same way as Topics 5–7: the problem first, one line, small SQL explained line by line, a quick check. This topic is rewritten that way. Nothing from the old notes was dropped: the details are inside the lessons.</i></p>
 
-  <h3>Why it exists</h3>
-  <p>Snowflake has no indexes to add and few knobs to turn, so tuning is mostly about <b>reading less data</b>, <b>not multiplying rows</b>, and <b>fitting in memory</b>. The profile tells you which of those is the problem.</p>
-
-  <h3>How it works: what to look at</h3>
+  <h3>Lesson 1: Why the Query Profile, and how to read it <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>A dashboard query that took 20 seconds now takes 4 minutes. Someone says "make the warehouse bigger". That doubles the cost, and it may not even help. Before changing anything, you need to know <b>why</b> it's slow.</p>
+  <div class="plain"><b>One line</b>The Query Profile shows how Snowflake actually ran a query, as a tree of steps (operators), with the time, rows and data each step used. It tells you where the time went instead of leaving you to guess.</div>
+  <p>Snowflake has no indexes to add, so almost every slow query comes down to one of four things:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Problem</th><th>What it means</th><th>Lesson</th></tr>
+    <tr><td>Reading too much data</td><td>The filter didn't prune micro-partitions</td><td>3</td></tr>
+    <tr><td>Multiplying rows</td><td>A join produced far more rows than it should</td><td>4</td></tr>
+    <tr><td>Not fitting in memory</td><td>The warehouse spills to disk</td><td>5</td></tr>
+    <tr><td>Waiting</td><td>The query queued before it started</td><td>5</td></tr>
+  </table></div>
   <h4>Reading a profile, step by step</h4>
   <ol class="steps">
     <li><b>Open it.</b> Snowsight → Monitoring → Query History → pick the query → <b>Query Profile</b>. A big query can have several steps, each with its own tree.</li>
@@ -3440,6 +3625,11 @@ COMMIT;</code></pre>
     <li><b>Check the Statistics panel</b> for bytes spilled to local and to remote storage.</li>
     <li><b>Check query history</b> for time spent queued and compiling. Both happen before any operator runs, so the tree doesn't show them.</li>
   </ol>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.1</div>
+    <p>In a Query Profile, the TableScan at the bottom says 2 million rows and the Result at the top says 1,200 rows. Which direction does the data flow, and where would you look first?</p>
+  </div>
+
+  <h3>Lesson 2: A slow query, diagnosed <span class="tag p1">1 · Must know</span></h3>
   <p>Here's a simplified profile of a slow report, written as text, with the problems marked:</p>
   <pre><code>Result                                   1,200 rows
 └─ Aggregate              [4%]           410M rows in → 1,200 out
@@ -3447,9 +3637,13 @@ COMMIT;</code></pre>
       ├─ TableScan PAGE_VIEWS  [33%]     partitions 19,600 / 20,000     ⚠ almost no pruning
       │                                  spilled 0 · scanned from cache 0%
       └─ TableScan CAMPAIGNS   [5%]      partitions 12 / 12</code></pre>
-  <p>There are two separate problems: the scan of <code>page_views</code> isn't pruning, and the join turns 3 million rows into 410 million. A bigger warehouse would make both a little faster and the bill a lot bigger. Fixing the filter and the join condition fixes the query.</p>
-
-  <h4>The statistics that matter</h4>
+  <ol class="steps">
+    <li><b>Most expensive node:</b> the Join, at 58% of the time.</li>
+    <li><b>Its rows:</b> 3 million and 2 million in, 410 million out. The join is multiplying rows (Lesson 4).</li>
+    <li><b>The PAGE_VIEWS scan:</b> 19,600 of 20,000 partitions read. The filter isn't pruning (Lesson 3).</li>
+    <li><b>Conclusion:</b> two separate problems. A bigger warehouse would make both a little faster and the bill a lot bigger. Fixing the filter and the join condition fixes the query.</li>
+  </ol>
+  <h4>The numbers to look at</h4>
   <div class="table-wrap"><table>
     <tr><th>Statistic / signal</th><th>Tells you</th><th>Bad sign</th></tr>
     <tr><td><b>Partitions scanned vs total</b></td><td>How well pruning worked</td><td>Scanned ≈ total on a filtered query</td></tr>
@@ -3460,8 +3654,54 @@ COMMIT;</code></pre>
     <tr><td><b>Queued time</b> (query history)</td><td>Waiting for compute</td><td>Seconds or minutes before it even starts</td></tr>
     <tr><td><b>Compilation time</b></td><td>Planning cost</td><td>Huge SQL, deep view nesting, giant IN lists</td></tr>
   </table></div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.2</div>
+    <p>A profile shows partitions scanned 40 of 9,000, no spilling, and one Sort node at 85% of the time. Is pruning the problem? What would you look at instead?</p>
+  </div>
 
-  <h4>Symptom → cause → fix</h4>
+  <h3>Lesson 3: Problem 1: reading too much (pruning) <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>The report filters on November, but the scan reads almost every partition. From <a href="#t2">Topic 2</a>: Snowflake skips a micro-partition by comparing your filter with that partition's min/max values. It can only do that when it can compare the column's values directly.</p>
+  <pre><code>-- Harder to prune: function wrapped around the column
+WHERE TO_VARCHAR(order_ts, 'YYYY-MM') = '2026-11'
+
+-- Prunes well: plain range on the column
+WHERE order_ts &gt;= '2026-11-01' AND order_ts &lt; '2026-12-01'</code></pre>
+  <ol class="steps">
+    <li>First version: Snowflake has to convert every <code>order_ts</code> to text before it can compare, so the min/max metadata is much less useful.</li>
+    <li>Second version: a plain range on the raw column. Every partition whose min/max falls outside November is skipped without being read.</li>
+  </ol>
+  <p><b>Other fixes</b>, if the filter is already plain: the table isn't ordered by that column (a clustering key, <a href="#t2">Topic 2</a>), or it's a single-value lookup such as one email address (search optimization, <a href="#t14">Topic 14</a>).</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.3</div>
+    <p><code>WHERE YEAR(order_ts) = 2026 AND MONTH(order_ts) = 11</code>. Rewrite it so it prunes well.</p>
+  </div>
+
+  <h3>Lesson 4: Problem 2: multiplying rows (exploding joins) <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>You join 3 million page views to campaigns and expect about 3 million rows. You get 410 million. A key you thought was unique isn't: if a campaign appears 100 times in the campaigns table, each matching page view comes out 100 times.</p>
+  <div class="plain"><b>One line</b>A join's output should be about the size of its bigger input. If it's far bigger, a join key has duplicates, or the join condition is missing a column.</div>
+  <pre><code>-- Is my join key really unique?
+SELECT customer_id, COUNT(*)
+FROM dim.customer
+GROUP BY 1
+HAVING COUNT(*) &gt; 1;</code></pre>
+  <ol class="steps">
+    <li><code>GROUP BY 1</code>: group by the first selected column, <code>customer_id</code>.</li>
+    <li><code>HAVING COUNT(*) &gt; 1</code>: show only keys that appear more than once. Any row returned is a duplicate key that multiplies your join.</li>
+  </ol>
+  <p><b>Fixes:</b> deduplicate before joining (<code>QUALIFY ROW_NUMBER()</code>, <a href="#t10">Topic 10</a>), add the missing join column (for example the date, when joining to an SCD Type 2 table), or aggregate one side before the join.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.4</div>
+    <p>You join <code>orders</code> to <code>dim.customer</code>, which is SCD Type 2 (Topic 10), on <code>customer_id</code> only. Why do the row counts grow, and what's missing from the join?</p>
+  </div>
+
+  <h3>Lesson 5: Problems 3 and 4: spilling and queuing <span class="tag p1">1 · Must know</span></h3>
+  <h4>Spilling: not enough memory</h4>
+  <div class="plain"><b>One line</b>When a join, sort or aggregation doesn't fit in the warehouse's memory, Snowflake writes the overflow to disk. That's called <b>spilling</b>, and it's slow.</div>
+  <p>Each server in a warehouse has a fixed amount of memory. Joins, sorts, window functions and big aggregations build their working data in that memory. When it doesn't fit, the server writes the overflow to its <b>local SSD</b> (slower) and, once that's full, to <b>remote storage</b> (much slower, because it goes over the network). Remote spilling is the one to worry about. A bigger warehouse gives each query more memory, which is why sizing up fixes spilling, but reducing the data that reaches the heavy operator is usually cheaper.</p>
+  <p><b>Fix in this order:</b> filter and select fewer columns earlier, aggregate before joining, process in smaller batches. Only then size up.</p>
+  <h4>Queuing: waiting for compute</h4>
+  <p>The query runs in 20 seconds on its own, but takes 3 minutes at 9 AM. The profile looks fine, because the time was spent <b>before</b> the query started: it was queued behind other queries on the same warehouse. Query history shows this as queued time.</p>
+  <p><b>Fix:</b> more clusters, not a bigger size. A multi-cluster warehouse, or a separate warehouse for that workload (<a href="#t1">Topic 1</a>). Bigger makes one query faster. More clusters let more queries run at once.</p>
+  <h4>Symptom → cause → fix (summary)</h4>
   <div class="table-wrap"><table>
     <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
     <tr><td>Scans most partitions</td><td>Filter can't use min/max metadata (function on the column, filtering a column unrelated to load order)</td><td>Filter on the raw column with a range; clustering key (Topic 2); search optimization for point lookups (Topic 14)</td></tr>
@@ -3470,6 +3710,28 @@ COMMIT;</code></pre>
     <tr><td>Fast alone, slow at 9 AM</td><td>Queuing / concurrency</td><td>Multi-cluster warehouse or a separate warehouse</td></tr>
     <tr><td>Slow with <code>UNION</code></td><td>Unnecessary dedupe step</td><td><code>UNION ALL</code> when duplicates are impossible or acceptable</td></tr>
   </table></div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.5</div>
+    <p>A nightly dbt model shows 300 GB spilled to remote storage. Your teammate wants to go from Large to 2X-Large. What do you check or try first?</p>
+  </div>
+
+  <h3>Lesson 6: Finding slow queries with SQL <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <pre><code>SELECT query_id, warehouse_name, total_elapsed_time/1000 AS secs,
+       partitions_scanned, partitions_total,
+       bytes_spilled_to_local_storage, bytes_spilled_to_remote_storage,
+       queued_overload_time/1000 AS queued_secs, LEFT(query_text, 120) AS q
+FROM snowflake.account_usage.query_history
+WHERE start_time &gt; DATEADD(day, -7, CURRENT_TIMESTAMP())
+  AND warehouse_name = 'TRANSFORM_WH'
+ORDER BY total_elapsed_time DESC
+LIMIT 20;
+
+SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
+  <ol class="steps">
+    <li><code>snowflake.<wbr>account_usage.<wbr>query_history</code>: every query in the account for a year. It can be up to about 45 minutes behind.</li>
+    <li>The columns line up with Lessons 3–5: partitions (pruning), bytes spilled (memory), queued time (waiting).</li>
+    <li><code>ORDER BY total_elapsed_time DESC LIMIT 20</code>: the 20 slowest queries of the week on that warehouse. Start there.</li>
+    <li><code>GET_QUERY_OPERATOR_STATS</code>: the Query Profile's numbers for one query, as rows you can query (Level 3).</li>
+  </ol>
   <h4>Operators you'll see most</h4>
   <div class="table-wrap"><table>
     <tr><th>Operator</th><th>What it does</th></tr>
@@ -3483,31 +3745,7 @@ COMMIT;</code></pre>
     <tr><td>UnionAll</td><td>Combines inputs. A plain UNION adds an Aggregate on top to remove duplicates.</td></tr>
     <tr><td>ExternalScan</td><td>Reads files from a stage or an external table</td></tr>
   </table></div>
-
-  <h4>Spilling in a little more detail</h4>
-  <p>Each server in a warehouse has a fixed amount of memory. Joins, sorts, window functions and big aggregations build their working data in that memory. When it doesn't fit, the server writes the overflow to its <b>local SSD</b> (slower) and, once that's full, to <b>remote storage</b> (much slower, because it goes over the network). Remote spilling is the one to worry about. A bigger warehouse gives each query more memory, which is why sizing up fixes spilling, but reducing the data that reaches the heavy operator is usually cheaper.</p>
-
-  <pre><code>-- Harder to prune: function wrapped around the column
-WHERE TO_VARCHAR(order_ts, 'YYYY-MM') = '2026-11'
--- Prunes well: plain range on the column
-WHERE order_ts &gt;= '2026-11-01' AND order_ts &lt; '2026-12-01'
-
--- Is my join key really unique?
-SELECT customer_id, COUNT(*) FROM dim.customer GROUP BY 1 HAVING COUNT(*) &gt; 1;
-
--- Find the worst queries of the week (ACCOUNT_USAGE: up to ~45 min delay, 365-day history)
-SELECT query_id, warehouse_name, total_elapsed_time/1000 AS secs,
-       partitions_scanned, partitions_total,
-       bytes_spilled_to_local_storage, bytes_spilled_to_remote_storage,
-       queued_overload_time/1000 AS queued_secs, LEFT(query_text, 120) AS q
-FROM snowflake.account_usage.query_history
-WHERE start_time &gt; DATEADD(day, -7, CURRENT_TIMESTAMP())
-  AND warehouse_name = 'TRANSFORM_WH'
-ORDER BY total_elapsed_time DESC
-LIMIT 20;
-
--- Operator-level stats for one query, from SQL
-SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
+  <p>One more quick win: <code>UNION</code> removes duplicates, which adds an expensive Aggregate. Use <code>UNION ALL</code> when duplicates can't happen or don't matter.</p>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -3597,7 +3835,33 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <tr><td><code>RESULT_SCAN(LAST_QUERY_ID())</code></td><td><span class="tag p3">3</span></td><td>Know you can query a previous result</td></tr>
   </table></div>
 
-  <h3>1. The result cache in depth</h3>
+  <p><i>(Session 8) You asked for Topics 8–12 to be explained the same way as Topics 5–7: the problem first, one line, small SQL explained line by line, a quick check. This topic is rewritten that way. Nothing from the old notes was dropped: the details are inside the lessons.</i></p>
+
+  <h3>Lesson 1: Three ways Snowflake avoids work <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>The problem</h4>
+  <p>At 9 AM, 50 people open the same sales dashboard. Each opening sends the same 6 queries to <code>BI_WH</code>. If Snowflake really ran 300 queries over the same unchanged data, the warehouse would be busy all morning and the bill would show it. It doesn't, because of caching.</p>
+  <div class="plain"><b>One line</b>Snowflake keeps three things that save it from redoing work: finished <b>results</b> (24 hours), <b>metadata</b> about every micro-partition (always), and table data already on a warehouse's <b>local disk</b> (until it suspends).</div>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Result cache</th><th>Metadata</th><th>Warehouse cache</th></tr>
+    <tr><td>What it remembers</td><td>The final answer to a query</td><td>Row counts, min/max per column, per micro-partition</td><td>Micro-partition files it has read</td></tr>
+    <tr><td>Where it lives</td><td>Cloud services</td><td>Cloud services</td><td>The warehouse's SSDs</td></tr>
+    <tr><td>Needs a running warehouse?</td><td>No</td><td>No</td><td>Yes</td></tr>
+    <tr><td>How long it lasts</td><td>24 hours, or until the data changes</td><td>Always up to date</td><td>Until the warehouse suspends</td></tr>
+    <tr><td>Helps</td><td>The exact same query again</td><td><code>COUNT(*)</code>, <code>MIN</code>/<code>MAX</code>, and pruning</td><td>Different queries on the same data</td></tr>
+  </table></div>
+  <h4>The order Snowflake checks them</h4>
+  <div class="flowx">
+    <div class="g"><b>1. Result cache</b><span>Same query, same data? Return the stored answer.</span></div>
+    <div><b>2. Metadata</b><span>Can metadata answer it alone? Or at least skip partitions?</span></div>
+    <div><b>3. Warehouse cache</b><span>Files already on local SSD? Read them there.</span></div>
+    <div><b>4. Remote storage</b><span>Everything else: the slow path.</span></div>
+  </div>
+  <p>Topic 1 has the same story told minute by minute (<a href="#t1-caches">the three caches</a>). This topic goes one level deeper on each.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.1</div>
+    <p>The warehouse is suspended. Someone runs the exact query they ran 10 minutes ago, and no data has changed. Does the warehouse resume? Why?</p>
+  </div>
+
+  <h3>Lesson 2: The result cache <span class="tag p1">1 · Must know</span></h3>
   <h4>What happens when a query arrives</h4>
   <ol class="steps">
     <li>Cloud services looks for an earlier query with the same text among the stored results.</li>
@@ -3605,9 +3869,7 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <li>If every check passes, the stored result is returned. The Query Profile shows a single <b>QUERY RESULT REUSE</b> node, and the warehouse isn't used at all: if it's suspended, it stays suspended.</li>
     <li>If any check fails, the query runs normally, and its result is stored for next time.</li>
   </ol>
-
-  <h4>The rules, one by one</h4>
-  <p>A stored result is reused only if <b>all</b> of these are true:</p>
+  <h4>The rules: all must be true</h4>
   <ul>
     <li><b>Same text.</b> The new query matches the earlier one exactly. Snowflake compares the text, so <code>select</code> vs <code>SELECT</code>, different spacing, or a different table alias count as different queries. BI tools that send identical SQL each time benefit the most.</li>
     <li><b>Same data.</b> No micro-partition of any table in the query has changed. Inserting a single row, a MERGE, a COPY, or Snowflake reclustering the table in the background all count as changes.</li>
@@ -3616,8 +3878,7 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <li><b>Not expired.</b> Each result is kept for 24 hours. Every reuse resets the 24-hour clock, up to 31 days after the query first ran. After that, the next run starts from scratch.</li>
     <li><b>Switched on.</b> <code>USE_CACHED_RESULT = TRUE</code>, which is the default.</li>
   </ul>
-
-  <h4>Will it be reused? Some examples</h4>
+  <h4>Will it be reused? Examples</h4>
   <div class="table-wrap"><table>
     <tr><th>Earlier query, at 10:00</th><th>New query</th><th>Reused?</th><th>Why</th></tr>
     <tr><td><code>SELECT region, SUM(amount) FROM sales GROUP BY region</code></td><td>The same text at 10:20, with no loads in between</td><td>Yes</td><td>Same text, same data</td></tr>
@@ -3626,19 +3887,12 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <tr><td>The same</td><td>The same text, run by a colleague whose role can read <code>sales</code></td><td>Yes</td><td>The cache isn't per user</td></tr>
     <tr><td><code>… WHERE sale_ts &gt; DATEADD(hour, -1, CURRENT_TIMESTAMP())</code></td><td>The same text a minute later</td><td>No</td><td><code>CURRENT_TIMESTAMP()</code> must be worked out on every run</td></tr>
   </table></div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.2</div>
+    <p>A dashboard's query filters on <code>sale_ts &gt; DATEADD(day, -7, CURRENT_TIMESTAMP())</code> and never hits the result cache. What one change to the SQL could let it be reused, and what's the trade-off?</p>
+  </div>
 
-  <h4>Reading a stored result with RESULT_SCAN</h4>
-  <p>Because every result is kept for 24 hours, you can query it again as if it were a table. This is how you filter or sort the output of <code>SHOW</code> and <code>DESCRIBE</code>, which can't take a WHERE clause themselves.</p>
-  <pre><code>SHOW WAREHOUSES;
-SELECT "name", "size", "auto_suspend"
-FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
-WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;
-
--- Turn result reuse off for honest benchmarking
-ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
-
-  <h3>2. Metadata in depth</h3>
-  <p>Strictly, metadata isn't a cache. It's the bookkeeping Snowflake writes whenever micro-partitions are created, and it's always up to date. It earns its place in the "three caches" list because some queries can be answered from it alone, with no warehouse and no table data read.</p>
+  <h3>Lesson 3: Metadata: answers without reading data <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <div class="plain"><b>One line</b>Every micro-partition comes with bookkeeping (row count, and min/max of each column), and some queries can be answered from that alone, with no warehouse.</div>
   <div class="table-wrap"><table>
     <tr><th>Query</th><th>Answered from metadata alone?</th></tr>
     <tr><td><code>SELECT COUNT(*) FROM sales</code></td><td>Yes: add up the row counts of all micro-partitions</td></tr>
@@ -3646,9 +3900,13 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
     <tr><td><code>SELECT COUNT(*) FROM sales WHERE region = 'West'</code></td><td>No. Metadata doesn't know how many rows in each micro-partition are 'West', so the column has to be read.</td></tr>
     <tr><td><code>SELECT SUM(amount) FROM sales</code></td><td>No. Sums aren't stored.</td></tr>
   </table></div>
-  <p>The Query Profile shows a <b>METADATA-BASED RESULT</b> node for these. For every other query, metadata is still what pruning uses, so it quietly takes part in almost every query you run.</p>
+  <p>The Query Profile shows a <b>METADATA-BASED RESULT</b> node for these. Strictly, metadata isn't a cache: it's always up to date. It's on the "three caches" list because of queries like these, and because pruning (<a href="#t2">Topic 2</a>) uses it in almost every query.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.3</div>
+    <p>Why can <code>SELECT COUNT(*) FROM sales</code> skip the warehouse, but <code>SELECT COUNT(*) FROM sales WHERE region = 'West'</code> can't?</p>
+  </div>
 
-  <h3>3. The warehouse cache in depth</h3>
+  <h3>Lesson 4: The warehouse cache <span class="tag p1">1 · Must know</span></h3>
+  <div class="plain"><b>One line</b>A running warehouse keeps the micro-partition files it has read on its local SSD, so later queries on the same data skip the slow trip to remote storage. Suspending clears it.</div>
   <h4>How it fills and empties</h4>
   <ol class="steps">
     <li><b>A query needs some columns of some micro-partitions.</b> For each file, the server first checks its own SSD.</li>
@@ -3657,9 +3915,8 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
     <li><b>The SSD fills up:</b> the least recently used files are dropped to make room.</li>
     <li><b>The warehouse suspends:</b> its servers are released and every copy is gone. The first query after it resumes starts cold.</li>
   </ol>
-  <p>Storage is columnar, so the cache holds <i>columns</i> of micro-partitions, not whole tables. A query on <code>region</code> and <code>amount</code> warms only those two columns; a later query on <code>customer_id</code> from the same table still reads from remote storage.</p>
-
-  <h4>What changes how much it helps</h4>
+  <p>Storage is columnar, so the cache holds <i>columns</i> of micro-partitions, not whole tables. A query on <code>region</code> and <code>amount</code> warms only those two columns. A later query on <code>customer_id</code> from the same table still reads from remote storage.</p>
+  <h4>What changes how much it helps <span class="tag p2">2</span></h4>
   <ul>
     <li><b>Size.</b> A bigger warehouse has more servers, so more SSD and more room for cache.</li>
     <li><b>Resizing.</b> Servers added by a resize start with empty SSDs, and servers removed take their cache with them.</li>
@@ -3667,16 +3924,29 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
     <li><b>Separate warehouses.</b> Two warehouses never share a cache, even when they read the same table. Ten small BI warehouses each warm their own copy; one shared BI warehouse warms it once.</li>
     <li><b>New data.</b> A new micro-partition isn't in any cache until a query reads it, but the unchanged micro-partitions stay cached. Unlike the result cache, a load doesn't wipe the warehouse cache.</li>
   </ul>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.4</div>
+    <p>The result cache is wiped for a table the moment one row is loaded. Is the warehouse cache wiped too? Why or why not?</p>
+  </div>
 
-  <h4>The auto-suspend trade-off</h4>
-  <p>Auto-suspend decides when the warehouse cache is thrown away, so it's a trade between credits and speed:</p>
+  <h3>Lesson 5: The auto-suspend trade-off <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Auto-suspend saves credits, but suspending throws away the warehouse cache. So how long should a warehouse wait before suspending?</p>
+  <pre><code>ALTER WAREHOUSE bi_wh SET AUTO_SUSPEND = 300;   -- seconds
+ALTER WAREHOUSE etl_wh SET AUTO_SUSPEND = 60;</code></pre>
+  <ol class="steps">
+    <li><code>AUTO_SUSPEND = 300</code>: suspend after 5 minutes with no queries. For BI: people click, read, then click again.</li>
+    <li><code>AUTO_SUSPEND = 60</code>: suspend after 1 minute. For ETL: a job runs, then nothing happens for hours.</li>
+  </ol>
   <div class="cmp">
     <div><h5>Short auto-suspend (say 60 seconds)</h5><p>Stops charging soon after the last query. But every gap longer than 60 seconds ends in a suspend, so the next query pays for a cold start: the resume, a new 60-second minimum charge, and reading from remote storage again.</p></div>
     <div><h5>Long auto-suspend (say 10 minutes)</h5><p>Keeps the cache warm through short gaps, so follow-up queries are fast. But you pay for every idle minute before it suspends, every time.</p></div>
   </div>
   <p>A useful way to think about it: if the gaps between bursts of queries are shorter than the auto-suspend time, the warehouse never suspends, so you pay for the gaps and keep the cache. If the gaps are longer, it suspends every time, so you save on the gaps but pay for cold starts. ETL warehouses usually get 60 seconds, because a job runs and then nothing happens for hours. BI warehouses often get a few minutes, because people click, read, then click again. Work out the actual numbers from the real usage pattern.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.5</div>
+    <p>A BI warehouse has AUTO_SUSPEND = 60. Analysts complain that the first click after reading a chart is always slow. What's happening, and what would you change?</p>
+  </div>
 
-  <h3>How to tell which cache was used</h3>
+  <h3>Lesson 6: Checking which cache was used, and two tools <span class="tag p2">2 · Know what &amp; when</span></h3>
   <div class="table-wrap"><table>
     <tr><th>Cache</th><th>What you see</th></tr>
     <tr><td>Result cache</td><td>The Query Profile shows a single <b>QUERY RESULT REUSE</b> node, and there's no warehouse time</td></tr>
@@ -3690,6 +3960,22 @@ FROM snowflake.account_usage.query_history
 WHERE warehouse_name = 'BI_WH'
   AND start_time &gt; DATEADD(day, -1, CURRENT_TIMESTAMP())
 ORDER BY start_time DESC;</code></pre>
+  <ol class="steps">
+    <li><code>percentage_scanned_from_cache</code>: how much of the scan came from the warehouse cache. 0% on a dashboard that runs all day suggests the warehouse keeps suspending.</li>
+  </ol>
+  <h4>RESULT_SCAN and turning the result cache off</h4>
+  <pre><code>SHOW WAREHOUSES;
+SELECT "name", "size", "auto_suspend"
+FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))
+WHERE "auto_suspend" &gt; 600 OR "auto_suspend" IS NULL;
+
+-- Turn result reuse off for honest benchmarking
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
+  <ol class="steps">
+    <li><code>RESULT_SCAN(LAST_QUERY_ID())</code>: query your previous result like a table. Useful for filtering <code>SHOW</code> output, which can't take a <code>WHERE</code> (Level 3).</li>
+    <li>Column names from <code>SHOW</code> are lowercase, so they need double quotes: <code>"name"</code>.</li>
+    <li><code>USE_CACHED_RESULT = FALSE</code>: switch result reuse off for your session. Always do this when you measure whether a change made a query faster, or you'll be timing the cache.</li>
+  </ol>
 
   <h3>How it's used in real projects</h3>
   <ul>
