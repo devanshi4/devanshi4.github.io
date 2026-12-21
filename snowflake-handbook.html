@@ -205,7 +205,8 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 5 (18 Dec 2026):</b> You said the object hierarchy and zero-copy cloning were too much at once, and that you need to learn Snowflake from a data engineer's point of view, not every feature. Added three learning levels (above), a priority tag on every topic, and a "What you need as a data engineer" table in Topics 3 and 4. Topic 3 now shows what the hierarchy looks like when you log in, and how warehouses, roles and databases work together. The cloning part of Topic 4 was rewritten step by step, starting from the problem it solves.</li>
     <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then started a quiz on Topic 3 (paused after question 1).</li>
     <li><b>Session 7 (19 Dec 2026):</b> You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way. Topic 5 now opens with three short lessons (what a stage is, the three internal stages, file formats), each with the problem first, line-by-line SQL and a quick check. The detailed stage notes follow under "Going deeper". Then added Lessons 4–11 to Topic 5 (external stages, COPY INTO, validation and ON_ERROR, choosing files, file size, PURGE, failures and reruns), with your questions answered in place: Airflow dates and wide folders, Spark vs Snowflake parallelism, what PURGE deletes, whether COPY commits row by row, connection drops, and why ON_ERROR is needed after validation. Two corrections: a plain VALIDATION_MODE check errors on every row when the table has extra columns, and S3 auto-ingest needs no notification integration. Rewrote Topic 6 as five lessons (why Snowpipe, how it hears about files, how a pipe differs from COPY, running a pipe and where Airflow fits, Snowpipe Streaming). Added exercise E5.6.</li>
-    <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve.</li> You then asked for Topics 8–12 to be explained the same way. Each now opens with short lessons: Topic 8 (why streams, reading a stream, when the bookmark moves, tasks vs Airflow, stream + task + MERGE), Topic 9 (why dynamic tables, target lag and refreshes, running them, which tool when), Topic 10 (MERGE, the duplicate-source trap, incremental loads and idempotency, SCD Type 1 vs 2, SCD2 in two statements, SCD2 in one MERGE), Topic 11 (reading a profile, a slow query diagnosed, pruning, exploding joins, spilling and queuing, finding slow queries) and Topic 12 (the three caches, result cache, metadata, warehouse cache, the auto-suspend trade-off).
+    <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve. You then asked for Topics 8–12 to be explained the same way. Each now opens with short lessons: Topic 8 (why streams, reading a stream, when the bookmark moves, tasks vs Airflow, stream + task + MERGE), Topic 9 (why dynamic tables, target lag and refreshes, running them, which tool when), Topic 10 (MERGE, the duplicate-source trap, incremental loads and idempotency, SCD Type 1 vs 2, SCD2 in two statements, SCD2 in one MERGE), Topic 11 (reading a profile, a slow query diagnosed, pruning, exploding joins, spilling and queuing, finding slow queries) and Topic 12 (the three caches, result cache, metadata, warehouse cache, the auto-suspend trade-off).</li>
+    <li><b>Session 9 (21 Dec 2026):</b> You asked whether a dynamic table is just streams + tasks with a freshness setting, whether you still need <code>core.orders</code> first, and what this looks like as a real job. Topic 9 now has Lesson 5 (the same requirement built both ways, including the joined-table change that a stream on orders misses) and Lesson 6 (a real ticket from questions to monitoring). Your design-review answer and feedback are in Topic 9's "My answers". Correction: <code>TARGET_LAG = DOWNSTREAM</code> takes no quotes.</li>
   </ul>
 </section>
 
@@ -3218,6 +3219,147 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;</code></pre>
     <p>You need an SCD Type 2 customer history that closes the old row and inserts a new one on every change. Dynamic table, or stream + task? Why?</p>
   </div>
 
+  <h3>Lesson 5: Isn't a dynamic table just streams + tasks? <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>(Session 9) You asked: isn't a dynamic table just streams + tasks with a freshness level added? And don't you still need <code>core.orders</code> to exist before you can create one?</h4>
+  <p><b>You're half right, and the half you're right about matters.</b> A dynamic table does need source tables that something else fills. But it doesn't need <code>core.orders</code>: it can read <code>raw.orders</code> directly, and a middle layer can itself be a dynamic table.</p>
+  <div class="plain"><b>One line</b>With streams + tasks you tell Snowflake <b>how</b> to apply each change. With a dynamic table you tell it <b>what</b> the result should be, and Snowflake works out how to keep it up to date.</div>
+  <h4>The same requirement, built both ways</h4>
+  <p><b>Requirement:</b> <code>core.orders_enriched</code>, one row per order with the customer's segment, never more than 15 minutes out of date.</p>
+  <div class="cmp">
+    <div><h5>Streams + tasks</h5><p>1. A stream on <code>raw.orders</code>.<br>2. A task every 15 minutes.<br>3. A MERGE you write: dedupe the stream, join to customers, insert new orders, update changed ones, handle deleted ones.<br>4. <b>And then the trap:</b> a customer moves from <i>Retail</i> to <i>Enterprise</i>. The stream on <code>raw.orders</code> sees nothing, because no order changed. Their old orders keep the old segment. To fix it you need a <b>second stream</b> on <code>raw.customers</code>, and more MERGE logic to find and update every order of every changed customer.</p></div>
+    <div><h5>Dynamic table</h5><p>One SELECT (below), nothing else.</p><p>Snowflake tracks changes in <b>both</b> tables. When the customer's segment changes, their orders are updated on the next refresh. You never write that logic.</p></div>
+  </div>
+  <pre><code>CREATE DYNAMIC TABLE core.orders_enriched
+  TARGET_LAG = '15 minutes'
+  WAREHOUSE  = transform_wh
+AS
+SELECT o.order_id, o.order_ts,
+       o.amount, c.segment
+FROM raw.orders o
+LEFT JOIN raw.customers c
+  ON c.customer_id = o.customer_id;</code></pre>
+  <div class="table-wrap"><table>
+    <tr><th>Job</th><th>Streams + tasks</th><th>Dynamic table</th></tr>
+    <tr><td>Notice what changed</td><td>You create a stream on each source</td><td>Snowflake, on every source in the SELECT</td></tr>
+    <tr><td>Decide when to run</td><td>You create a task and its schedule</td><td>Snowflake, from the target lag</td></tr>
+    <tr><td>Apply the changes</td><td>You write the MERGE, including changes that come from the joined tables</td><td>Snowflake</td></tr>
+    <tr><td>Order a chain of tables</td><td>You link tasks with <code>AFTER</code></td><td>Snowflake reads the dependencies from the SELECTs</td></tr>
+    <tr><td>Define the result</td><td>Your SQL</td><td>Your SELECT</td></tr>
+    <tr><td>Business logic is correct</td><td><b>You</b></td><td><b>You</b>. Snowflake doesn't check your joins.</td></tr>
+  </table></div>
+  <p>So it isn't "streams + tasks plus freshness". It's streams + tasks <i>plus the MERGE logic you'd have to write for every source table</i>, done for you. That's why it exists.</p>
+  <p><b>When streams + tasks still win:</b> when the result can't be written as one SELECT over the current data. SCD Type 2 is the classic case: closing an old row and inserting a new one means keeping history that the source no longer has (<a href="#t10">Topic 10</a>). Also: calling procedures, sending alerts, or processing each change exactly once.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.4</div>
+    <p>In the streams + tasks version, a customer's segment changes but none of their orders change. Why doesn't <code>core.orders_enriched</code> update, and why does the dynamic table version handle it?</p>
+  </div>
+
+  <h3>Lesson 6: A real job: building the orders pipeline <span class="tag p1">1 · Must know</span></h3>
+  <h4>(Session 9) You asked: what does this look like as a real job? What do I actually do, day to day?</h4>
+  <p>Picture your first month on a data team. Your manager forwards this:</p>
+  <div class="callout"><b>The ticket.</b> "We need a daily sales dashboard: revenue by day, customer segment and product category, updated within 15 minutes of new orders arriving."</div>
+  <h4>Step 1: Ask before you build</h4>
+  <ul>
+    <li>Where does order data come from, and how often does it arrive?</li>
+    <li>Can orders be updated or cancelled? Do cancelled orders count as revenue?</li>
+    <li>Where do customer segment and product category live?</li>
+    <li>Does "within 15 minutes" really mean 15? (A 1-minute lag costs far more than 15.)</li>
+    <li>How much history must the dashboard show?</li>
+  </ul>
+  <h4>Step 2: Know the whole pipeline, and which part is yours</h4>
+  <div class="flowx">
+    <div><b>Apps</b><span>orders, customers, products</span></div>
+    <div><b>S3</b><span>files land</span></div>
+    <div><b>RAW</b><span>Snowpipe or COPY (Topics 5–6)</span></div>
+    <div class="g"><b>CORE</b><span>clean, joined: dynamic tables, streams + tasks, or dbt</span></div>
+    <div><b>MART</b><span>reporting tables</span></div>
+    <div><b>Dashboard</b><span>Power BI, Tableau</span></div>
+  </div>
+  <p>Dynamic tables only cover CORE and MART. Getting data into RAW is still ingestion. You may build it, or inherit it from another team.</p>
+  <h4>Step 3: Look at the source data</h4>
+  <pre><code>SELECT * FROM raw.orders LIMIT 20;
+
+SELECT customer_id, COUNT(*)
+FROM raw.customers
+GROUP BY 1 HAVING COUNT(*) &gt; 1;</code></pre>
+  <ol class="steps">
+    <li>Check the columns, types, NULLs and sample values. Does <code>status</code> really say <code>COMPLETED</code>, or <code>complete</code>?</li>
+    <li>Check every join key is unique on the side you join to. Snowpipe tables are often <b>append-only</b>: every update to a customer adds a new row. Join orders to that, and each order comes out once per customer version, so revenue doubles (<a href="#t11">Topic 11</a>, Lesson 4).</li>
+  </ol>
+  <h4>Step 4: Decide the grain, then write the SELECT</h4>
+  <p><b>Grain</b> is what one row means. For <code>core.orders_enriched</code>: <b>one row per order</b>. Write that down. Every check after this compares against it.</p>
+  <pre><code>CREATE DYNAMIC TABLE core.orders_enriched
+  TARGET_LAG = DOWNSTREAM
+  WAREHOUSE  = transform_wh
+AS
+WITH customers AS (
+  SELECT customer_id, segment
+  FROM raw.customers
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1
+)
+SELECT o.order_id, o.order_ts, o.amount, o.status,
+       c.segment, p.category
+FROM raw.orders o
+LEFT JOIN customers    c ON c.customer_id = o.customer_id
+LEFT JOIN raw.products p ON p.product_id  = o.product_id;
+
+CREATE DYNAMIC TABLE mart.daily_sales
+  TARGET_LAG = '15 minutes'
+  WAREHOUSE  = transform_wh
+AS
+SELECT DATE(order_ts) AS sales_date, segment, category,
+       SUM(amount)    AS revenue
+FROM core.orders_enriched
+WHERE status = 'COMPLETED'
+GROUP BY 1, 2, 3;</code></pre>
+  <ol class="steps">
+    <li><code>WITH customers AS ( … QUALIFY … )</code>: keep only the latest row per customer, so the join can't multiply orders.</li>
+    <li><code>LEFT JOIN</code>: keep an order even if its customer or product is missing. An inner join would silently drop it, and its revenue with it.</li>
+    <li><code>TARGET_LAG = DOWNSTREAM</code> on the middle table: refresh it only when <code>mart.daily_sales</code> needs it. Snowflake refreshes them in order.</li>
+    <li><code>TARGET_LAG = '15 minutes'</code> on the table the dashboard reads: the requirement lives here.</li>
+    <li><code>WHERE status = 'COMPLETED'</code>: the business definition of revenue, which you confirmed in Step 1.</li>
+  </ol>
+  <div class="callout warn"><b>Correction to the explanation you shared.</b> It wrote <code>TARGET_LAG = 'DOWNSTREAM'</code> in quotes. <code>DOWNSTREAM</code> is a keyword, written without quotes: <code>TARGET_LAG = DOWNSTREAM</code>. Time values take quotes: <code>'15 minutes'</code>.</div>
+  <h4>Step 5: Test before anyone sees it</h4>
+  <pre><code>-- Grain check: must return 0 rows
+SELECT order_id, COUNT(*) FROM core.orders_enriched GROUP BY 1 HAVING COUNT(*) &gt; 1;
+
+-- Nothing lost in the joins: the two counts must match
+SELECT (SELECT COUNT(*) FROM raw.orders)            AS raw_orders,
+       (SELECT COUNT(*) FROM core.orders_enriched)  AS enriched_orders;</code></pre>
+  <p>Then compare one day's revenue with a number finance already trusts.</p>
+  <h4>Step 6: What happens when an order arrives</h4>
+  <ol class="steps">
+    <li><b>10:00</b>: the app writes a file with order 501, $200, COMPLETED, to S3.</li>
+    <li><b>10:01</b>: Snowpipe loads it into <code>raw.orders</code>.</li>
+    <li>Snowflake sees that a source of <code>core.orders_enriched</code> changed.</li>
+    <li>To keep <code>mart.daily_sales</code> within its 15-minute lag, it refreshes <code>core.orders_enriched</code>, then <code>mart.daily_sales</code>. Both incrementally where possible: today's total goes up by $200.</li>
+    <li>The dashboard shows it on its next query. Nobody ran anything.</li>
+  </ol>
+  <p>Target lag is a goal, not a promise to the minute: refresh time and other work on the warehouse affect it.</p>
+  <h4>Step 7: Your normal days after go-live</h4>
+  <div class="table-wrap"><table>
+    <tr><th>You're doing</th><th>What it looks like</th></tr>
+    <tr><td>Building</td><td>"Add customer region to the dashboard": find it in the source, change the SELECT, test, deploy</td></tr>
+    <tr><td>Monitoring</td><td>Did Snowpipe load today's files (<code>COPY_HISTORY</code>)? Are dynamic tables refreshing and within lag (<code>DYNAMIC_TABLE_REFRESH_HISTORY</code>)?</td></tr>
+    <tr><td>Debugging</td><td>"Dashboard says $50k, finance says $55k." Files not loaded? Cancelled orders counted? A join multiplying rows? A table stuck refreshing?</td></tr>
+    <tr><td>Cost and speed</td><td>A refresh is slow or expensive: is it running full instead of incremental (<code>SHOW DYNAMIC TABLES</code>)? What does the Query Profile say (<a href="#t11">Topic 11</a>)?</td></tr>
+    <tr><td>Working with people</td><td>Analysts on definitions, app engineers on source changes, your team on reviews and deploys</td></tr>
+  </table></div>
+  <h4>Which tool does which job</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Tool</th><th>Its job in this pipeline</th></tr>
+    <tr><td>S3</td><td>Where source files land</td></tr>
+    <tr><td>Snowpipe / COPY</td><td>Load files into RAW</td></tr>
+    <tr><td>Dynamic tables</td><td>Keep SELECT-defined CORE and MART tables fresh</td></tr>
+    <tr><td>Streams + tasks</td><td>Custom change processing, such as SCD Type 2 customer history</td></tr>
+    <tr><td>Airflow</td><td>Steps across systems: call an API, wait for a partner file, then trigger loads</td></tr>
+    <tr><td>dbt</td><td>Write, test, document and deploy the transformations (<a href="#t20">Topic 20</a>)</td></tr>
+  </table></div>
+  <p>They work together. One real pipeline often uses most of them.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.5</div>
+    <p>Finance says yesterday's revenue on the dashboard is 2× their number. Using Steps 3–5, list the first three things you'd check, in order.</p>
+  </div>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li>Replacing chains of stream + task pairs for simple transform layers (cleaning, joining, aggregating).</li>
@@ -3274,7 +3416,14 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;</code></pre>
     <details><summary>Hint</summary><p>Full vs incremental, lag vs the old schedule, and whether the warehouse ever gets to suspend.</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
-  <p><i>To be added when we work through these together.</i></p>
+  <h4>Session 9: design review, "your first assignment is core.orders_enriched. What do you do first?"</h4>
+  <p><b>Your answer:</b> "I would first understand the business requirements for the orders_enriched table. If the ask is just filters and medium-level aggregates I'd create a dynamic table, and if the logic is too complex I'd create a stream + task which updates every 15 minutes."</p>
+  <p><b>Feedback:</b> the first instinct is exactly right: requirements before technology. Two corrections:</p>
+  <ol class="steps">
+    <li><b>Don't choose by how complex the SQL looks.</b> Dynamic tables handle joins, window functions and aggregations. The real question is: can the result be written as one SELECT over the current data, and can Snowflake keep it fresh enough at a sensible cost? SCD Type 2 fails that test (it needs history the source no longer has), not because it's "complex".</li>
+    <li><b>Streams + tasks aren't "the same, every 15 minutes".</b> You'd write the MERGE yourself, including picking up changes from every joined table (Lesson 5).</li>
+  </ol>
+  <p><b>What a full answer adds:</b> look at the source tables (types, NULLs, duplicate keys), write down the grain (one row per order), write and test the SELECT, <i>then</i> pick dynamic table vs streams + tasks vs dbt, then test counts and totals, deploy, and monitor refreshes, freshness and cost (Lesson 6).</p>
 </section>
 
 <!-- ===================================================== -->
