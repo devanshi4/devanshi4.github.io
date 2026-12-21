@@ -206,7 +206,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 6 (18 Dec 2026):</b> Added the "What you need as a data engineer" table to the other 18 topics, so every topic now shows which ideas are Level 1, 2 or 3. Then started a quiz on Topic 3 (paused after question 1).</li>
     <li><b>Session 7 (19 Dec 2026):</b> You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way. Topic 5 now opens with three short lessons (what a stage is, the three internal stages, file formats), each with the problem first, line-by-line SQL and a quick check. The detailed stage notes follow under "Going deeper". Then added Lessons 4–11 to Topic 5 (external stages, COPY INTO, validation and ON_ERROR, choosing files, file size, PURGE, failures and reruns), with your questions answered in place: Airflow dates and wide folders, Spark vs Snowflake parallelism, what PURGE deletes, whether COPY commits row by row, connection drops, and why ON_ERROR is needed after validation. Two corrections: a plain VALIDATION_MODE check errors on every row when the table has extra columns, and S3 auto-ingest needs no notification integration. Rewrote Topic 6 as five lessons (why Snowpipe, how it hears about files, how a pipe differs from COPY, running a pipe and where Airflow fits, Snowpipe Streaming). Added exercise E5.6.</li>
     <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve. You then asked for Topics 8–12 to be explained the same way. Each now opens with short lessons: Topic 8 (why streams, reading a stream, when the bookmark moves, tasks vs Airflow, stream + task + MERGE), Topic 9 (why dynamic tables, target lag and refreshes, running them, which tool when), Topic 10 (MERGE, the duplicate-source trap, incremental loads and idempotency, SCD Type 1 vs 2, SCD2 in two statements, SCD2 in one MERGE), Topic 11 (reading a profile, a slow query diagnosed, pruning, exploding joins, spilling and queuing, finding slow queries) and Topic 12 (the three caches, result cache, metadata, warehouse cache, the auto-suspend trade-off).</li>
-    <li><b>Session 9 (21 Dec 2026):</b> You asked whether a dynamic table is just streams + tasks with a freshness setting, whether you still need <code>core.orders</code> first, and what this looks like as a real job. Topic 9 now has Lesson 5 (the same requirement built both ways, including the joined-table change that a stream on orders misses) and Lesson 6 (a real ticket from questions to monitoring). Your design-review answer and feedback are in Topic 9's "My answers". Correction: <code>TARGET_LAG = DOWNSTREAM</code> takes no quotes.</li>
+    <li><b>Session 9 (21 Dec 2026):</b> You asked whether a dynamic table is just streams + tasks with a freshness setting, whether you still need <code>core.orders</code> first, and what this looks like as a real job. Topic 9 now has Lesson 6 (the same requirement built both ways, including the joined-table change that a stream on orders misses) and Lesson 7 (a real ticket from questions to monitoring). You then said target lag, freshness and the warehouse weren't clear: new Lesson 2 explains them in plain words, with a timeline, the cost of each lag, and the CREATE DYNAMIC TABLE code line by line. Your design-review answer and feedback are in Topic 9's "My answers". Correction: <code>TARGET_LAG = DOWNSTREAM</code> takes no quotes.</li>
   </ul>
 </section>
 
@@ -3153,7 +3153,103 @@ GROUP BY 1;</code></pre>
     <p>Your manager says: "Just make it a dynamic table, then we don't need the task." What does the dynamic table replace from the Topic 8 pipeline, and what does it still need?</p>
   </div>
 
-  <h3>Lesson 2: Target lag and what a refresh does <span class="tag p1">1 · Must know</span></h3>
+  <h3>Lesson 2: Target lag, freshness and the warehouse, in plain words <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <p><i>(Session 9) You said target lag, freshness and the warehouse part weren't clear, and asked for an easy line-by-line explanation of the code. This lesson is that.</i></p>
+  <h4>The problem</h4>
+  <p>You wrote <code>TARGET_LAG = '15 minutes'</code>. What is 15 minutes, exactly? Does it refresh every 15 minutes? Does new data show up after 15 minutes? And why does the table need a warehouse at all?</p>
+  <h4>1. Target lag: how far behind the table is allowed to be</h4>
+  <div class="plain"><b>One line</b>Target lag is the <b>maximum age</b> of the data in the dynamic table, compared with its source tables. <code>'15 minutes'</code> means: at any moment, what you read in the table reflects the source as it was no more than about 15 minutes ago.</div>
+  <p>Think of a live football score on a news site that's allowed to be "up to 15 minutes behind the match". It isn't updated <i>exactly</i> every 15 minutes. It's updated often enough that it's never more than 15 minutes out of date.</p>
+  <p><b>Freshness</b> and <b>lag</b> are the same idea from two sides. Lag is how far behind the table is. Freshness is how up to date it is. Lower lag means fresher data.</p>
+  <h4>2. Target lag is not "refresh every 15 minutes"</h4>
+  <p>A refresh takes time. Say each refresh takes 4 minutes. If Snowflake waited the full 15 minutes and <i>then</i> started, the data would be 19 minutes old by the time it finished, which breaks the 15-minute target. So Snowflake starts refreshes <b>earlier and more often</b> than the lag, and picks the times itself:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Time</th><th>What happens</th><th>Age of the data in the table</th></tr>
+    <tr><td>10:00</td><td>A refresh starts and reads the sources as they are at 10:00</td><td>The table still shows ~09:52's data</td></tr>
+    <tr><td>10:04</td><td>The refresh finishes. The table now reflects 10:00.</td><td>4 minutes</td></tr>
+    <tr><td>10:06</td><td>An order arrives in <code>raw.orders</code></td><td>6 minutes. The new order isn't in yet.</td></tr>
+    <tr><td>10:08</td><td>The next refresh starts and reads the sources at 10:08</td><td>8 minutes</td></tr>
+    <tr><td>10:12</td><td>It finishes. The 10:06 order is now in the table.</td><td>4 minutes. Never above 15.</td></tr>
+  </table></div>
+  <p>The times in this example are illustrative: Snowflake decides the real ones. What you control is the promise ("never more than 15 minutes behind"), not the schedule. And it's a <b>target</b>: if a refresh is slow, for example because the warehouse is busy, the lag can go over it. You'd see that in the refresh history.</p>
+  <h4>3. If nothing changed, nothing runs</h4>
+  <p>Before each refresh, Snowflake checks whether any source table changed. If none did, the refresh is skipped: no warehouse, no cost. A dynamic table over a source that only gets data at night does almost nothing all day.</p>
+  <h4>4. The warehouse: who does the refresh work</h4>
+  <div class="plain"><b>One line</b>A refresh is a query, and every query needs compute. <code>WAREHOUSE = transform_wh</code> names the warehouse that runs the refreshes, and pays for them.</div>
+  <ul>
+    <li><b>It's only used for refreshes.</b> When a refresh is due, the warehouse resumes (if it's suspended), runs the refresh, and suspends again after its <code>AUTO_SUSPEND</code> time (<a href="#t1">Topic 1</a>).</li>
+    <li><b>Reading the table doesn't use it.</b> An analyst who queries <code>mart.daily_sales</code> uses their own warehouse, such as <code>bi_wh</code>. The dynamic table is just a table to them.</li>
+    <li><b>The owner's role needs <code>USAGE</code></b> on that warehouse, or the refreshes fail.</li>
+  </ul>
+  <h4>5. Why lag and warehouse together decide the cost</h4>
+  <p>An X-Small warehouse costs 1 credit per hour while it runs, billed per second with a 60-second minimum each time it resumes. Illustrative numbers for one dynamic table whose refresh takes 2 minutes:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Target lag</th><th>Roughly what happens</th><th>Warehouse time per day</th></tr>
+    <tr><td><code>'1 minute'</code></td><td>Refreshes back to back. The warehouse never gets to suspend.</td><td>~24 hours: ~24 credits</td></tr>
+    <tr><td><code>'15 minutes'</code></td><td>A few refreshes an hour, each 2 minutes plus 1 minute before it suspends</td><td>~6 hours: ~6 credits</td></tr>
+    <tr><td><code>'1 hour'</code></td><td>About one refresh an hour</td><td>~1–2 hours: ~1–2 credits</td></tr>
+  </table></div>
+  <p>That's why the first question in Lesson 7's ticket is "does it really need 15 minutes?" Each step down in lag can multiply the cost. If the warehouse is too small, refreshes take longer and the lag is missed. If it's bigger than needed, you pay for power you don't use. <b>Start small, check the refresh history, and size up only if refreshes can't keep up.</b> Give dynamic tables their own warehouse, so the cost is easy to see and dashboards on <code>bi_wh</code> aren't slowed down by refreshes.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.2a</div>
+    <p>A dynamic table has <code>TARGET_LAG = '15 minutes'</code> and each refresh takes 6 minutes. Will Snowflake refresh it every 15 minutes? Why or why not?</p>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.2b</div>
+    <p>An analyst queries <code>mart.daily_sales</code> 200 times a day using <code>bi_wh</code>. The dynamic table was created with <code>WAREHOUSE = transform_wh</code>. Which warehouse pays for the analyst's queries, and which pays for the refreshes?</p>
+  </div>
+
+  <h4>6. The code, line by line</h4>
+  <p>Here is a complete dynamic table with every common setting written out:</p>
+  <pre><code>CREATE OR REPLACE DYNAMIC TABLE mart.daily_sales
+  TARGET_LAG   = '15 minutes'
+  WAREHOUSE    = transform_wh
+  REFRESH_MODE = AUTO
+  INITIALIZE   = ON_CREATE
+AS
+SELECT DATE(order_ts) AS sales_date,
+       segment,
+       SUM(amount)    AS revenue
+FROM core.orders_enriched
+WHERE status = 'COMPLETED'
+GROUP BY 1, 2;</code></pre>
+  <p><b>Read it as one sentence:</b> "Create a table called <code>mart.daily_sales</code> whose contents are always the result of this SELECT, never more than 15 minutes behind its source, refreshed by <code>transform_wh</code>."</p>
+  <div class="table-wrap"><table>
+    <tr><th>Line</th><th>In plain words</th><th>Required?</th></tr>
+    <tr><td><code>CREATE OR REPLACE DYNAMIC TABLE mart.daily_sales</code></td><td>Make a dynamic table in schema <code>mart</code>. <code>OR REPLACE</code> rebuilds it if it already exists: use it in development, carefully in production, because the table is filled again from scratch.</td><td>Yes</td></tr>
+    <tr><td><code>TARGET_LAG = '15 minutes'</code></td><td>Never more than about 15 minutes behind the sources. Also <code>'1 hour'</code>, <code>'1 day'</code>, or <code>DOWNSTREAM</code> (no quotes) for a middle table (Lesson 3). The smallest allowed is about 1 minute.</td><td>Yes</td></tr>
+    <tr><td><code>WAREHOUSE = transform_wh</code></td><td>Which warehouse runs the refreshes and pays for them</td><td>Yes</td></tr>
+    <tr><td><code>REFRESH_MODE = AUTO</code></td><td>Let Snowflake choose: incremental (only the changes) when it can, full (rerun everything) when it must. <code>AUTO</code> is the default, so you can leave this line out. Set <code>INCREMENTAL</code> to make creation fail if it can't be incremental, which is useful for big tables.</td><td>No</td></tr>
+    <tr><td><code>INITIALIZE = ON_CREATE</code></td><td>Fill the table immediately, as part of the CREATE. The default. <code>ON_SCHEDULE</code> waits for the first scheduled refresh instead, so the CREATE returns faster but the table starts empty.</td><td>No</td></tr>
+    <tr><td><code>AS</code></td><td>"Here is what the table should contain."</td><td>Yes</td></tr>
+    <tr><td><code>SELECT DATE(order_ts) AS sales_date</code></td><td>Turn each order's timestamp into just the date, and call the column <code>sales_date</code></td><td rowspan="6">The SELECT is your business logic: you write it exactly as you would for a normal query</td></tr>
+    <tr><td><code>segment</code></td><td>Keep the customer segment as a column</td></tr>
+    <tr><td><code>SUM(amount) AS revenue</code></td><td>Add up the order amounts in each group</td></tr>
+    <tr><td><code>FROM core.orders_enriched</code></td><td>The source. When it changes, this table becomes due for a refresh.</td></tr>
+    <tr><td><code>WHERE status = 'COMPLETED'</code></td><td>Only completed orders count as revenue</td></tr>
+    <tr><td><code>GROUP BY 1, 2</code></td><td>One row per date and segment: <code>1</code> and <code>2</code> mean the first and second columns in the SELECT</td></tr>
+  </table></div>
+  <h4>What happens after you run it</h4>
+  <ol class="steps">
+    <li><b>Right away:</b> Snowflake checks the SELECT, turns on change tracking for <code>core.orders_enriched</code>, and runs the SELECT once on <code>transform_wh</code> to fill the table (<code>INITIALIZE = ON_CREATE</code>).</li>
+    <li><b>From then on:</b> whenever the source changes, Snowflake schedules refreshes to stay within 15 minutes. With no changes, nothing runs.</li>
+    <li><b>Anyone can query it</b> like a normal table, with their own warehouse. Nobody can INSERT, UPDATE or DELETE rows in it: to change what's in it, change the SELECT.</li>
+  </ol>
+  <h4>How to check it's keeping up</h4>
+  <pre><code>SELECT name, state, refresh_action, data_timestamp,
+       refresh_start_time, refresh_end_time
+FROM TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY(NAME =&gt; 'MART.DAILY_SALES'))
+ORDER BY refresh_start_time DESC
+LIMIT 10;</code></pre>
+  <ol class="steps">
+    <li><code>state</code>: did the refresh succeed or fail?</li>
+    <li><code>refresh_action</code>: <code>INCREMENTAL</code>, <code>FULL</code>, or <code>NO_DATA</code> (nothing changed, so nothing ran).</li>
+    <li><code>data_timestamp</code>: the moment in the source that this refresh reflects. Now minus <code>data_timestamp</code> is the table's real lag.</li>
+    <li><code>refresh_start_time</code>, <code>refresh_end_time</code>: how long each refresh took. If that keeps growing towards the target lag, the warehouse is too small or the SELECT needs work.</li>
+  </ol>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.2c</div>
+    <p>You create a dynamic table on a 2-billion-row source with the defaults, and the CREATE statement runs for 20 minutes. Why? Which setting would change that, and what's the trade-off?</p>
+  </div>
+
+  <h3>Lesson 3: Inside a refresh: incremental, full, and chains <span class="tag p1">1 · Must know</span></h3>
   <ol class="steps">
     <li><b>Snowflake tracks the sources.</b> Creating a dynamic table turns on change tracking for the tables it reads: the same mechanism streams use.</li>
     <li><b>It schedules refreshes to meet the target lag.</b> Lag is the most the table may fall behind its sources. To keep a 15-minute lag, Snowflake has to refresh more often than every 15 minutes, because each refresh takes time.</li>
@@ -3185,7 +3281,7 @@ FROM raw.orders o JOIN raw.customers c ON c.customer_id = o.customer_id;</code><
     <p>A dynamic table with a 5-minute lag on a 3-billion-row table costs far more than expected. What's the first thing you check?</p>
   </div>
 
-  <h3>Lesson 3: Running and checking dynamic tables <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h3>Lesson 4: Running and checking dynamic tables <span class="tag p2">2 · Know what &amp; when</span></h3>
   <pre><code>SHOW DYNAMIC TABLES;
 
 SELECT * FROM TABLE(INFORMATION_SCHEMA.DYNAMIC_TABLE_REFRESH_HISTORY())
@@ -3200,7 +3296,7 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;</code></pre>
   </ol>
   <p>When you create one, Snowflake fills it straight away by default (<code>INITIALIZE = ON_CREATE</code>), which can take a while on big sources.</p>
 
-  <h3>Lesson 4: Which tool when? <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h3>Lesson 5: Which tool when? <span class="tag p1">1 · Must know · very common in interviews</span></h3>
   <div class="table-wrap"><table>
     <tr><th></th><th>Streams + Tasks</th><th>Dynamic Tables</th><th>Materialized Views</th><th>dbt incremental model</th></tr>
     <tr><td>Style</td><td>Imperative: you write the MERGE</td><td>Declarative SELECT</td><td>Declarative SELECT</td><td>SELECT plus an incremental strategy</td></tr>
@@ -3219,7 +3315,7 @@ ALTER DYNAMIC TABLE mart.daily_sales SUSPEND;</code></pre>
     <p>You need an SCD Type 2 customer history that closes the old row and inserts a new one on every change. Dynamic table, or stream + task? Why?</p>
   </div>
 
-  <h3>Lesson 5: Isn't a dynamic table just streams + tasks? <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h3>Lesson 6: Isn't a dynamic table just streams + tasks? <span class="tag p1">1 · Must know · very common in interviews</span></h3>
   <h4>(Session 9) You asked: isn't a dynamic table just streams + tasks with a freshness level added? And don't you still need <code>core.orders</code> to exist before you can create one?</h4>
   <p><b>You're half right, and the half you're right about matters.</b> A dynamic table does need source tables that something else fills. But it doesn't need <code>core.orders</code>: it can read <code>raw.orders</code> directly, and a middle layer can itself be a dynamic table.</p>
   <div class="plain"><b>One line</b>With streams + tasks you tell Snowflake <b>how</b> to apply each change. With a dynamic table you tell it <b>what</b> the result should be, and Snowflake works out how to keep it up to date.</div>
@@ -3253,7 +3349,7 @@ LEFT JOIN raw.customers c
     <p>In the streams + tasks version, a customer's segment changes but none of their orders change. Why doesn't <code>core.orders_enriched</code> update, and why does the dynamic table version handle it?</p>
   </div>
 
-  <h3>Lesson 6: A real job: building the orders pipeline <span class="tag p1">1 · Must know</span></h3>
+  <h3>Lesson 7: A real job: building the orders pipeline <span class="tag p1">1 · Must know</span></h3>
   <h4>(Session 9) You asked: what does this look like as a real job? What do I actually do, day to day?</h4>
   <p>Picture your first month on a data team. Your manager forwards this:</p>
   <div class="callout"><b>The ticket.</b> "We need a daily sales dashboard: revenue by day, customer segment and product category, updated within 15 minutes of new orders arriving."</div>
@@ -3421,9 +3517,9 @@ SELECT (SELECT COUNT(*) FROM raw.orders)            AS raw_orders,
   <p><b>Feedback:</b> the first instinct is exactly right: requirements before technology. Two corrections:</p>
   <ol class="steps">
     <li><b>Don't choose by how complex the SQL looks.</b> Dynamic tables handle joins, window functions and aggregations. The real question is: can the result be written as one SELECT over the current data, and can Snowflake keep it fresh enough at a sensible cost? SCD Type 2 fails that test (it needs history the source no longer has), not because it's "complex".</li>
-    <li><b>Streams + tasks aren't "the same, every 15 minutes".</b> You'd write the MERGE yourself, including picking up changes from every joined table (Lesson 5).</li>
+    <li><b>Streams + tasks aren't "the same, every 15 minutes".</b> You'd write the MERGE yourself, including picking up changes from every joined table (Lesson 6).</li>
   </ol>
-  <p><b>What a full answer adds:</b> look at the source tables (types, NULLs, duplicate keys), write down the grain (one row per order), write and test the SELECT, <i>then</i> pick dynamic table vs streams + tasks vs dbt, then test counts and totals, deploy, and monitor refreshes, freshness and cost (Lesson 6).</p>
+  <p><b>What a full answer adds:</b> look at the source tables (types, NULLs, duplicate keys), write down the grain (one row per order), write and test the SELECT, <i>then</i> pick dynamic table vs streams + tasks vs dbt, then test counts and totals, deploy, and monitor refreshes, freshness and cost (Lesson 7).</p>
 </section>
 
 <!-- ===================================================== -->
