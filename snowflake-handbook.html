@@ -207,6 +207,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 7 (19 Dec 2026):</b> You shared a lesson-by-lesson explanation of stages and file formats and asked me to teach that way. Topic 5 now opens with three short lessons (what a stage is, the three internal stages, file formats), each with the problem first, line-by-line SQL and a quick check. The detailed stage notes follow under "Going deeper". Then added Lessons 4–11 to Topic 5 (external stages, COPY INTO, validation and ON_ERROR, choosing files, file size, PURGE, failures and reruns), with your questions answered in place: Airflow dates and wide folders, Spark vs Snowflake parallelism, what PURGE deletes, whether COPY commits row by row, connection drops, and why ON_ERROR is needed after validation. Two corrections: a plain VALIDATION_MODE check errors on every row when the table has extra columns, and S3 auto-ingest needs no notification integration. Rewrote Topic 6 as five lessons (why Snowpipe, how it hears about files, how a pipe differs from COPY, running a pipe and where Airflow fits, Snowpipe Streaming). Added exercise E5.6.</li>
     <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve. You then asked for Topics 8–12 to be explained the same way. Each now opens with short lessons: Topic 8 (why streams, reading a stream, when the bookmark moves, tasks vs Airflow, stream + task + MERGE), Topic 9 (why dynamic tables, target lag and refreshes, running them, which tool when), Topic 10 (MERGE, the duplicate-source trap, incremental loads and idempotency, SCD Type 1 vs 2, SCD2 in two statements, SCD2 in one MERGE), Topic 11 (reading a profile, a slow query diagnosed, pruning, exploding joins, spilling and queuing, finding slow queries) and Topic 12 (the three caches, result cache, metadata, warehouse cache, the auto-suspend trade-off).</li>
     <li><b>Session 9 (21 Dec 2026):</b> You asked whether a dynamic table is just streams + tasks with a freshness setting, whether you still need <code>core.orders</code> first, and what this looks like as a real job. Topic 9 now has Lesson 6 (the same requirement built both ways, including the joined-table change that a stream on orders misses) and Lesson 7 (a real ticket from questions to monitoring). You then said target lag, freshness and the warehouse weren't clear: new Lesson 2 explains them in plain words, with a timeline, the cost of each lag, and the CREATE DYNAMIC TABLE code line by line. Your design-review answer and feedback are in Topic 9's "My answers". Correction: <code>TARGET_LAG = DOWNSTREAM</code> takes no quotes.</li>
+    <li><b>Session 10 (21 Dec 2026):</b> You asked which topics a data engineer really needs, for more Snowflake-specific SQL, and how to use AI and your own knowledge together at work and in interviews. The roadmap now has "Where to spend your time on the job", "Snowflake-specific SQL a data engineer uses" and "You and AI: what you decide, what AI writes, what you check" (a tool-picking table, a prompt template and a review checklist). Topics 5–11 each have a "Working with AI on this topic" note. Topic 10 now covers why a customer missing from today's file isn't necessarily deleted, and has a new exercise, E10.6: review an AI's SQL.</li>
   </ul>
 </section>
 
@@ -226,6 +227,111 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <tr><td><b>7. Mock interviews</b></td><td>Concept rounds, SQL rounds, design rounds</td><td>One question at a time, with feedback on content and delivery.</td></tr>
   </table></div>
   <p>Topic 21's SQL patterns are covered step by step in your Data Engineering Handbook, <a href="https://claude.ai/artifact/TLKHBaTnpemkRefuv45zew">Chapter 23: Advanced SQL patterns</a>.</p>
+  <h3>Where to spend your time on the job</h3>
+  <p><i>(Session 10) You asked which topics a data engineer really needs, because some in this handbook seem less important. You're right. The priority tags say how deep to go for interviews. This table says how often you'd actually touch each topic at work.</i></p>
+  <div class="table-wrap"><table>
+    <tr><th>How often</th><th>Topics</th><th>What that means</th></tr>
+    <tr><td><b>Every week</b></td><td><a href="#t1">1</a> Warehouses · <a href="#t3">3</a> Tables &amp; schemas · <a href="#t4">4</a> Time Travel &amp; cloning · <a href="#t5">5</a> COPY INTO · <a href="#t7">7</a> JSON · <a href="#t8">8</a>/<a href="#t9">9</a> Streams, tasks, dynamic tables · <a href="#t10">10</a> MERGE &amp; SCD · <a href="#t11">11</a> Query Profile · <a href="#t15">15</a> Grants · <a href="#t20">20</a> dbt</td><td>Write the SQL yourself, review AI's version line by line, explain every decision</td></tr>
+    <tr><td><b>Sometimes</b></td><td><a href="#t2">2</a> Pruning &amp; clustering · <a href="#t6">6</a> Snowpipe (set up once, then monitor) · <a href="#t12">12</a> Caching · <a href="#t13">13</a> Cost</td><td>Explain clearly, recognize the SQL, know where to look when something's wrong</td></tr>
+    <tr><td><b>Rarely, but asked about</b></td><td><a href="#t14">14</a> Search optimization, QAS, materialized views · <a href="#t16">16</a> Masking &amp; row access · <a href="#t17">17</a> Sharing &amp; replication · <a href="#t18">18</a> External &amp; Iceberg tables · <a href="#t19">19</a> UDFs &amp; Snowpark</td><td>One or two sentences each: what it is and when you'd pick it. Skip the syntax.</td></tr>
+  </table></div>
+
+  <h3>Snowflake-specific SQL a data engineer uses</h3>
+  <p>Most of your SQL is ordinary SQL. These are the parts that are special to Snowflake, the ones interviewers expect you to write without looking up. Each links to the topic that explains it.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Command</th><th>What it's for</th><th>Topic</th></tr>
+    <tr><td><code>QUALIFY ROW_NUMBER() OVER (PARTITION BY … ORDER BY …) = 1</code></td><td>Keep one row per key: the most used Snowflake pattern there is</td><td><a href="#t10">10</a></td></tr>
+    <tr><td><code>payload:user.id::NUMBER</code></td><td>Read a JSON field and cast it</td><td><a href="#t7">7</a></td></tr>
+    <tr><td><code>LATERAL FLATTEN(INPUT =&gt; payload:items, OUTER =&gt; TRUE)</code></td><td>One row per array element</td><td><a href="#t7">7</a></td></tr>
+    <tr><td><code>TRY_TO_NUMBER</code>, <code>TRY_TO_TIMESTAMP_NTZ</code>, <code>TRY_PARSE_JSON</code></td><td>Convert without failing: NULL instead of an error</td><td><a href="#t5">5</a>, <a href="#t7">7</a></td></tr>
+    <tr><td><code>CREATE STAGE … URL … STORAGE_INTEGRATION … FILE_FORMAT</code></td><td>Point Snowflake at a bucket</td><td><a href="#t5">5</a></td></tr>
+    <tr><td><code>LIST @stage</code>, <code>SELECT $1, $2 FROM @stage</code></td><td>See and read files before loading</td><td><a href="#t5">5</a></td></tr>
+    <tr><td><code>COPY INTO t FROM (SELECT …, METADATA$FILENAME FROM @stage) ON_ERROR = …</code></td><td>Load files, with lineage</td><td><a href="#t5">5</a></td></tr>
+    <tr><td><code>COPY_HISTORY(TABLE_NAME =&gt; …)</code></td><td>What loaded, what failed</td><td><a href="#t5">5</a></td></tr>
+    <tr><td><code>CREATE PIPE … AUTO_INGEST = TRUE AS COPY …</code>, <code>SYSTEM$PIPE_STATUS</code></td><td>Load files as they land, and check on it</td><td><a href="#t6">6</a></td></tr>
+    <tr><td><code>CREATE STREAM … ON TABLE …</code>, <code>METADATA$ACTION</code></td><td>Changes since last time</td><td><a href="#t8">8</a></td></tr>
+    <tr><td><code>CREATE TASK … SCHEDULE … WHEN SYSTEM$STREAM_HAS_DATA(…)</code>, <code>ALTER TASK … RESUME</code></td><td>Scheduled SQL inside Snowflake</td><td><a href="#t8">8</a></td></tr>
+    <tr><td><code>CREATE DYNAMIC TABLE … TARGET_LAG … WAREHOUSE … AS SELECT</code></td><td>A table Snowflake keeps fresh</td><td><a href="#t9">9</a></td></tr>
+    <tr><td><code>MERGE INTO … USING … WHEN MATCHED … WHEN NOT MATCHED …</code></td><td>Upsert</td><td><a href="#t10">10</a></td></tr>
+    <tr><td><code>SELECT … AT(OFFSET =&gt; -3600)</code>, <code>BEFORE(STATEMENT =&gt; '…')</code>, <code>UNDROP TABLE</code></td><td>See or recover past data</td><td><a href="#t4">4</a></td></tr>
+    <tr><td><code>CREATE … CLONE …</code></td><td>Instant copy for dev, tests, backups</td><td><a href="#t4">4</a></td></tr>
+    <tr><td><code>CREATE TRANSIENT TABLE</code>, <code>CREATE TEMPORARY TABLE</code></td><td>Tables without Fail-safe, or that last one session</td><td><a href="#t3">3</a></td></tr>
+    <tr><td><code>ALTER WAREHOUSE … SET WAREHOUSE_SIZE / AUTO_SUSPEND</code></td><td>Size and cost of compute</td><td><a href="#t1">1</a>, <a href="#t13">13</a></td></tr>
+    <tr><td><code>GRANT … ON FUTURE TABLES IN SCHEMA … TO ROLE …</code>, <code>SHOW GRANTS</code></td><td>Access, including tables not created yet</td><td><a href="#t15">15</a></td></tr>
+    <tr><td><code>SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY</code></td><td>Find slow and expensive queries</td><td><a href="#t11">11</a></td></tr>
+    <tr><td><code>SELECT … FROM TABLE(RESULT_SCAN(LAST_QUERY_ID()))</code></td><td>Filter the output of SHOW commands</td><td><a href="#t12">12</a></td></tr>
+    <tr><td><code>ALTER TABLE a SWAP WITH b</code></td><td>Switch a rebuilt table in instantly</td><td><a href="#t20">20</a></td></tr>
+  </table></div>
+
+  <h3>You and AI: what you decide, what AI writes, what you check</h3>
+  <p><i>(Session 10) You asked how to use AI and your own knowledge together, at work and in interviews: knowing when to ask for a dynamic table or streams + tasks, instead of letting AI work it all out.</i></p>
+  <div class="plain"><b>One line</b>AI can write the SQL. It can't know your data, your grain, your business rules or what's safe to run twice. Those decisions are the job, and they're what interviews test.</div>
+  <h4>The split</h4>
+  <div class="flowx">
+    <div class="g"><b>You decide</b><span>grain, keys, business rules, which tool, edge cases, freshness, cost</span></div>
+    <div><b>AI drafts</b><span>the SQL, from a precise prompt</span></div>
+    <div class="g"><b>You check</b><span>run it on real data, against the checklist below</span></div>
+    <div><b>You own it</b><span>deploy, monitor, fix it at 3 AM</span></div>
+  </div>
+  <h4>Decisions that are yours</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Decision</th><th>Why AI can't make it alone</th><th>Topic</th></tr>
+    <tr><td>The grain: what one row means</td><td>It depends on what the business will count</td><td><a href="#t7">7</a>, <a href="#t10">10</a></td></tr>
+    <tr><td>Which key identifies a record, and which duplicate wins</td><td>Only your data shows whether keys repeat</td><td><a href="#t10">10</a></td></tr>
+    <tr><td>Keep history (SCD2) or overwrite (SCD1)</td><td>It's a business question: will anyone ask "what was true then?"</td><td><a href="#t10">10</a></td></tr>
+    <tr><td>Does a missing record mean deleted?</td><td>A daily file may only contain what changed</td><td><a href="#t10">10</a></td></tr>
+    <tr><td>How fresh, and at what cost</td><td>1 minute vs 15 minutes can be 4× the bill</td><td><a href="#t9">9</a>, <a href="#t13">13</a></td></tr>
+    <tr><td>What a rerun does</td><td>Retries happen. Only you know how the job is scheduled.</td><td><a href="#t5">5</a>, <a href="#t10">10</a></td></tr>
+    <tr><td>Late and bad data</td><td>Wait for it, skip it, quarantine it: a business choice</td><td><a href="#t5">5</a>, <a href="#t10">10</a></td></tr>
+  </table></div>
+  <h4>Picking the tool, so you can tell AI which one</h4>
+  <div class="table-wrap"><table>
+    <tr><th>If the need is…</th><th>Use</th><th>Topic</th></tr>
+    <tr><td>Files land on a schedule (nightly, hourly)</td><td><code>COPY INTO</code>, run by Airflow or a task</td><td><a href="#t5">5</a></td></tr>
+    <tr><td>Files land all day, data needed within minutes</td><td>Snowpipe</td><td><a href="#t6">6</a></td></tr>
+    <tr><td>Kafka or app events, needed within seconds</td><td>Snowpipe Streaming</td><td><a href="#t6">6</a></td></tr>
+    <tr><td>The result is one SELECT over current data, fresh within N minutes</td><td>Dynamic table</td><td><a href="#t9">9</a></td></tr>
+    <tr><td>History (SCD2), your own delete rules, each change processed once, calling procedures</td><td>Stream + task + MERGE</td><td><a href="#t8">8</a>, <a href="#t10">10</a></td></tr>
+    <tr><td>The team builds and tests everything in dbt</td><td>A dbt model (incremental or snapshot)</td><td><a href="#t20">20</a></td></tr>
+    <tr><td>A query is slow</td><td>The Query Profile first. Not a bigger warehouse.</td><td><a href="#t11">11</a></td></tr>
+  </table></div>
+  <h4>A prompt template that gets good SQL</h4>
+  <pre><code>Context:   What the pipeline is for, and who uses the result.
+Tables:    Each table's role (source / target), its grain, and its key.
+           How the source is loaded (e.g. Snowpipe, append-only, every change event).
+Rules:     What should happen: insert new, update changed, keep history or not.
+           What a duplicate is and which one wins. Whether missing means deleted.
+Tool:      Which Snowflake feature to use (MERGE, dynamic table, stream + task…) and why.
+Limits:    Freshness, table sizes, cost, must be safe to rerun.
+Ask:       List your assumptions before the SQL. Then give queries I can run
+           to check the result (row counts, duplicate keys, totals).</code></pre>
+  <p>Filled in for Topic 10:</p>
+  <pre><code>Context: core.customers is the one-row-per-customer table that analysts use.
+Tables:  stg.customers (source) is loaded by Snowpipe, append-only: every change
+         event from the last 24 hours, so a customer can appear several times.
+         core.customers (target): one row per customer_id.
+Rules:   Insert new customers, update city and segment for existing ones (SCD Type 1).
+         The latest updated_at wins. A customer missing from stg is NOT deleted.
+Tool:    One Snowflake MERGE, with the source deduplicated using QUALIFY.
+Limits:  core.customers has 500M rows. The job runs daily and must be safe to rerun.
+Ask:     List assumptions first. Then give queries to check for duplicate
+         customer_ids and to compare row counts before and after.</code></pre>
+  <h4>Checklist: review AI-written SQL before you run it</h4>
+  <ol class="steps">
+    <li><b>Grain:</b> does the result have exactly one row per what it should? Run the duplicate-key check.</li>
+    <li><b>Source duplicates:</b> is the MERGE source deduplicated (<code>QUALIFY</code>)?</li>
+    <li><b>Joins:</b> is every join key unique on the side it joins to, or will rows multiply?</li>
+    <li><b>Deletes:</b> does it delete or overwrite anything you didn't ask it to?</li>
+    <li><b>NULLs:</b> <code>NOT IN</code> with a NULL, <code>a &lt;&gt; b</code> with a NULL, JSON null vs SQL NULL.</li>
+    <li><b>Rerun:</b> what happens if it runs twice? Is it idempotent?</li>
+    <li><b>Late data:</b> does a watermark or date filter skip rows that arrive late?</li>
+    <li><b>Transactions:</b> are statements that must succeed together inside <code>BEGIN … COMMIT</code>?</li>
+    <li><b>Cost:</b> will it prune, or scan the whole 500M-row target? Run it on a clone first (Topic 4).</li>
+    <li><b>Snowflake facts:</b> AI mixes up other databases' syntax and old Snowflake behaviour. Check anything that looks unfamiliar, like the corrections in Sessions 7–9.</li>
+  </ol>
+  <h4>Saying it in an interview</h4>
+  <p>If asked about AI: "I use AI to draft SQL faster. I decide the grain, keys, tool and edge cases before I prompt, and I validate the result with duplicate, count and total checks before it goes anywhere near production." Then show it: in design rounds, state the grain and the rerun behaviour before you write any SQL.</p>
+
   <h3>Beyond this handbook: what else to study</h3>
   <p>You asked: "I have handbooks for dbt, AWS, Airflow and CI/CD, I'm comfortable with SQL and can do PySpark. What else should I focus on?" In priority order for a data engineering interview with 3–5 years' experience:</p>
   <div class="table-wrap"><table>
@@ -2130,6 +2236,13 @@ MAX_FILE_SIZE = 268435456;   -- about 256 MB per file; Snowflake writes several 
   <p>Unloading is how you hand data to systems outside Snowflake: a partner's bucket, a Spark job, an archive. For another Snowflake account, data sharing (<a href="#t17">Topic 17</a>) avoids files altogether.</p>
 
 
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: where files land (bucket path, folders by date), the format and its quirks (header, quotes, NULL text), the target table, and that the job must be safe to rerun.</li>
+    <li>Check: <code>PATTERN</code> is a regex, not <code>*.csv</code>. No <code>FORCE = TRUE</code> in a retry. <code>VALIDATION_MODE</code> isn't combined with a transforming SELECT. <code>PURGE</code> only if you asked for it.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li>A <b>landing/raw layer</b> loaded as-is with lineage columns (<code>_file</code>, <code>_loaded_at</code>). Typing, cleaning and deduplication happen downstream, in dbt or with MERGE.</li>
@@ -2392,6 +2505,13 @@ ALTER PIPE raw.orders_pipe SET PIPE_EXECUTION_PAUSED = TRUE;</code></pre>
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q6.5</div>
     <p>Orders arrive as one CSV file every 10 minutes. Clickstream events arrive through Kafka and need to be on a dashboard within 10 seconds. Which loading method would you pick for each, and why?</p>
   </div>
+
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: the cloud (S3, Azure, GCS), latency needed, files per hour and their size, and whether files can arrive twice.</li>
+    <li>Check: S3 auto-ingest needs no notification integration (Azure and GCS do). No <code>PURGE</code>, <code>FORCE</code> or <code>FILES</code> in a pipe. Never <code>CREATE OR REPLACE PIPE</code> followed by <code>REFRESH</code> without thinking about duplicates.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -2763,6 +2883,13 @@ USING TEMPLATE (
     <details><summary>Hint</summary><p>Three lessons meet here: a path two levels deep (Lesson 2), keeping events with an empty array (Lesson 3), and what a cast does to a JSON null (Lesson 5).</p></details>
   </div>
 
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: a real sample payload, the grain you want (one row per event? per item?), which arrays may be empty, and whether <code>null</code> and a missing key mean the same thing.</li>
+    <li>Check: every path is cast (<code>::</code>), keys match the payload's exact case, <code>OUTER =&gt; TRUE</code> if parents must stay, and event-level amounts aren't summed after a FLATTEN.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li><b>Bronze → silver</b>: raw VARIANT table (bronze) → typed, flattened tables or dbt models (silver). Keep the raw payload so you can reprocess when logic changes.</li>
@@ -3031,6 +3158,13 @@ FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY scheduled_time DESC;</cod
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q8.5</div>
     <p>In the graph above, <code>etl.merge_orders</code> fails at 10:05. Does <code>etl.build_daily_sales</code> run? What's in the stream at 10:10?</p>
   </div>
+
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: the source table and how it changes (insert-only or updates and deletes), what the MERGE should do with each, how often, and that each change must be processed once.</li>
+    <li>Check: the stream is consumed inside DML (a SELECT alone doesn't move it), <code>METADATA$ACTION</code> is handled, the source is deduplicated, the task is resumed, and there's <code>WHEN SYSTEM$STREAM_HAS_DATA</code>.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -3456,6 +3590,13 @@ SELECT (SELECT COUNT(*) FROM raw.orders)            AS raw_orders,
     <p>Finance says yesterday's revenue on the dashboard is 2× their number. Using Steps 3–5, list the first three things you'd check, in order.</p>
   </div>
 
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: the SELECT's sources and grain, the freshness the business really needs, which warehouse to use, and which tables are middle layers (<code>DOWNSTREAM</code>).</li>
+    <li>Check: <code>DOWNSTREAM</code> without quotes, the lag isn't lower than needed (cost), join keys are unique, and after creating it, <code>SHOW DYNAMIC TABLES</code> says incremental, not full.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li>Replacing chains of stream + task pairs for simple transform layers (cleaning, joining, aggregating).</li>
@@ -3578,7 +3719,9 @@ WHEN NOT MATCHED THEN
     <tr><th>Source row</th><th>In target?</th><th>Result</th></tr>
     <tr><td>customer 7, Bengaluru</td><td>Yes (Pune)</td><td>Updated to Bengaluru</td></tr>
     <tr><td>customer 9, Kochi</td><td>No</td><td>Inserted</td></tr>
+    <tr><td><i>(customer 8 isn't in today's file)</i></td><td>Yes (Delhi)</td><td>Not touched. MERGE only acts on source rows.</td></tr>
   </table></div>
+  <p><b>Customer 8 is a business question, not a SQL one.</b> A daily file often contains only customers who <i>changed</i>, so "missing today" doesn't mean "deleted". Find out how the source marks deletions (a flag, a separate file, a full snapshot) before anyone writes a DELETE, and tell the AI.</p>
   <h4>What Snowflake does when it runs a MERGE <span class="tag p2">2</span></h4>
   <ol class="steps">
     <li><b>Join.</b> The source is joined to the target on the <code>ON</code> condition. This is a real join, so the target is scanned. On a big target, an extra condition that lets it prune (for example <code>AND t.order_date &gt;= '2026-11-01'</code> when changes only touch recent orders) can cut the cost a lot.</li>
@@ -3737,6 +3880,13 @@ WHEN NOT MATCHED THEN INSERT
   <p>Customer 8 has no NULL-key copy, because the second half of the UNION keeps only rows whose hash changed.</p>
   <p><b>In dbt</b>, <b>snapshots</b> build SCD Type 2 for you (<code>strategy='timestamp'</code> or <code>'check'</code>, see <a href="#t20">Topic 20</a>). Know how it works underneath anyway: it's an interview favourite.</p>
 
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: the business key, whether the source can repeat a key and which row wins, SCD1 or SCD2 and for which columns, whether missing means deleted, and the target's size.</li>
+    <li>Check: the source is deduplicated, no surprise <code>DELETE</code>, SCD2 statements run in one transaction, the change check handles NULLs (a hash, not <code>a &lt;&gt; b</code>), and running it twice changes nothing.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
+
   <h3>How it's used in real projects</h3>
   <ul>
     <li>Facts join to the dimension row valid at the event time: <code>ON f.customer_id = d.customer_id AND f.order_ts &gt;= d.valid_from AND (f.order_ts &lt; d.valid_to OR d.valid_to IS NULL)</code>.</li>
@@ -3802,6 +3952,21 @@ WHEN NOT MATCHED THEN INSERT
   <div class="ex"><div class="ex-head"><span class="lvl a">Advanced</span> E10.5: Prove idempotency</div>
     <p>How would you test that your SCD2 load is idempotent and correct? Describe the test data (including tricky cases) and the assertions.</p>
     <details><summary>Hint</summary><p>Tricky cases include: no change, a change back to an old value, NULLs, two changes in one batch, re-running the same batch.</p></details>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl i">Intermediate</span> E10.6: Review the AI's SQL</div>
+    <p>You asked an AI for "a query to keep core.customers in sync with stg.customers". <code>stg.customers</code> is loaded by Snowpipe, append-only, with every change event from the last 24 hours. <code>core.customers</code> has 500 million rows, one per customer. The AI returned:</p>
+    <pre><code>DELETE FROM core.customers
+WHERE customer_id NOT IN (SELECT customer_id FROM stg.customers);
+
+MERGE INTO core.customers t
+USING stg.customers s
+ON t.customer_id = s.customer_id
+WHEN MATCHED THEN UPDATE SET t.city = s.city, t.segment = s.segment,
+                             t.updated_at = s.updated_at
+WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
+  VALUES (s.customer_id, s.city, s.segment, s.updated_at);</code></pre>
+    <p>(a) Find every problem and say what would happen in production. (b) Write the prompt you should have given, using the template in the roadmap.</p>
+    <details><summary>Hint</summary><p>Go through the review checklist in the roadmap one line at a time. At least four of the ten items apply.</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
   <p><i>To be added when we work through these together.</i></p>
@@ -3991,6 +4156,13 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <tr><td>ExternalScan</td><td>Reads files from a stage or an external table</td></tr>
   </table></div>
   <p>One more quick win: <code>UNION</code> removes duplicates, which adds an expensive Aggregate. Use <code>UNION ALL</code> when duplicates can't happen or don't matter.</p>
+
+  <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
+  <ul>
+    <li>Tell it: paste the Query Profile numbers (partitions scanned/total, spill, row counts per join), the table sizes and the warehouse size. Not just the SQL.</li>
+    <li>Check: its fix matches the evidence. "Use a bigger warehouse" is only right for spilling after the data has been reduced. Functions on filter columns, and joins on non-unique keys, come first.</li>
+  </ul>
+  <p>The full prompt template and review checklist are in the <a href="#roadmap">Learning roadmap</a>.</p>
 
   <h3>How it's used in real projects</h3>
   <ul>
