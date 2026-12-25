@@ -166,6 +166,35 @@ h4{font-size:.98rem;margin:18px 0 6px}
 .tag.p1{background:var(--bad-soft);color:var(--bad)}
 .tag.p2{background:var(--warn-soft);color:var(--warn)}
 .tag.p3{background:var(--line);color:var(--muted)}
+/* Session 11: mock Snowsight screens and bar meters */
+.qp{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin:12px 0;overflow:hidden;font-size:.84rem;line-height:1.4}
+.qp-top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:7px 12px;background:var(--bg);border-bottom:1px solid var(--line);font-size:.76rem;color:var(--muted)}
+.qp-top b{color:var(--ink)}
+.qp-top .on{color:var(--accent);font-weight:700;border-bottom:2px solid var(--accent)}
+.qp-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+.qp-tree{padding:12px 10px;border-right:1px solid var(--line);min-width:0}
+.qp-row{display:flex;gap:8px;justify-content:center}
+.qp-op{position:relative;flex:0 1 210px;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:5px 8px 6px;overflow-wrap:anywhere}
+.qp-op b{display:block;font-size:.8rem;padding-right:40px}
+.qp-op small{display:block;color:var(--muted);font-size:.72rem}
+.qp-op i{position:absolute;top:5px;right:7px;font-style:normal;font-weight:700;font-size:.72rem}
+.qp-op.hot{border-color:var(--bad);background:var(--bad-soft)}.qp-op.hot i{color:var(--bad)}
+.qp-op.warm{border-color:var(--warn);background:var(--warn-soft)}.qp-op.warm i{color:var(--warn)}
+.qp-op.ok{border-color:var(--good);background:var(--good-soft)}.qp-op.ok i{color:var(--good)}
+.qp-edge{text-align:center;font-size:.7rem;color:var(--muted);padding:3px 0;font-variant-numeric:tabular-nums}
+.qp-side{padding:10px 12px;min-width:0}
+.qp-side h6{margin:10px 0 4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.qp-side h6:first-child{margin-top:0}
+.qp-kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:.78rem;font-variant-numeric:tabular-nums}
+.qp-kv>:nth-child(even){font-weight:700;text-align:right}
+.qp-kv .bad{color:var(--bad)}.qp-kv .good{color:var(--good)}
+.qp-note{padding:8px 12px;border-top:1px solid var(--line);font-size:.82rem;background:var(--bg)}
+.bars{display:grid;grid-template-columns:auto minmax(40px,1fr) auto;gap:4px 8px;align-items:center;font-size:.78rem;margin:6px 0}
+.bars .tr{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bars .tr>span{display:block;height:100%;background:var(--accent)}
+.bars .tr.r>span{background:var(--bad)}.bars .tr.w>span{background:var(--warn)}.bars .tr.g>span{background:var(--good)}
+.bars>b{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:820px){.qp-body{grid-template-columns:1fr}.qp-tree{border-right:0;border-bottom:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -208,6 +237,7 @@ h4{font-size:.98rem;margin:18px 0 6px}
     <li><b>Session 8 (20 Dec 2026):</b> You shared a lesson-by-lesson explanation of Topic 7 and a worked JSON → Silver exercise, because I hadn't taught it that way. Topic 7 now opens with eight lessons: why VARIANT, paths and casts, FLATTEN, the worked example, JSON null vs SQL NULL, PARSE_JSON and TRY_PARSE_JSON, changing JSON shapes (RECURSIVE FLATTEN, schema evolution, INFER_SCHEMA), and how VARIANT is stored. Corrections: FLATTEN paths keep the keys' own case, and OBJECT_CONSTRUCT leaves out NULL values. New exercise E7.6 for you to solve. You then asked for Topics 8–12 to be explained the same way. Each now opens with short lessons: Topic 8 (why streams, reading a stream, when the bookmark moves, tasks vs Airflow, stream + task + MERGE), Topic 9 (why dynamic tables, target lag and refreshes, running them, which tool when), Topic 10 (MERGE, the duplicate-source trap, incremental loads and idempotency, SCD Type 1 vs 2, SCD2 in two statements, SCD2 in one MERGE), Topic 11 (reading a profile, a slow query diagnosed, pruning, exploding joins, spilling and queuing, finding slow queries) and Topic 12 (the three caches, result cache, metadata, warehouse cache, the auto-suspend trade-off).</li>
     <li><b>Session 9 (21 Dec 2026):</b> You asked whether a dynamic table is just streams + tasks with a freshness setting, whether you still need <code>core.orders</code> first, and what this looks like as a real job. Topic 9 now has Lesson 6 (the same requirement built both ways, including the joined-table change that a stream on orders misses) and Lesson 7 (a real ticket from questions to monitoring). You then said target lag, freshness and the warehouse weren't clear: new Lesson 2 explains them in plain words, with a timeline, the cost of each lag, and the CREATE DYNAMIC TABLE code line by line. Your design-review answer and feedback are in Topic 9's "My answers". Correction: <code>TARGET_LAG = DOWNSTREAM</code> takes no quotes.</li>
     <li><b>Session 10 (21 Dec 2026):</b> You asked which topics a data engineer really needs, for more Snowflake-specific SQL, and how to use AI and your own knowledge together at work and in interviews. The roadmap now has "Where to spend your time on the job", "Snowflake-specific SQL a data engineer uses" and "You and AI: what you decide, what AI writes, what you check" (a tool-picking table, a prompt template and a review checklist). Topics 5–11 each have a "Working with AI on this topic" note. Topic 10 now covers why a customer missing from today's file isn't necessarily deleted, and has a new exercise, E10.6: review an AI's SQL.</li>
+    <li><b>Session 11 (25 Dec 2026):</b> You shared what you'd learned elsewhere for Topics 9–14, because my explanations were either too complex or too thin, and asked me to keep all of it, correct what's wrong, and add what's missing, with real examples and pictures. Topic 9 gained Lesson 8 (join fan-out, grain, DISTINCT). Topic 10 gained Lesson 7 (how a batch gets only new data, MERGE on a billion-row target, clustering vs ORDER BY, a slow MERGE). Topic 11 now shows what the Query Profile looks like in Snowsight, how to open it, and seven profiles with different numbers. Topic 12 gained cache pictures, Topics 13 and 14 were rewritten as lessons, and the roadmap gained "Why a company still needs you". Your answers and the answers you asked for are under each topic's "My answers &amp; feedback".</li>
   </ul>
 </section>
 
@@ -331,6 +361,55 @@ Ask:     List assumptions first. Then give queries to check for duplicate
   </ol>
   <h4>Saying it in an interview</h4>
   <p>If asked about AI: "I use AI to draft SQL faster. I decide the grain, keys, tool and edge cases before I prompt, and I validate the result with duplicate, count and total checks before it goes anywhere near production." Then show it: in design rounds, state the grain and the rerun behaviour before you write any SQL.</p>
+
+  <h3>Why a company still needs you: what you bring that AI can't</h3>
+  <p><i>(Session 11) You said you're confused about why a data engineer is needed when AI can do almost anything, that a company could just pay for Claude to do whatever you learn, and that you want to see what you bring so you feel confident, at least when it comes to Snowflake.</i></p>
+  <div class="plain"><b>One line</b>AI is very good at writing SQL. It doesn't know what the SQL should do, it can't see what your data really looks like, and it doesn't answer for the number on the finance dashboard or get paged when the load fails. A data engineer owns the pipeline: the decisions, the evidence and the result. AI is the fastest tool that engineer has.</div>
+  <h4>First, the honest part</h4>
+  <p>AI is changing this job. Typing SQL from memory is worth less than it used to be. The people at risk are the ones whose whole job is turning a ticket into SQL without asking anything. The people who become <i>more</i> valuable are the ones who can tell AI exactly what to build, and who catch it when it's wrong. Everything in this handbook trains you for the second group.</p>
+  <h4>What the job needs that AI doesn't have</h4>
+  <div class="table-wrap"><table>
+    <tr><th>The job needs</th><th>Why AI can't supply it on its own</th><th>Where you've already done it</th></tr>
+    <tr><td><b>Knowledge of your data</b></td><td>AI has never seen your <code>raw.customers</code>. It doesn't know customer 103 has three rows, or whether that's history or a loading bug. Someone has to run the queries and look.</td><td><a href="#t9">Topic 9</a>, Lesson 8: you spotted fan-out from 10M orders becoming 10.8M rows</td></tr>
+    <tr><td><b>The business rules</b></td><td>Whether "missing from today's file" means deleted, which duplicate wins, whether revenue counts cancelled orders. These are agreements between people, not facts in the code.</td><td><a href="#t10">Topic 10</a>: customer 8, and E10.6</td></tr>
+    <tr><td><b>Evidence from production</b></td><td>AI only sees what you paste. It doesn't open the Query Profile, see 40 of 9,000 partitions scanned, and know that a clustering key won't help.</td><td><a href="#t11">Topic 11</a>: sort vs clustering</td></tr>
+    <tr><td><b>Cost judgement</b></td><td>"Make it fresher" is one line of SQL and can cost four times the credits. Someone decides whether that freshness is worth it.</td><td><a href="#t9">Topic 9</a>, Lesson 2; <a href="#t13">Topic 13</a></td></tr>
+    <tr><td><b>Accountability</b></td><td>When the dashboard says $50,000 and finance says $55,000, a person finds out why, fixes it and explains it. "The AI wrote it" isn't an answer anyone accepts.</td><td><a href="#t9">Topic 9</a>, Lesson 7, Step 7</td></tr>
+    <tr><td><b>Safe changes to production</b></td><td>Someone decides whether a DELETE on 500 million rows may run, tests it on a clone first, and knows how to undo it with Time Travel.</td><td><a href="#t4">Topic 4</a>; E10.6</td></tr>
+    <tr><td><b>Checking the AI</b></td><td>AI is sometimes confidently wrong, in ways that look right. See below.</td><td>Every correction box in this handbook</td></tr>
+  </table></div>
+  <h4>Proof from this handbook: AI was wrong, and it looked right</h4>
+  <p>The AI explanations you pasted into this handbook were mostly very good. They also contained these mistakes. Each one would have cost real time in a real job:</p>
+  <ul>
+    <li><b>Topic 5:</b> a plain <code>VALIDATION_MODE</code> check on a table with extra columns. It reports an error on every row, so you'd chase a problem that isn't in the files.</li>
+    <li><b>Topic 6:</b> "S3 auto-ingest needs a notification integration". On AWS it doesn't, so you'd spend a day building something you don't need.</li>
+    <li><b>Topic 7:</b> a FLATTEN path in the wrong case. JSON keys are case-sensitive, so the column comes back NULL <i>with no error</i>. Only someone who checks the output catches it.</li>
+    <li><b>Topic 7:</b> assuming <code>OBJECT_CONSTRUCT</code> keeps NULLs. It drops those keys, silently.</li>
+    <li><b>Topic 9:</b> <code>TARGET_LAG = 'DOWNSTREAM'</code> in quotes. <code>DOWNSTREAM</code> is a keyword and goes without quotes.</li>
+    <li><b>Topic 11 (this session):</b> a practice query selected <code>C_CUSTKEY</code> from the TPC-H <code>ORDERS</code> table, which only has <code>O_CUSTKEY</code>. It fails the moment you run it.</li>
+  </ul>
+  <p>I make mistakes too. The point isn't which AI is better. It's that every AI output needs someone who knows Snowflake well enough to notice, and the worst mistakes (a NULL column, a doubled revenue figure) don't raise an error.</p>
+  <h4>Where you fit, in one picture</h4>
+  <div class="flowx">
+    <div class="g"><b>1. Ask</b><span>Grain, freshness, deletes, late data, who uses it</span></div>
+    <div class="g"><b>2. Look</b><span>Run the duplicate, NULL and row-count checks on the real data</span></div>
+    <div class="g"><b>3. Decide</b><span>Tool, keys, lag, cost, what a rerun does</span></div>
+    <div class="w"><b>4. AI drafts</b><span>From your precise prompt</span></div>
+    <div class="g"><b>5. Verify</b><span>Counts, totals, Query Profile, run it twice</span></div>
+    <div class="g"><b>6. Own</b><span>Deploy, monitor, fix, explain</span></div>
+  </div>
+  <p>AI does step 4, and helps with 2 and 5 when you give it the right evidence. Steps 1, 3 and 6 are the job.</p>
+  <h4>Things you've already done that a prompt alone wouldn't</h4>
+  <ul>
+    <li>Saw 10.8 million rows from 10 million orders and went straight to "what does one row in the customers table mean?" (<a href="#t9">Topic 9</a>).</li>
+    <li>Realised <code>DISTINCT</code> would hide duplicate orders instead of fixing them (<a href="#t9">Topic 9</a>).</li>
+    <li>Asked how a staging table gets only one day of data. That question decides whether late records are lost (<a href="#t10">Topic 10</a>).</li>
+    <li>Chose a clustering key only after seeing that November is 3% of the rows but 90% of the partitions were being read (<a href="#t11">Topic 11</a>).</li>
+    <li>Answered "add <code>LIMIT 20</code>" because the business only needs 20 rows: a requirement question, not a syntax one (<a href="#t11">Topic 11</a>).</li>
+  </ul>
+  <p>Interviews test exactly these judgement calls. They're why you're hired.</p>
+  <h4>If an interviewer asks "Couldn't AI just do your job?"</h4>
+  <p>"It does parts of my job faster, and I use it every day. It can't sit in the meeting where finance decides what revenue means, see that our customers table is append-only, or be accountable when a number is wrong. For example, I once caught a join that turned 10 million orders into 10.8 million rows because the customer table kept history. AI would have written that join without complaint. My value is knowing what to build, proving it's right, and owning it in production."</p>
 
   <h3>Beyond this handbook: what else to study</h3>
   <p>You asked: "I have handbooks for dbt, AWS, Airflow and CI/CD, I'm comfortable with SQL and can do PySpark. What else should I focus on?" In priority order for a data engineering interview with 3–5 years' experience:</p>
@@ -3513,7 +3592,7 @@ FROM raw.customers
 GROUP BY 1 HAVING COUNT(*) &gt; 1;</code></pre>
   <ol class="steps">
     <li>Check the columns, types, NULLs and sample values. Does <code>status</code> really say <code>COMPLETED</code>, or <code>complete</code>?</li>
-    <li>Check every join key is unique on the side you join to. Snowpipe tables are often <b>append-only</b>: every update to a customer adds a new row. Join orders to that, and each order comes out once per customer version, so revenue doubles (<a href="#t11">Topic 11</a>, Lesson 4).</li>
+    <li>Check every join key is unique on the side you join to. Snowpipe tables are often <b>append-only</b>: every update to a customer adds a new row. Join orders to that, and each order comes out once per customer version, so revenue doubles (<a href="#t11">Topic 11</a>, Lesson 6).</li>
   </ol>
   <h4>Step 4: Decide the grain, then write the SELECT</h4>
   <p><b>Grain</b> is what one row means. For <code>core.orders_enriched</code>: <b>one row per order</b>. Write that down. Every check after this compares against it.</p>
@@ -3590,6 +3669,175 @@ SELECT (SELECT COUNT(*) FROM raw.orders)            AS raw_orders,
     <p>Finance says yesterday's revenue on the dashboard is 2× their number. Using Steps 3–5, list the first three things you'd check, in order.</p>
   </div>
 
+  <h3>Lesson 8: Check the grain before you build: join fan-out <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>(Session 11) The scenario</h4>
+  <p>You're building <code>core.orders_enriched</code> from Lesson 7. <code>raw.orders</code> has 10 million rows and <code>raw.customers</code> has 2 million. Before creating the dynamic table, you test the SELECT:</p>
+  <pre><code>SELECT o.order_id, o.customer_id, o.amount, c.customer_segment
+FROM raw.orders o
+LEFT JOIN raw.customers c
+  ON o.customer_id = c.customer_id;</code></pre>
+  <p>It returns <b>10.8 million rows</b>. There are only 10 million orders.</p>
+  <p><b>Your answer:</b> "With a LEFT JOIN, if the left table has 10 million rows and the result has more, the right table isn't one row per customer. I'd check what one row in customers represents, because this is a classic fan-out." <b>Correct, and you used the right word.</b></p>
+  <div class="plain"><b>One line</b><b>Fan-out</b> (also called a row explosion) happens when one row on the left matches more than one row on the right, so it comes out of the join more than once. A LEFT JOIN promises to keep every left row. It doesn't promise to keep it only once.</div>
+  <h4>What it looks like</h4>
+  <div class="cmp">
+    <div><h5>raw.customers</h5><div class="table-wrap"><table><tr><th>customer_id</th><th>name</th><th>segment</th></tr><tr><td>101</td><td>Alex</td><td>Premium</td></tr><tr><td>102</td><td>Sarah</td><td>Standard</td></tr><tr><td>103</td><td>John</td><td>Premium</td></tr><tr><td>103</td><td>John</td><td>Gold</td></tr></table></div><p>Customer 103 appears twice.</p></div>
+    <div><h5>raw.orders</h5><div class="table-wrap"><table><tr><th>order_id</th><th>customer_id</th><th>amount</th></tr><tr><td>5001</td><td>101</td><td>100</td></tr><tr><td>5002</td><td>103</td><td>200</td></tr><tr><td>5003</td><td>102</td><td>150</td></tr></table></div><p>Three orders, one row each.</p></div>
+  </div>
+  <p>The join result:</p>
+  <div class="table-wrap"><table>
+    <tr><th>order_id</th><th>customer_id</th><th>amount</th><th>segment</th></tr>
+    <tr><td>5001</td><td>101</td><td>100</td><td>Premium</td></tr>
+    <tr><td><b>5002</b></td><td>103</td><td>200</td><td>Premium</td></tr>
+    <tr><td><b>5002</b></td><td>103</td><td>200</td><td>Gold</td></tr>
+    <tr><td>5003</td><td>102</td><td>150</td><td>Standard</td></tr>
+  </table></div>
+  <div class="flowx">
+    <div><b>Order 5002</b><span>One order, $200</span></div>
+    <div class="w"><b>Matches 2 customer rows</b><span>103 Premium and 103 Gold</span></div>
+    <div class="r"><b>Comes out twice</b><span>Revenue shows $400. Nothing errors.</span></div>
+  </div>
+  <h4>(Session 11) You asked: is that the only reason a join gives more rows?</h4>
+  <p>The rule is always the same: <b>one left row matches more than one right row</b>. What causes that can differ:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Cause</th><th>Example</th></tr>
+    <tr><td>Accidental duplicates</td><td>The same customer was loaded twice</td></tr>
+    <tr><td>History rows</td><td>SCD Type 2: one row per version of the customer (<a href="#t10">Topic 10</a>)</td></tr>
+    <tr><td>Append-only source</td><td>Snowpipe adds a new row for every change event, so a customer who changed 5 times has 5 rows</td></tr>
+    <tr><td>Wrong join key</td><td>Joining on <code>city</code> instead of <code>customer_id</code></td></tr>
+    <tr><td>Incomplete join condition</td><td>The real key is <code>(source_system, customer_id)</code>, but you joined on <code>customer_id</code> only</td></tr>
+    <tr><td>Different grain than you thought</td><td>The "customers" table is really one row per customer <i>account</i> or <i>address</i></td></tr>
+  </table></div>
+  <h4>What you do after you find it</h4>
+  <p>Don't delete anything yet. First find out what the repeated rows are.</p>
+  <pre><code>-- 1. Which customer_ids repeat, and how often?
+SELECT customer_id, COUNT(*) AS record_count
+FROM raw.customers
+GROUP BY customer_id
+HAVING COUNT(*) &gt; 1
+ORDER BY record_count DESC;
+
+-- 2. Look at one of them
+SELECT * FROM raw.customers WHERE customer_id = 103;</code></pre>
+  <p>Suppose the second query shows this:</p>
+  <div class="table-wrap"><table>
+    <tr><th>customer_id</th><th>segment</th><th>valid_from</th><th>valid_to</th></tr>
+    <tr><td>103</td><td>Premium</td><td>2024-01-01</td><td>2025-07-01</td></tr>
+    <tr><td>103</td><td>Gold</td><td>2025-07-01</td><td>NULL</td></tr>
+  </table></div>
+  <p>These aren't duplicates. They're <b>history</b>: John was Premium, then became Gold. The table stores one row per customer <i>version</i>.</p>
+  <h4>Three fixes, chosen by the business rule</h4>
+  <div class="boxes">
+    <div class="g"><b>A. "Show the current segment"</b>Keep only the current version of each customer, then join. One row per customer, so no fan-out.<span class="best">WHERE valid_to IS NULL</span></div>
+    <div><b>B. "Show the segment when the order was placed"</b>Join each order to the version that was valid at the order time: a point-in-time join.<span class="best">extra date conditions in the ON</span></div>
+    <div class="w"><b>C. "They really are accidental duplicates"</b>Find out why loading created them and fix that. Until then, dedupe with a rule the business agrees on.<span class="best">QUALIFY ROW_NUMBER() = 1</span></div>
+  </div>
+  <pre><code>-- A. Current segment only
+SELECT * FROM raw.customers WHERE valid_to IS NULL;
+
+-- B. The segment at the time of the order (point-in-time join)
+SELECT o.order_id, o.customer_id, o.order_ts, o.amount, c.customer_segment
+FROM raw.orders o
+LEFT JOIN raw.customers c
+  ON  o.customer_id = c.customer_id
+  AND o.order_ts &gt;= c.valid_from
+  AND o.order_ts &lt;  COALESCE(c.valid_to, '9999-12-31'::TIMESTAMP);
+
+-- C. Real accidental duplicates: keep the latest row per customer
+SELECT * FROM raw.customers
+QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1;</code></pre>
+  <ol class="steps">
+    <li><b>B, line by line:</b> the first condition finds the customer. The next two keep only the version whose date range contains the order time.</li>
+    <li><code>COALESCE(c.valid_to, '9999-12-31'::TIMESTAMP)</code>: the current version has no end date (NULL), so pretend it ends far in the future.</li>
+    <li><b>C, a warning:</b> never use this on history. It keeps one version and throws the rest away, so "segment at the time of the order" becomes impossible.</li>
+  </ol>
+  <div class="callout warn"><b>A trap worth knowing (added).</b> Fix B only works if one version ends exactly where the next begins. If <code>valid_to</code> is stored as the last <i>day</i> (Premium until 2025-06-30, Gold from 2025-07-01) but <code>order_ts</code> is a timestamp, an order at 2025-06-30 15:00 is at or after Premium's end and before Gold's start. It matches neither version, so its segment comes back NULL. Store <code>valid_to</code> as the next version's <code>valid_from</code>, as Topic 10 Lesson 5 does.</div>
+  <h4>Three checks before you deploy</h4>
+  <pre><code>-- 1. Is customer_id unique in the customer rows you join to?
+SELECT COUNT(*) AS total_rows, COUNT(DISTINCT customer_id) AS unique_customers
+FROM raw.customers
+WHERE valid_to IS NULL;
+
+-- 2. Does the join keep one row per order?
+SELECT COUNT(*) AS joined_rows, COUNT(DISTINCT o.order_id) AS unique_orders
+FROM raw.orders o
+LEFT JOIN raw.customers c ON o.customer_id = c.customer_id AND c.valid_to IS NULL;
+
+-- 3. History tables: do two versions of the same customer overlap? Must return 0 rows.
+SELECT a.customer_id
+FROM raw.customers a
+JOIN raw.customers b
+  ON  a.customer_id = b.customer_id
+  AND a.valid_from  &lt; b.valid_from
+  AND b.valid_from  &lt; COALESCE(a.valid_to, '9999-12-31'::TIMESTAMP);</code></pre>
+  <ol class="steps">
+    <li>Check 1: the two numbers must be equal.</li>
+    <li>Check 2: if <code>joined_rows</code> is bigger than <code>unique_orders</code>, something still fans out.</li>
+    <li>Check 3: compares each version with every later version of the same customer. If a later one starts before the earlier one ends, they overlap, and even a point-in-time join would return two rows for an order in that gap.</li>
+  </ol>
+  <h4>(Session 11) The current-segment question, and your answer</h4>
+  <p>Customer 103 has three rows: Basic (<code>is_current = FALSE</code>), Premium (FALSE), Gold (TRUE). The rule: "the dashboard always shows the customer's <b>current</b> segment, whatever it was when the order was placed."</p>
+  <p><b>Your answer:</b> "Filter <code>WHERE is_current = TRUE</code>, so there's one row per customer and no fan-out when joined to orders, because the grain of both tables is the same. No need for DISTINCT, for the same reason."</p>
+  <p><b>Feedback (9/10).</b> The fix is right. One correction to the reasoning: <b>the grains are different</b>.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Table</th><th>Grain</th></tr>
+    <tr><td><code>raw.orders</code></td><td>One row per order</td></tr>
+    <tr><td><code>raw.customers WHERE is_current</code></td><td>One row per customer</td></tr>
+  </table></div>
+  <p>The join is safe because <code>customer_id</code> is <b>unique on the side you join to</b>. That's a <b>many-to-one</b> join: many orders, each matching at most one customer. A many-to-one join keeps the grain of the "many" side, so you still have one row per order.</p>
+  <pre><code>SELECT o.order_id, o.customer_id, o.amount, c.customer_segment
+FROM raw.orders o
+LEFT JOIN (
+  SELECT * FROM raw.customers WHERE is_current = TRUE
+) c
+  ON o.customer_id = c.customer_id;
+
+-- Prove the assumption: must return 0 rows
+SELECT customer_id, COUNT(*)
+FROM raw.customers
+WHERE is_current = TRUE
+GROUP BY customer_id
+HAVING COUNT(*) &gt; 1;</code></pre>
+  <div class="plain"><b>One line</b>A join keeps your grain when its key is unique on the side you're joining <i>to</i>. Check that, not whether the two tables "have the same grain".</div>
+  <h4>Why not just add DISTINCT?</h4>
+  <p><b>DISTINCT hides duplicate output rows. It doesn't fix a wrong join.</b> If order 5001 matched two customer rows with different segments, DISTINCT keeps both, because the rows aren't identical:</p>
+  <div class="table-wrap"><table>
+    <tr><th>order_id</th><th>amount</th><th>segment</th></tr>
+    <tr><td>5001</td><td>100</td><td>Premium</td></tr>
+    <tr><td>5001</td><td>100</td><td>Gold</td></tr>
+  </table></div>
+  <p>And if they happened to be identical, DISTINCT would hide the symptom until the next change brought it back. It's also an extra Aggregate over every row and column of a large result (<a href="#t11">Topic 11</a>). In production, fix the join and keep the grain.</p>
+  <h4>(Session 11) You asked: Alex has orders 1, 2, 3, 4. Is that fine? And what if order 1 appears twice?</h4>
+  <p><b>Alex placing four orders is completely normal.</b> The orders table has one row per order, so customer 3 appears four times. Joined to one Alex row, you still get four rows:</p>
+  <div class="table-wrap"><table>
+    <tr><th>order_id</th><th>customer_id</th><th>amount</th><th>name</th></tr>
+    <tr><td>1</td><td>3</td><td>100</td><td>Alex</td></tr>
+    <tr><td>2</td><td>3</td><td>200</td><td>Alex</td></tr>
+    <tr><td>3</td><td>3</td><td>150</td><td>Alex</td></tr>
+    <tr><td>4</td><td>3</td><td>300</td><td>Alex</td></tr>
+  </table></div>
+  <p><b>If order 1 was loaded twice</b>, the source has 5 rows but only 4 order IDs. Your reasoning was right: if the two copies are identical, <code>SELECT DISTINCT</code> gives back 4 rows. But look at this case:</p>
+  <div class="table-wrap"><table>
+    <tr><th>order_id</th><th>customer_id</th><th>amount</th></tr>
+    <tr><td>1</td><td>3</td><td>100</td></tr>
+    <tr><td>1</td><td>3</td><td>120</td></tr>
+    <tr><td>2</td><td>3</td><td>200</td></tr>
+  </table></div>
+  <p>DISTINCT keeps both order 1 rows, because they differ. Which amount is right? DISTINCT can't know. You need a <b>business rule</b>, such as "the row with the latest <code>updated_at</code> wins" (<code>QUALIFY ROW_NUMBER()</code>).</p>
+  <h4>Two different problems: check both</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Problem</th><th>How you check</th></tr>
+    <tr><td>Duplicate orders in the source</td><td>Is <code>order_id</code> unique in <code>raw.orders</code>?</td></tr>
+    <tr><td>Fan-out caused by the join</td><td>Is <code>customer_id</code> unique in the customer rows you join to?</td></tr>
+  </table></div>
+  <p>They can happen at the same time. Even with perfectly unique order IDs, one duplicate customer row multiplies that customer's orders.</p>
+  <div class="callout"><b>The mental model.</b> A repeated <code>customer_id</code> in orders is normal: customers place many orders. A repeated <code>order_id</code> in orders is a data-quality problem. A repeated <code>customer_id</code> in the customer lookup is a fan-out waiting to happen. Also check whether an ID is unique everywhere or only within one source system: the real key may be <code>(source_system, order_id)</code>.</div>
+  <h4>Saying it in an interview</h4>
+  <p>"If a join returns more rows than I expect, I check the grain of both tables and whether the join key is unique on the side I'm joining to. If the right side keeps history, I ask whether the business needs the current record or the one valid when the event happened, and filter or join on dates accordingly. I don't use DISTINCT, because it hides the problem instead of fixing the join."</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q9.6</div>
+    <p><code>raw.orders</code> has <code>COUNT(*) = 10,000,000</code> and <code>COUNT(DISTINCT order_id) = 9,999,000</code>. After a LEFT JOIN to current customers you get exactly 10,000,000 rows. Is this fan-out, duplicate source orders, or both? What would you do about it?</p>
+  </div>
+
   <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
   <ul>
     <li>Tell it: the SELECT's sources and grain, the freshness the business really needs, which warehouse to use, and which tables are middle layers (<code>DOWNSTREAM</code>).</li>
@@ -3661,6 +3909,8 @@ SELECT (SELECT COUNT(*) FROM raw.orders)            AS raw_orders,
     <li><b>Streams + tasks aren't "the same, every 15 minutes".</b> You'd write the MERGE yourself, including picking up changes from every joined table (Lesson 6).</li>
   </ol>
   <p><b>What a full answer adds:</b> look at the source tables (types, NULLs, duplicate keys), write down the grain (one row per order), write and test the SELECT, <i>then</i> pick dynamic table vs streams + tasks vs dbt, then test counts and totals, deploy, and monitor refreshes, freshness and cost (Lesson 7).</p>
+<h4>Session 11: fan-out, grain and DISTINCT</h4>
+  <p>Your three answers (the 10.8M rows, the current segment, and DISTINCT with Alex's orders) and the feedback on each are inside <b>Lesson 8</b>, where they're part of the lesson. Summary: fan-out diagnosis correct; current-segment fix correct (9/10), with one correction: the tables have <i>different</i> grains and the join is safe because it's many-to-one; DISTINCT reasoning correct, plus the case it can't handle (two different amounts for one order).</p>
 </section>
 
 <!-- ===================================================== -->
@@ -3696,9 +3946,33 @@ SELECT (SELECT COUNT(*) FROM raw.orders)            AS raw_orders,
   <h4>The problem</h4>
   <p>Every night <code>stg.customers</code> gets yesterday's customer records from the app. Some customers are new. Some already exist but moved city. You want <code>core.customers</code> to have one up-to-date row per customer.</p>
   <ul>
-    <li>Plain <code>INSERT</code>? Existing customers get a second row.</li>
+    <li>Plain <code>INSERT</code>? Existing customers get a second row (picture below).</li>
     <li>Delete everything and reload? Fine for 10,000 rows, not for 500 million.</li>
   </ul>
+  <p><b>(Session 11) The real setup.</b> Picture a large telecom company. Customers change their details in the customer app. Your team already owns the loading; <b>your job is keeping <code>core.customers</code> right</b>, because analysts use it every day.</p>
+  <div class="flowx">
+    <div><b>Customer app</b><span>Where details change</span></div>
+    <div><b>S3 → Snowpipe</b><span>Files land and load</span></div>
+    <div><b>stg.customers</b><span>Today's changed records</span></div>
+    <div class="g"><b>MERGE</b><span>Your job</span></div>
+    <div><b>core.customers</b><span>One current row per customer</span></div>
+  </div>
+  <p>It's 8 AM and yesterday's changes are in staging:</p>
+  <div class="cmp">
+    <div><h5>stg.customers (today)</h5><div class="table-wrap"><table><tr><th>id</th><th>city</th><th>segment</th></tr><tr><td>7</td><td>Bengaluru</td><td>Premium</td></tr><tr><td>9</td><td>Kochi</td><td>Standard</td></tr><tr><td>12</td><td>Mumbai</td><td>Gold</td></tr></table></div></div>
+    <div><h5>core.customers (now)</h5><div class="table-wrap"><table><tr><th>id</th><th>city</th><th>segment</th></tr><tr><td>7</td><td>Pune</td><td>Premium</td></tr><tr><td>8</td><td>Delhi</td><td>Standard</td></tr><tr><td>12</td><td>Mumbai</td><td>Silver</td></tr></table></div></div>
+  </div>
+  <p>Customer 7 moved to Bengaluru, 9 is new, 12 went from Silver to Gold, and 8 isn't in today's data. Here's what a plain <code>INSERT INTO core.customers SELECT * FROM stg.customers</code> would leave:</p>
+  <div class="table-wrap"><table>
+    <tr><th>id</th><th>city</th><th>segment</th><th></th></tr>
+    <tr><td>7</td><td>Pune</td><td>Premium</td><td></td></tr>
+    <tr><td>7</td><td>Bengaluru</td><td>Premium</td><td><span class="pill wh">duplicate</span></td></tr>
+    <tr><td>8</td><td>Delhi</td><td>Standard</td><td></td></tr>
+    <tr><td>9</td><td>Kochi</td><td>Standard</td><td></td></tr>
+    <tr><td>12</td><td>Mumbai</td><td>Silver</td><td></td></tr>
+    <tr><td>12</td><td>Mumbai</td><td>Gold</td><td><span class="pill wh">duplicate</span></td></tr>
+  </table></div>
+  <p>Two rows for customers 7 and 12. You need something that compares today's data with what's already there.</p>
   <div class="plain"><b>One line</b><code>MERGE</code> compares a source with a target on a key and, row by row, updates the ones that exist and inserts the ones that don't. This is called an <b>upsert</b>.</div>
   <pre><code>MERGE INTO core.customers t
 USING stg.customers s
@@ -3719,7 +3993,16 @@ WHEN NOT MATCHED THEN
     <tr><th>Source row</th><th>In target?</th><th>Result</th></tr>
     <tr><td>customer 7, Bengaluru</td><td>Yes (Pune)</td><td>Updated to Bengaluru</td></tr>
     <tr><td>customer 9, Kochi</td><td>No</td><td>Inserted</td></tr>
+    <tr><td>customer 12, Gold</td><td>Yes (Silver)</td><td>Updated to Gold</td></tr>
     <tr><td><i>(customer 8 isn't in today's file)</i></td><td>Yes (Delhi)</td><td>Not touched. MERGE only acts on source rows.</td></tr>
+  </table></div>
+  <p><b>core.customers after the MERGE:</b></p>
+  <div class="table-wrap"><table>
+    <tr><th>id</th><th>city</th><th>segment</th><th>What happened</th></tr>
+    <tr><td>7</td><td>Bengaluru</td><td>Premium</td><td><span class="pill wh">updated</span></td></tr>
+    <tr><td>8</td><td>Delhi</td><td>Standard</td><td><span class="pill cold">unchanged</span></td></tr>
+    <tr><td>9</td><td>Kochi</td><td>Standard</td><td><span class="pill res">inserted</span></td></tr>
+    <tr><td>12</td><td>Mumbai</td><td>Gold</td><td><span class="pill wh">updated</span></td></tr>
   </table></div>
   <p><b>Customer 8 is a business question, not a SQL one.</b> A daily file often contains only customers who <i>changed</i>, so "missing today" doesn't mean "deleted". Find out how the source marks deletions (a flag, a separate file, a full snapshot) before anyone writes a DELETE, and tell the AI.</p>
   <h4>What Snowflake does when it runs a MERGE <span class="tag p2">2</span></h4>
@@ -3880,6 +4163,171 @@ WHEN NOT MATCHED THEN INSERT
   <p>Customer 8 has no NULL-key copy, because the second half of the UNION keeps only rows whose hash changed.</p>
   <p><b>In dbt</b>, <b>snapshots</b> build SCD Type 2 for you (<code>strategy='timestamp'</code> or <code>'check'</code>, see <a href="#t20">Topic 20</a>). Know how it works underneath anyway: it's an interview favourite.</p>
 
+  <h3>Lesson 7: MERGE in a real pipeline: only new data in, a billion rows to match <span class="tag p1">1 · Must know</span></h3>
+  <p><i>(Session 11) You asked three questions that every real MERGE pipeline has to answer. This lesson takes them one at a time.</i></p>
+
+  <h4>Question 1: S3 has every file since day one. How does staging get only one day?</h4>
+  <p><b>It doesn't happen by itself.</b> The pipeline has to decide what goes into each batch. S3 usually looks like this after a year:</p>
+  <pre><code>s3://company-data/customers/
+  2026/
+    12/
+      19/  customers_001.csv
+      20/  customers_001.csv
+      21/  customers_001.csv   ← today's batch
+  …365 days of folders…</code></pre>
+  <p>There are two common ways to take only the new part.</p>
+  <p><b>Way A: load only today's folder.</b> The stage path picks the folder, so COPY doesn't even list the others (<a href="#t5">Topic 5</a>; in Airflow the date comes from the run's date):</p>
+  <pre><code>COPY INTO raw.customers
+FROM @customer_stage/2026/12/21/;</code></pre>
+  <p><b>Way B: load everything as it arrives, then process only what's new.</b> Snowpipe keeps loading files into <code>raw.customers</code>, which grows forever. Each run picks up only the rows that arrived since the last successful run, using a <b>watermark</b> or a <b>stream</b>.</p>
+  <div class="flowx">
+    <div><b>S3</b><span>Years of files</span></div>
+    <div><b>Snowpipe</b><span>Loads each file once</span></div>
+    <div><b>raw.customers</b><span>All history piles up here</span></div>
+    <div class="g"><b>Stream or watermark</b><span>"What's new since last time?"</span></div>
+    <div><b>This run's batch</b><span>Only the new rows</span></div>
+    <div><b>MERGE → core.customers</b><span>One row per customer</span></div>
+  </div>
+  <p><b>S3 and raw keep years of data. Each batch holds only what's new.</b> You control what enters the batch.</p>
+  <h4>Which timestamp? <code>updated_at</code> vs <code>_loaded_at</code></h4>
+  <div class="table-wrap"><table>
+    <tr><th>Column</th><th>Means</th><th>Safe for picking the batch?</th></tr>
+    <tr><td><code>updated_at</code></td><td>When the customer changed in the source app</td><td>No. A change made at 23:50 may arrive at 00:30, after the 00:00 run has moved past 23:50, so it's never picked up.</td></tr>
+    <tr><td><code>_loaded_at</code></td><td>When the row arrived in Snowflake (set during loading, <a href="#t5">Topic 5</a>)</td><td>Yes. A late change gets a late <code>_loaded_at</code>, so the next run sees it.</td></tr>
+  </table></div>
+  <p>Use <code>updated_at</code> to decide <i>which version wins</i>. Use <code>_loaded_at</code> to decide <i>what's new</i>.</p>
+  <h4>A watermark that's safe to retry: the control table</h4>
+  <p>Don't hard-code "yesterday". Store the point the last <b>successful</b> run reached, and move it only when the MERGE succeeds.</p>
+  <div class="table-wrap"><table>
+    <tr><th>pipeline_name</th><th>last_loaded_at</th></tr>
+    <tr><td>customers</td><td>2026-12-20 23:59:59</td></tr>
+  </table></div>
+  <pre><code>-- Where this run stops (rows arriving during the run wait for the next one)
+SET run_end = (SELECT MAX(_loaded_at) FROM raw.customers);
+
+BEGIN;
+
+MERGE INTO core.customers t
+USING (
+  SELECT *
+  FROM raw.customers
+  WHERE _loaded_at &gt;  (SELECT last_loaded_at FROM ops.pipeline_watermarks
+                       WHERE pipeline_name = 'customers')
+    AND _loaded_at &lt;= $run_end
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1
+) s
+ON t.customer_id = s.customer_id
+WHEN MATCHED THEN UPDATE SET t.city = s.city, t.segment = s.segment, t.updated_at = s.updated_at
+WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
+  VALUES (s.customer_id, s.city, s.segment, s.updated_at);
+
+UPDATE ops.pipeline_watermarks
+SET last_loaded_at = $run_end
+WHERE pipeline_name = 'customers';
+
+COMMIT;</code></pre>
+  <ol class="steps">
+    <li><code>SET run_end = …</code>: fix the end of this batch before reading, so the run has a clear boundary.</li>
+    <li><code>_loaded_at &gt; last_loaded_at AND _loaded_at &lt;= $run_end</code>: only rows loaded after the last successful run, up to this run's end.</li>
+    <li><code>QUALIFY ROW_NUMBER() …</code>: a customer who changed twice in the batch keeps only the latest change, so the MERGE doesn't hit the duplicate-source error (Lesson 2).</li>
+    <li><code>BEGIN … COMMIT</code> around the MERGE <i>and</i> the watermark update: if the MERGE fails, the watermark doesn't move, and the next run retries the same rows. Nothing is skipped.</li>
+  </ol>
+  <div class="callout warn"><b>A gap to know about (added).</b> A Snowpipe load that started just before <code>run_end</code> can commit a moment after it, with a <code>_loaded_at</code> slightly older than <code>run_end</code>. The next run starts after <code>run_end</code>, so those rows are skipped. Teams handle this by re-reading a small overlap, say the last 10 minutes (harmless, because the MERGE is idempotent), or by using a <b>stream</b>, which tracks committed changes rather than timestamps.</div>
+  <p><b>The stream version</b> (<a href="#t8">Topic 8</a>) needs no control table. The stream remembers its own position, and it moves only when the MERGE that reads it commits:</p>
+  <pre><code>CREATE STREAM raw_customers_stream ON TABLE raw.customers APPEND_ONLY = TRUE;
+
+MERGE INTO core.customers t
+USING (
+  SELECT * FROM raw_customers_stream
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY updated_at DESC) = 1
+) s
+ON t.customer_id = s.customer_id
+WHEN MATCHED THEN UPDATE SET t.city = s.city, t.segment = s.segment, t.updated_at = s.updated_at
+WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
+  VALUES (s.customer_id, s.city, s.segment, s.updated_at);</code></pre>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.6</div>
+    <p>Someone removed the <code>BEGIN … COMMIT</code>. One night the MERGE commits, then the job crashes before the watermark UPDATE runs. What happens on the next run? Is that a problem?</p>
+  </div>
+
+  <h4>Question 2: with a billion-row target, does MERGE compare against all of it?</h4>
+  <p>The batch has 10,000 changed customers. <code>core.customers</code> has 1 billion. Logically the MERGE must find which of the billion match the 10,000. <b>That doesn't mean it reads a billion rows.</b></p>
+  <p>Snowflake collects the source's <code>customer_id</code> values and compares them with each target micro-partition's min/max for <code>customer_id</code> (<a href="#t2">Topic 2</a>). Partitions whose range can't contain any of them are skipped. In the profile this shows as a <b>JoinFilter</b> and a lower "partitions scanned" on the target's TableScan (<a href="#t11">Topic 11</a>).</p>
+  <div class="mp">
+    <div class="p skip"><b>P1</b>ids 1–10,000<em>skip</em></div>
+    <div class="p hit"><b>P2</b>ids 10,001–20,000<em>read</em></div>
+    <div class="p skip"><b>P3</b>ids 20,001–30,000<em>skip</em></div>
+    <div class="p skip"><b>P4</b>ids 30,001–40,000<em>skip</em></div>
+    <div class="p hit"><b>P5</b>ids 40,001–50,000<em>read</em></div>
+    <div class="p skip"><b>P6</b>ids 50,001–60,000<em>skip</em></div>
+  </div>
+  <p>That works when each partition covers a <b>narrow</b> range of IDs, as above. If IDs are scattered and every partition holds IDs from 1 to 1 billion, every partition's range matches, and nothing can be skipped.</p>
+  <p><b>Your idea:</b> "Store the target in customer_id order, so Snowflake can jump straight to the right micro-partitions." That's exactly what a <b>clustering key</b> is for:</p>
+  <pre><code>ALTER TABLE core.customers CLUSTER BY (customer_id);</code></pre>
+  <p>But a senior engineer doesn't add one automatically. It's not an index, it doesn't guarantee one ID per partition, it doesn't make every MERGE cheap, and keeping the table clustered costs serverless credits (Automatic Clustering). Look at the Query Profile first: is the target scan really where the time goes, and how many partitions does it read?</p>
+  <div class="callout"><b>Added: three cheaper things to check first.</b> (1) Tables loaded in ID order are often <b>naturally clustered</b>, because new customers get new, higher IDs. Check before paying. (2) If changes only touch recent rows, add a range condition to the <code>ON</code> clause so the target can prune (Lesson 1). (3) For a unique ID, Snowflake suggests clustering on an expression that groups nearby values, such as <code>CLUSTER BY (TRUNC(customer_id, -4))</code> (blocks of 10,000 IDs), so there are fewer distinct values to keep in order.</div>
+  <h4>Your other point: what happens to the old micro-partitions?</h4>
+  <p><b>You had it right.</b> Micro-partitions are never edited. A MERGE writes new ones, then the table's metadata is switched to point at them:</p>
+  <div class="flowx">
+    <div><b>Before</b><span>Table → P1, P2, P3. Customer 7 (Pune) is in P2.</span></div>
+    <div class="g"><b>MERGE writes P2′</b><span>A full copy of P2 with Bengaluru for customer 7</span></div>
+    <div><b>Commit</b><span>Table → P1, P2′, P3. Queries now see P2′.</span></div>
+    <div class="w"><b>Old P2</b><span>Kept for Time Travel, then Fail-safe (<a href="#t4">Topic 4</a>), then deleted</span></div>
+  </div>
+  <p>So the old partitions don't stay in the table as duplicates. They're kept outside it for recovery, and you pay storage for them until they expire.</p>
+
+  <h4>Question 3: isn't a clustering key just ORDER BY?</h4>
+  <p>Close, but not quite. Your first picture is what <b>perfectly ordered</b> data looks like:</p>
+  <div class="mp">
+    <div class="p"><b>P1</b>1–20</div><div class="p hit"><b>P2</b>21–40<em>id 35 is here</em></div><div class="p skip"><b>P3</b>41–60</div><div class="p skip"><b>P4</b>61–80</div><div class="p skip"><b>P5</b>81–100</div><div class="p skip"><b>P6</b>101–120</div>
+  </div>
+  <p>Looking for customer 35, Snowflake reads only P2. Now compare a table that was never organised with one that's clustered:</p>
+  <div class="cmp">
+    <div><h5>Poorly clustered</h5><p>P1: 4, 81, 12, 5 · P2: 19, 7, 92, 4 · P3: 55, 8, 20, 91 · P4: 3, 75, 6, 48. Every partition's min/max covers almost everything, so a lookup reads them all.</p></div>
+    <div><h5>Well clustered</h5><p>P1: 1–25 · P2: 26–50 · P3: 51–75 · P4: 76–100, with a little overlap at the edges. A lookup reads one or two.</p></div>
+  </div>
+  <ul>
+    <li><b>A clustering key</b> tells Snowflake which column should decide how rows are grouped into micro-partitions. When the table drifts out of order, Automatic Clustering re-sorts parts of it in the background, using serverless credits.</li>
+    <li><b>The goal is narrow ranges</b>, not perfect order. Some overlap is normal.</li>
+    <li><b>Your third picture</b> (P1 holds customers 4 and 5, P2 holds 7 and 19) isn't the goal. For a unique ID, clustering means <i>nearby</i> IDs sit together, so each partition covers a small slice of the ID range.</li>
+    <li><b><code>ORDER BY</code> in a SELECT</b> only sorts the result you get back. It doesn't change how the table is stored.</li>
+    <li><b>Added: loading in order does help, once.</b> <code>INSERT … SELECT … ORDER BY customer_id</code>, or a <code>CREATE TABLE … AS SELECT … ORDER BY</code>, writes nicely ordered micro-partitions. Later inserts and MERGEs slowly mix them up. A clustering key is how you ask Snowflake to keep fixing that.</li>
+  </ul>
+  <p>You measure how well a table is clustered with <code>SYSTEM$CLUSTERING_INFORMATION</code>. <a href="#t11">Topic 11</a>, Lesson 5 shows its output and how to read it.</p>
+
+  <h4>(Session 11) "The MERGE is getting slower. What do you investigate?"</h4>
+  <p><b>Your answer:</b> "It's probably scanning the whole target and the metadata isn't helping. I'd look at the EXPLAIN and see how many partitions are scanned; if it's almost all of them, add a clustering key. I don't see any other reason."</p>
+  <p><b>Feedback.</b> Good instinct: look at partitions scanned before changing anything. Two corrections. First, the tool: <code>EXPLAIN</code> shows the <i>plan</i> before running. To see what <i>actually happened</i>, use the Query Profile.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Tool</th><th>What it tells you</th></tr>
+    <tr><td><code>EXPLAIN</code></td><td>The planned steps, before the query runs</td></tr>
+    <tr><td>Query Profile</td><td>What really happened: time per step, rows, partitions, spill (<a href="#t11">Topic 11</a>)</td></tr>
+    <tr><td>Query history</td><td>Run times over days, so you can see when it got slower and by how much</td></tr>
+    <tr><td><code>SYSTEM$CLUSTERING_INFORMATION</code></td><td>How well the table is organised on a column</td></tr>
+  </table></div>
+  <p>Second, there <i>are</i> other reasons. A slow MERGE doesn't automatically mean poor clustering:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Possible cause</th><th>What's going on</th></tr>
+    <tr><td>Poor pruning on the target</td><td>Too many target partitions are read</td></tr>
+    <tr><td>The batch grew</td><td>10,000 rows became 2 million, for example after an upstream backfill</td></tr>
+    <tr><td>Duplicate source keys</td><td>The dedupe step is heavy, or the MERGE fails with "duplicate row detected"</td></tr>
+    <tr><td>Fan-out in the source query</td><td>The batch query joins to a history table and produces 5 rows per customer</td></tr>
+    <tr><td>Warehouse too small</td><td>The join spills to disk</td></tr>
+    <tr><td>Other workloads</td><td>The MERGE waits in a queue behind other queries</td></tr>
+  </table></div>
+  <p>Suppose the profile for the slow MERGE looks like this:</p>
+  <div class="qp"><div class="qp-top"><span><b>MERGE INTO core.customers · 6m 40s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Merge [1]</b><i>7%</i><small>writes the changed micro-partitions</small></div></div><div class="qp-edge">↑ 10,000 rows</div><div class="qp-row"><div class="qp-op "><b>Join [2]</b><i>12%</i><small>10,000 + 1,000,000,000 rows in</small></div></div><div class="qp-edge">↑ 10,000 &nbsp;&nbsp;&nbsp; ↑ 1,000,000,000</div><div class="qp-row"><div class="qp-op "><b>TableScan [3]</b><i>1%</i><small>STG.CUSTOMERS</small></div><div class="qp-op hot"><b>TableScan [4]</b><i>78%</i><small>CORE.CUSTOMERS</small></div></div></div><div class="qp-side"><h6>Statistics · TableScan [4]</h6><div class="qp-kv"><span>Partitions scanned</span><span class="bad">9,800</span><span>Partitions total</span><span class="">10,000</span><span>Bytes scanned</span><span class="">612 GB</span><span>Bytes spilled</span><span class="">0</span></div></div></div><div class="qp-note">Illustrative numbers. The target scan takes 78% of the time and reads 98% of the partitions.</div></div>
+  <p><b>Your diagnosis:</b> "Almost all the micro-partitions are being scanned, so pruning is poor." <b>Correct.</b> The next step isn't "add a clustering key"; it's "why is pruning poor?":</p>
+  <ol class="steps">
+    <li><b>Is the table already clustered on <code>customer_id</code>?</b> Check with <code>SYSTEM$CLUSTERING_INFORMATION</code>.</li>
+    <li><b>Is the join on the raw column?</b> <code>ON t.customer_id = s.customer_id::NUMBER</code> or a <code>TRIM()</code> around the key can stop pruning, just like a function in a WHERE clause. Fix the types at load time instead.</li>
+    <li><b>Where are the incoming IDs?</b> If the 10,000 changed customers are spread evenly across all IDs, they touch most partitions however well the table is organised.</li>
+    <li><b>Is the target scan really the bottleneck?</b> Here it is (78%). If it were 5%, clustering wouldn't be the fix.</li>
+  </ol>
+  <div class="callout"><b>Added: the arithmetic behind point 3.</b> With 10,000 partitions and 10,000 changed customers whose IDs are spread at random, each partition has a good chance of holding at least one of them. On average about 63% of the partitions contain one, so even a perfectly clustered table reads about 6,300 of them. Clustering helps when the changed IDs are <b>bunched together</b>, not when they're everywhere.</div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q10.7</div>
+    <p>Now the 10,000 incoming customers all have IDs between 100,000 and 110,000. How could clustering by <code>customer_id</code> help this MERGE? Roughly how many partitions would it need to read?</p>
+  </div>
+
   <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
   <ul>
     <li>Tell it: the business key, whether the source can repeat a key and which row wins, SCD1 or SCD2 and for which columns, whether missing means deleted, and the target's size.</li>
@@ -3969,7 +4417,20 @@ WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
     <details><summary>Hint</summary><p>Go through the review checklist in the roadmap one line at a time. At least four of the ten items apply.</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
-  <p><i>To be added when we work through these together.</i></p>
+  <h4>Session 11: Q10.1, running the same MERGE twice</h4>
+  <p><b>Your answer:</b> "The result would be the same, because the second time the MERGE sees id 7 already in the target and won't do anything. If the source changed and the MERGE ran again, it would update rows that already exist when something important changed, and insert the new rows."</p>
+  <p><b>Feedback.</b> The final state is right: the table ends up identical, so the MERGE is <b>idempotent</b>. One correction: it isn't true that it "won't do anything". This MERGE says <code>WHEN MATCHED THEN UPDATE</code> with no condition, so on the second run every matched row is updated again: Bengaluru is written over Bengaluru. Snowflake still rewrites those micro-partitions, spends credits, and pushes the old copies into Time Travel storage.</p>
+  <p>A production MERGE updates only when something actually changed:</p>
+  <pre><code>WHEN MATCHED AND (
+       t.city    IS DISTINCT FROM s.city
+    OR t.segment IS DISTINCT FROM s.segment
+)
+THEN UPDATE SET t.city = s.city, t.segment = s.segment</code></pre>
+  <ol class="steps">
+    <li><code>IS DISTINCT FROM</code> is "not equal" that handles NULLs. With plain <code>&lt;&gt;</code>, <code>NULL &lt;&gt; 'Pune'</code> is NULL rather than true, so a city filled in for the first time would never be updated.</li>
+    <li><b>Idempotent</b>: running the same batch again gives the same final table. <b>Efficient</b>: running it again does no unnecessary work. The first MERGE was idempotent but not efficient. This one is both.</li>
+  </ol>
+  <p><i>The rest of your Session 11 questions (one day of data, billion-row target, clustering vs ORDER BY, the slow MERGE) and the feedback on your answers are in Lesson 7.</i></p>
 </section>
 
 <!-- ===================================================== -->
@@ -4012,6 +4473,7 @@ WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
   </table></div>
 
   <p><i>(Session 8) You asked for Topics 8–12 to be explained the same way as Topics 5–7: the problem first, one line, small SQL explained line by line, a quick check. This topic is rewritten that way. Nothing from the old notes was dropped: the details are inside the lessons.</i></p>
+  <p><i>(Session 11) You said you didn't know what the Query Profile actually looks like in Snowflake or how to get to it, and asked for real examples with different numbers and pictures. Lessons 2 and 3 are new: the screen, area by area, and seven profiles that each tell a different story. Lessons 7 (sorting) and 10 (the routine you'd follow at work) are new too. Your answers from this session, and the answers you asked for, are in "My answers &amp; feedback".</i></p>
 
   <h3>Lesson 1: Why the Query Profile, and how to read it <span class="tag p1">1 · Must know</span></h3>
   <h4>The problem</h4>
@@ -4020,14 +4482,14 @@ WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
   <p>Snowflake has no indexes to add, so almost every slow query comes down to one of four things:</p>
   <div class="table-wrap"><table>
     <tr><th>Problem</th><th>What it means</th><th>Lesson</th></tr>
-    <tr><td>Reading too much data</td><td>The filter didn't prune micro-partitions</td><td>3</td></tr>
-    <tr><td>Multiplying rows</td><td>A join produced far more rows than it should</td><td>4</td></tr>
-    <tr><td>Not fitting in memory</td><td>The warehouse spills to disk</td><td>5</td></tr>
-    <tr><td>Waiting</td><td>The query queued before it started</td><td>5</td></tr>
+    <tr><td>Reading too much data</td><td>The filter didn't prune micro-partitions</td><td>5</td></tr>
+    <tr><td>Multiplying rows</td><td>A join produced far more rows than it should</td><td>6</td></tr>
+    <tr><td>Not fitting in memory</td><td>The warehouse spills to disk</td><td>8</td></tr>
+    <tr><td>Waiting</td><td>The query queued before it started</td><td>8</td></tr>
   </table></div>
   <h4>Reading a profile, step by step</h4>
   <ol class="steps">
-    <li><b>Open it.</b> Snowsight → Monitoring → Query History → pick the query → <b>Query Profile</b>. A big query can have several steps, each with its own tree.</li>
+    <li><b>Open it.</b> Snowsight → Monitoring → Query History → pick the query → <b>Query Profile</b>. A big query can have several steps, each with its own tree. Lesson 2 shows the screen and three ways to open it.</li>
     <li><b>Read from the bottom up.</b> Data flows upward: TableScans at the bottom read the tables, and the Result at the top returns rows to you. Each arrow shows how many rows pass along it.</li>
     <li><b>Start with "Most expensive nodes".</b> This panel lists operators by their share of execution time. One node with more than about half the time is your main suspect.</li>
     <li><b>Click each big TableScan.</b> Compare <i>partitions scanned</i> with <i>partitions total</i>, and look at bytes scanned and the percentage scanned from cache.</li>
@@ -4039,20 +4501,130 @@ WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
     <p>In a Query Profile, the TableScan at the bottom says 2 million rows and the Result at the top says 1,200 rows. Which direction does the data flow, and where would you look first?</p>
   </div>
 
-  <h3>Lesson 2: A slow query, diagnosed <span class="tag p1">1 · Must know</span></h3>
-  <p>Here's a simplified profile of a slow report, written as text, with the problems marked:</p>
-  <pre><code>Result                                   1,200 rows
-└─ Aggregate              [4%]           410M rows in → 1,200 out
-   └─ Join                [58%]          3M and 2M rows in → 410M out   ⚠ row explosion
-      ├─ TableScan PAGE_VIEWS  [33%]     partitions 19,600 / 20,000     ⚠ almost no pruning
-      │                                  spilled 0 · scanned from cache 0%
-      └─ TableScan CAMPAIGNS   [5%]      partitions 12 / 12</code></pre>
+  <h3>Lesson 2: What the Query Profile looks like, and how to get there <span class="tag p1">1 · Must know</span></h3>
+  <h4>Three ways to open it</h4>
+  <ol class="steps">
+    <li><b>From Query History (any query from the last 14 days).</b> In Snowsight's left menu, open <b>Monitoring → Query History</b>. Filter by user, warehouse, status, duration or SQL text, and click the query. Its page has two tabs: <b>Query Details</b> (status, duration, warehouse, rows) and <b>Query Profile</b> (the tree). This is the one you'll use most at work, because the slow query usually ran hours ago inside dbt or Airflow.</li>
+    <li><b>Right after you run something in a worksheet.</b> The results area shows the query's ID and details, and from there you can open its profile (in most Snowsight versions it's in the query details or the "…" menu, as "View Query Profile"). Menu labels move between releases. If you can't find it, copy the query ID and paste it into Query History's search.</li>
+    <li><b>With SQL</b>, using <code>GET_QUERY_OPERATOR_STATS</code> (Lesson 9). Useful for comparing runs or saving the numbers.</li>
+  </ol>
+  <p><b>Whose queries can you see?</b> Your own. Pipelines run as service users (the dbt or Airflow user), so filter on that user or on a query tag (Lesson 9). To see other people's queries, your role needs <code>MONITOR</code> on the warehouse they ran on. Admins see everything.</p>
+  <h4>The screen, area by area</h4>
+  <p>Here's the profile of a slow campaign report. Lesson 4 diagnoses it; for now, just learn where things are.</p>
+  <div class="qp"><div class="qp-top"><span><b>Campaign report · 4m 2s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>0.1%</i><small>1,200 rows returned</small></div></div><div class="qp-edge">↑ 1,200 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [1]</b><i>4%</i><small>GROUP BY campaign_name</small></div></div><div class="qp-edge">↑ 410,000,000 rows</div><div class="qp-row"><div class="qp-op hot"><b>Join [2]</b><i>58%</i><small>INNER · page_views.campaign_id = campaigns.campaign_id</small></div></div><div class="qp-edge">↑ 3,000,000 &nbsp;&nbsp;&nbsp;&nbsp; ↑ 2,000,000</div><div class="qp-row"><div class="qp-op warm"><b>TableScan [3]</b><i>33%</i><small>PAGE_VIEWS</small></div><div class="qp-op "><b>TableScan [4]</b><i>5%</i><small>CAMPAIGNS</small></div></div></div><div class="qp-side"><h6>① Most expensive nodes</h6><div class="bars"><span>Join [2]</span><div class="tr r"><span style="width:58%"></span></div><b>58%</b><span>TableScan [3]</span><div class="tr w"><span style="width:33%"></span></div><b>33%</b><span>TableScan [4]</span><div class="tr "><span style="width:5%"></span></div><b>5%</b><span>Aggregate [1]</span><div class="tr "><span style="width:4%"></span></div><b>4%</b></div><h6>② Profile overview · 4m 2s</h6><div class="bars"><span>Processing</span><div class="tr "><span style="width:41%"></span></div><b>41%</b><span>Remote Disk I/O</span><div class="tr w"><span style="width:38%"></span></div><b>38%</b><span>Network</span><div class="tr "><span style="width:14%"></span></div><b>14%</b><span>Synchronization</span><div class="tr "><span style="width:4%"></span></div><b>4%</b><span>Initialization</span><div class="tr "><span style="width:3%"></span></div><b>3%</b></div><h6>③ Statistics · TableScan [3] selected</h6><div class="qp-kv"><span>Scan progress</span><span class="">100%</span><span>Bytes scanned</span><span class="">1.9 TB</span><span>Percentage scanned from cache</span><span class="">0%</span><span>Partitions scanned</span><span class="bad">19,600</span><span>Partitions total</span><span class="">20,000</span><span>Bytes spilled to local storage</span><span class="">0</span><span>Bytes spilled to remote storage</span><span class="">0</span></div></div></div><div class="qp-note">④ The tree is on the left: click any box and the right side switches to that box's <b>Statistics</b> and <b>Attributes</b>. Numbers are illustrative and the layout is simplified, but these are the panels and labels Snowsight shows.</div></div>
+  <ol class="steps">
+    <li><b>The tree (left).</b> Each box is an <b>operator</b>, a step Snowflake ran: its type, its ID in brackets, and its <b>percentage of execution time</b> in the corner. Data flows <b>upward</b>: the TableScans at the bottom read tables, and the Result at the top returns rows to you. The numbers on the arrows are rows passed from one step to the next.</li>
+    <li><b>① Most expensive nodes.</b> The same percentages, sorted. Only nodes with at least 1% are listed. Click one to jump to it in the tree. Start every investigation here.</li>
+    <li><b>② Profile overview</b> (shown when no box is selected). A different percentage: what <i>kind</i> of work the whole query did. More below.</li>
+    <li><b>③ Statistics.</b> Numbers for the box you clicked, or for the whole query when nothing is selected: bytes and partitions scanned, cache, spill, network.</li>
+    <li><b>④ Attributes</b> (under Statistics when you click a box). The details of that step: the table and columns a TableScan read, the condition a Filter applied, the type and condition of a Join. A join missing a column shows up right here.</li>
+    <li><b>Steps.</b> A query with several stages (some subqueries, stored procedures, very large queries) has tabs called Step 1, Step 2… at the top. Each has its own tree, so check them all.</li>
+  </ol>
+  <h4>Two kinds of percentage. Don't mix them up</h4>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>On each box (and Most expensive nodes)</th><th>Profile overview</th></tr>
+    <tr><td>Answers</td><td><b>Which step</b> took the time?</td><td><b>What kind of work</b> took the time?</td></tr>
+    <tr><td>Example</td><td>Join [2] 58%: the join is where most of the time went</td><td>Remote Disk I/O 38%: much of the time was spent waiting for data from storage</td></tr>
+    <tr><td>Adds up to</td><td>About 100% across all boxes</td><td>100% across the categories</td></tr>
+  </table></div>
+  <p>Both are shares of <b>execution time</b> only. Time spent queued or compiling happens before any box runs, so it never appears in the tree. You see it in Query Details (Profile F in Lesson 3). And a percentage isn't seconds: 58% of a 4-minute query is about 2 minutes 20 seconds, but 58% of a 2-second query is nothing to worry about. Parts of a query run in parallel, so treat the percentages as "where the time is attributed", not a stopwatch.</p>
+  <h4>What the profile overview categories mean</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Category</th><th>Means</th><th>When it's large, look at</th></tr>
+    <tr><td>Processing</td><td>CPU doing real work</td><td>Heavy joins, aggregations, window functions, sorts</td></tr>
+    <tr><td>Local Disk I/O</td><td>Waiting for the warehouse's own SSD</td><td>Local spilling (or lots of reads from the warehouse cache)</td></tr>
+    <tr><td>Remote Disk I/O</td><td>Waiting for remote storage</td><td>Reading lots of data (pruning) or remote spilling</td></tr>
+    <tr><td>Network Communication</td><td>Moving data between the warehouse's servers</td><td>Big joins and aggregations that shuffle data</td></tr>
+    <tr><td>Synchronization</td><td>Servers coordinating with each other</td><td>Usually small; large with uneven data</td></tr>
+    <tr><td>Initialization</td><td>Setting the query up</td><td>Large only on tiny queries, where it doesn't matter</td></tr>
+  </table></div>
+  <h4>The statistics that matter most</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Statistic</th><th>Tells you</th></tr>
+    <tr><td>Partitions scanned / Partitions total</td><td>How well pruning worked (on a TableScan)</td></tr>
+    <tr><td>Bytes scanned</td><td>How much data was read</td></tr>
+    <tr><td>Percentage scanned from cache</td><td>How much came from the warehouse cache (<a href="#t12">Topic 12</a>)</td></tr>
+    <tr><td>Bytes spilled to local storage / to remote storage</td><td>Working data didn't fit in memory (Lesson 8)</td></tr>
+    <tr><td>Bytes sent over the network</td><td>Data shuffled between servers</td></tr>
+  </table></div>
+  <p>Putting them together: 98% of partitions scanned → investigate pruning. A large remote spill → investigate memory. A Join putting out far more rows than came in → investigate the join.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Try it yourself</span> A real profile in five minutes</div>
+    <p>Every Snowflake account can read the sample database <code>SNOWFLAKE_SAMPLE_DATA</code>. (If it's missing, an ACCOUNTADMIN can add it: <code>CREATE DATABASE snowflake_sample_data FROM SHARE sfc_samples.sample_data;</code>.) Run this on a small warehouse:</p>
+    <pre><code>ALTER SESSION SET USE_CACHED_RESULT = FALSE;   -- see a real run, not a cached answer
+
+SELECT o_custkey,
+       COUNT(*)          AS order_count,
+       SUM(o_totalprice) AS total_spend
+FROM snowflake_sample_data.tpch_sf1.orders
+GROUP BY o_custkey
+ORDER BY total_spend DESC
+LIMIT 100;</code></pre>
+    <div class="qp"><div class="qp-top"><span><b>Your practice query · about 1–3 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>1%</i><small>100 rows</small></div></div><div class="qp-edge">↑ 100 rows</div><div class="qp-row"><div class="qp-op "><b>SortWithLimit [1]</b><i>6%</i><small>ORDER BY total_spend DESC LIMIT 100</small></div></div><div class="qp-edge">↑ ~100,000 rows (one per customer)</div><div class="qp-row"><div class="qp-op "><b>Aggregate [2]</b><i>38%</i><small>GROUP BY o_custkey</small></div></div><div class="qp-edge">↑ 1,500,000 rows</div><div class="qp-row"><div class="qp-op ok"><b>TableScan [3]</b><i>55%</i><small>ORDERS (TPCH_SF1)</small></div></div></div><div class="qp-side"><h6>What to click</h6><p style="margin:0;font-size:.8rem">TableScan [3] → partitions, bytes scanned, percentage scanned from cache. Aggregate [2] → rows in and out. Then run it again with the result cache on and compare.</p></div></div><div class="qp-note">The shape you should see. Your times and percentages will differ.</div></div>
+    <ol class="steps">
+      <li>Open the profile (way 1 or 2 above) and find the four boxes. Click TableScan [3] and read its partitions and bytes.</li>
+      <li>Run the query a second time <i>without changing anything</i>: the warehouse cache is now warm. Compare "Percentage scanned from cache".</li>
+      <li>Run <code>ALTER SESSION SET USE_CACHED_RESULT = TRUE;</code> and run the query again. The profile is now a single <b>Query Result Reuse</b> box: nothing ran at all (<a href="#t12">Topic 12</a>).</li>
+    </ol>
+  </div>
+  <div class="callout warn"><b>Correction to the explanation you shared.</b> Its practice query selected <code>C_CUSTKEY</code> from the TPC-H <code>ORDERS</code> table. That column lives in <code>CUSTOMER</code>; in <code>ORDERS</code> it's <code>O_CUSTKEY</code>, so the query fails with "invalid identifier". The version above is fixed.</div>
+
+  <h3>Lesson 3: Seven profiles, seven stories <span class="tag p1">1 · Must know</span></h3>
+  <p>Each picture below is the kind of profile you'll meet at work, with the numbers that matter highlighted. For each one: what you see, what it means, and what you do. Numbers are illustrative.</p>
+  <h4>A. A healthy query</h4>
+  <div class="qp"><div class="qp-top"><span><b>A · Yesterday's revenue · 1.8 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>3%</i><small>24 rows</small></div></div><div class="qp-edge">↑ 24 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [1]</b><i>11%</i><small>GROUP BY hour</small></div></div><div class="qp-edge">↑ 180,000 rows</div><div class="qp-row"><div class="qp-op ok"><b>TableScan [2]</b><i>86%</i><small>ORDERS</small></div></div></div><div class="qp-side"><h6>Most expensive nodes</h6><div class="bars"><span>TableScan [2]</span><div class="tr g"><span style="width:86%"></span></div><b>86%</b><span>Aggregate [1]</span><div class="tr "><span style="width:11%"></span></div><b>11%</b><span>Result [0]</span><div class="tr "><span style="width:3%"></span></div><b>3%</b></div><h6>Statistics · TableScan [2]</h6><div class="qp-kv"><span>Partitions scanned</span><span class="good">12</span><span>Partitions total</span><span class="">9,000</span><span>Bytes scanned</span><span class="">48 MB</span><span>Bytes spilled</span><span class="">0</span></div></div></div></div>
+  <p><b>Read it:</b> the TableScan has 86% of the time, but 86% of 1.8 seconds is 1.5 seconds, and it read 12 of 9,000 partitions. <b>A high percentage only tells you where the time went, not that something is wrong.</b> Always look at the total time and at the numbers inside the box. <b>Do:</b> nothing. Keep this picture in mind as "normal".</p>
+  <h4>B. Reading too much</h4>
+  <div class="qp"><div class="qp-top"><span><b>B · Customer revenue report · 4m 0s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>1%</i><small>31 rows</small></div></div><div class="qp-edge">↑ 31 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [1]</b><i>6%</i><small>GROUP BY region</small></div></div><div class="qp-edge">↑ 2,000,000 rows</div><div class="qp-row"><div class="qp-op "><b>Join [2]</b><i>14%</i><small>orders.customer_id = customers.customer_id</small></div></div><div class="qp-edge">↑ 2,000,000 &nbsp;&nbsp;&nbsp; ↑ 100,000</div><div class="qp-row"><div class="qp-op hot"><b>TableScan [3]</b><i>72%</i><small>ORDERS</small></div><div class="qp-op "><b>TableScan [4]</b><i>3%</i><small>CUSTOMERS</small></div></div></div><div class="qp-side"><h6>Most expensive nodes</h6><div class="bars"><span>TableScan [3]</span><div class="tr r"><span style="width:72%"></span></div><b>72%</b><span>Join [2]</span><div class="tr "><span style="width:14%"></span></div><b>14%</b><span>Aggregate [1]</span><div class="tr "><span style="width:6%"></span></div><b>6%</b><span>TableScan [4]</span><div class="tr "><span style="width:3%"></span></div><b>3%</b></div><h6>Profile overview</h6><div class="bars"><span>Remote Disk I/O</span><div class="tr w"><span style="width:64%"></span></div><b>64%</b><span>Processing</span><div class="tr "><span style="width:27%"></span></div><b>27%</b><span>Network</span><div class="tr "><span style="width:5%"></span></div><b>5%</b><span>Initialization</span><div class="tr "><span style="width:4%"></span></div><b>4%</b></div><h6>Statistics · TableScan [3]</h6><div class="qp-kv"><span>Partitions scanned</span><span class="bad">9,500</span><span>Partitions total</span><span class="">10,000</span><span>Bytes scanned</span><span class="">410 GB</span><span>Bytes spilled</span><span class="">0</span></div></div></div></div>
+  <p><b>Read it:</b> one TableScan has 72% of the time and read 9,500 of 10,000 partitions, and the overview says most of the time was waiting on remote storage. No spill, and the join keeps 2 million rows as 2 million. <b>Do:</b> Lesson 5: check the filter for functions on the column, then how the table is organised. A bigger warehouse wouldn't help: nothing here is short of memory.</p>
+  <h4>C. Multiplying rows</h4>
+  <p>This is the screen in Lesson 2: a Join with 58% of the time turning 3 million and 2 million rows into 410 million. <b>Do:</b> Lesson 6: check the join key is unique on the side you join to.</p>
+  <h4>D. Not enough memory</h4>
+  <div class="qp"><div class="qp-top"><span><b>D · Customer analytics model · 3m 0s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>0.5%</i><small>5,000,000 rows</small></div></div><div class="qp-edge">↑ 5,000,000 rows</div><div class="qp-row"><div class="qp-op hot"><b>Aggregate [1]</b><i>61%</i><small>GROUP BY customer_id, product_id</small></div></div><div class="qp-edge">↑ 100,000,000 rows</div><div class="qp-row"><div class="qp-op warm"><b>Join [2]</b><i>21%</i><small>orders.customer_id = customers.customer_id</small></div></div><div class="qp-edge">↑ 100,000,000 &nbsp;&nbsp;&nbsp; ↑ 2,000,000</div><div class="qp-row"><div class="qp-op "><b>TableScan [3]</b><i>14%</i><small>ORDERS</small></div><div class="qp-op "><b>TableScan [4]</b><i>2%</i><small>CUSTOMERS</small></div></div></div><div class="qp-side"><h6>Most expensive nodes</h6><div class="bars"><span>Aggregate [1]</span><div class="tr r"><span style="width:61%"></span></div><b>61%</b><span>Join [2]</span><div class="tr w"><span style="width:21%"></span></div><b>21%</b><span>TableScan [3]</span><div class="tr "><span style="width:14%"></span></div><b>14%</b><span>TableScan [4]</span><div class="tr "><span style="width:2%"></span></div><b>2%</b></div><h6>Profile overview</h6><div class="bars"><span>Remote Disk I/O</span><div class="tr r"><span style="width:46%"></span></div><b>46%</b><span>Processing</span><div class="tr "><span style="width:27%"></span></div><b>27%</b><span>Local Disk I/O</span><div class="tr w"><span style="width:21%"></span></div><b>21%</b><span>Network</span><div class="tr "><span style="width:6%"></span></div><b>6%</b></div><h6>Statistics · whole query</h6><div class="qp-kv"><span>Partitions scanned</span><span class="">2,400 / 10,000</span><span>Bytes scanned</span><span class="">38 GB</span><span>Bytes spilled to local storage</span><span class="bad">12 GB</span><span>Bytes spilled to remote storage</span><span class="bad">160 GB</span></div></div></div></div>
+  <p><b>Read it:</b> the Aggregate is the hot box, the statistics show 160 GB spilled to remote storage, and the overview is dominated by disk I/O: the working data didn't fit in memory. Pruning is fine and the join doesn't multiply rows (100 million in, 100 million out). <b>Do:</b> Lesson 8: fewer columns, aggregate earlier, smaller batches; only then a bigger warehouse.</p>
+  <h4>E. Sorting more than anyone reads</h4>
+  <div class="qp"><div class="qp-top"><span><b>E · Top customers report · 3m 5s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>1%</i><small>4,800,000 rows</small></div></div><div class="qp-edge">↑ 4,800,000 rows</div><div class="qp-row"><div class="qp-op hot"><b>Sort [1]</b><i>85%</i><small>ORDER BY total_spent DESC</small></div></div><div class="qp-edge">↑ 4,800,000 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [2]</b><i>5%</i><small>GROUP BY customer_id</small></div></div><div class="qp-edge">↑ 30,000,000 rows</div><div class="qp-row"><div class="qp-op "><b>TableScan [3]</b><i>8%</i><small>ORDERS</small></div></div></div><div class="qp-side"><h6>Most expensive nodes</h6><div class="bars"><span>Sort [1]</span><div class="tr r"><span style="width:85%"></span></div><b>85%</b><span>TableScan [3]</span><div class="tr "><span style="width:8%"></span></div><b>8%</b><span>Aggregate [2]</span><div class="tr "><span style="width:5%"></span></div><b>5%</b></div><h6>Statistics · TableScan [3]</h6><div class="qp-kv"><span>Partitions scanned</span><span class="good">40</span><span>Partitions total</span><span class="">9,000</span><span>Bytes spilled</span><span class="good">0</span></div></div></div></div>
+  <p><b>Read it:</b> pruning is excellent (40 of 9,000), nothing spills, yet one Sort has 85% of the time, putting 4.8 million rows in order. <b>Do:</b> Lesson 7: does anyone need all 4.8 million rows sorted? A clustering key wouldn't help: reading isn't the problem.</p>
+  <h4>F. Waiting for a turn</h4>
+  <div class="qp"><div class="qp-top"><span><b>F · Monday 9:02 dashboard query · 3m 0s</b></span><span class="on">Query Details</span><span>Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-kv"><span>Status</span><span class="">Success</span><span>Warehouse</span><span class="">BI_WH (Small, 1 cluster)</span><span>Started</span><span class="">09:02:11</span><span>Ended</span><span class="">09:05:11</span><span>Rows</span><span class="">1,400</span></div></div><div class="qp-side"><h6>Where the 3 minutes went</h6><div class="bars"><span>Queued</span><div class="tr r"><span style="width:89%"></span></div><b>2m 40s</b><span>Compilation</span><div class="tr "><span style="width:1%"></span></div><b>0.2 s</b><span>Execution</span><div class="tr g"><span style="width:11%"></span></div><b>19.8 s</b></div></div></div><div class="qp-note">The Query Profile tab for this query looks as healthy as Profile A. The time was spent <b>before</b> the query started.</div></div>
+  <p><b>Read it:</b> 2 minutes 40 seconds queued, under 20 seconds running. <b>Do:</b> Lesson 8: more clusters or a separate warehouse for this workload. A bigger size wouldn't remove the queue of other people's queries in front of it.</p>
+  <h4>G. Nothing ran at all</h4>
+  <div class="qp"><div class="qp-top"><span><b>G · The same report, run again · 0.1 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op ok"><b>Query Result Reuse [0]</b><i>100%</i><small>returned the stored result</small></div></div></div><div class="qp-side"><h6>Statistics</h6><div class="qp-kv"><span>Warehouse used</span><span class="good">none</span><span>Bytes scanned</span><span class="good">0</span></div></div></div></div>
+  <p><b>Read it:</b> the answer came from the result cache. <b>Do:</b> never use a run like this to judge whether your change made the query faster (<a href="#t12">Topic 12</a>). A <code>COUNT(*)</code> answered from metadata looks similar, with a "Metadata-based Result" box (<a href="#t12">Topic 12</a>, Lesson 6).</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.6</div>
+    <p>Of profiles A to G, which one would a bigger warehouse actually help, and for which ones would it only make the bill bigger? Give one reason for each.</p>
+  </div>
+
+  <h3>Lesson 4: A slow query, diagnosed <span class="tag p1">1 · Must know</span></h3>
+  <p>Take the screen from Lesson 2: a campaign report that takes 4 minutes. Read it like this:</p>
   <ol class="steps">
     <li><b>Most expensive node:</b> the Join, at 58% of the time.</li>
-    <li><b>Its rows:</b> 3 million and 2 million in, 410 million out. The join is multiplying rows (Lesson 4).</li>
-    <li><b>The PAGE_VIEWS scan:</b> 19,600 of 20,000 partitions read. The filter isn't pruning (Lesson 3).</li>
+    <li><b>Its rows:</b> 3 million and 2 million in, 410 million out. The join is multiplying rows (Lesson 6).</li>
+    <li><b>The PAGE_VIEWS scan:</b> 19,600 of 20,000 partitions read, 33% of the time. The filter isn't pruning (Lesson 5).</li>
     <li><b>Conclusion:</b> two separate problems. A bigger warehouse would make both a little faster and the bill a lot bigger. Fixing the filter and the join condition fixes the query.</li>
   </ol>
+  <h4>(Session 11) You said: "I would never think of any of this myself"</h4>
+  <p>You looked at the profile, saw the Join at 58% and picked it first. That's good reasoning. What didn't come to mind (checking the key is unique, asking whether the two problems are connected) isn't something you're meant to just know. It's a routine. Experienced engineers ask the same five questions every time, in this order:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Where you look</th><th>The question</th><th>Lesson</th></tr>
+    <tr><td>1. TableScan boxes</td><td>Are we reading too much data? (partitions scanned vs total)</td><td>5</td></tr>
+    <tr><td>2. Join boxes</td><td>Are we multiplying rows? (rows out vs rows in)</td><td>6</td></tr>
+    <tr><td>3. Aggregate, Sort and Window boxes</td><td>Are we processing more rows than the answer needs?</td><td>7</td></tr>
+    <tr><td>4. Statistics</td><td>Are we spilling to disk?</td><td>8</td></tr>
+    <tr><td>5. Query Details or history</td><td>Did we wait before running? (queued time)</td><td>8</td></tr>
+  </table></div>
+  <p>Answer all five before changing anything. Most slow queries have one clear answer; some, like this one, have two.</p>
+  <h4>(Session 11) Which do you fix first?</h4>
+  <p><b>Your answer:</b> "The join first, because it's more than 50% of the time, then the pruning." <b>A reasonable first move.</b> Sharpened, the way a senior engineer would do it:</p>
+  <ol class="steps">
+    <li><b>Investigate the join first, but don't change it yet.</b> Check whether the key is unique:
+      <pre><code>SELECT campaign_id, COUNT(*)
+FROM campaigns
+GROUP BY campaign_id
+HAVING COUNT(*) &gt; 1;</code></pre></li>
+    <li><b>Then ask what a campaign row means.</b> Should each <code>campaign_id</code> have exactly one row? Or can one campaign legitimately have several (versions, channels, date ranges)? If those rows are real, the fix is another join condition or aggregating campaigns before the join, not deleting "duplicates" to make the profile look better.</li>
+    <li>This is where AI can write the SQL, but it can't decide what the data means.</li>
+  </ol>
+  <p><b>Will fixing the join also fix the scan?</b> Your answer: "No. We may still need to scan the whole table; if the pruning on the filters is done better, it's possible to skip data." <b>Correct.</b> Fixing the join makes every step after it cheaper (3 million rows instead of 410 million), but PAGE_VIEWS still reads 19,600 partitions. Two independent problems: measure each one.</p>
   <h4>The numbers to look at</h4>
   <div class="table-wrap"><table>
     <tr><th>Statistic / signal</th><th>Tells you</th><th>Bad sign</th></tr>
@@ -4068,7 +4640,7 @@ WHEN NOT MATCHED THEN INSERT (customer_id, city, segment, updated_at)
     <p>A profile shows partitions scanned 40 of 9,000, no spilling, and one Sort node at 85% of the time. Is pruning the problem? What would you look at instead?</p>
   </div>
 
-  <h3>Lesson 3: Problem 1: reading too much (pruning) <span class="tag p1">1 · Must know</span></h3>
+  <h3>Lesson 5: Problem 1: reading too much (pruning) <span class="tag p1">1 · Must know</span></h3>
   <h4>The problem</h4>
   <p>The report filters on November, but the scan reads almost every partition. From <a href="#t2">Topic 2</a>: Snowflake skips a micro-partition by comparing your filter with that partition's min/max values. It can only do that when it can compare the column's values directly.</p>
   <pre><code>-- Harder to prune: function wrapped around the column
@@ -4080,14 +4652,77 @@ WHERE order_ts &gt;= '2026-11-01' AND order_ts &lt; '2026-12-01'</code></pre>
     <li>First version: Snowflake has to convert every <code>order_ts</code> to text before it can compare, so the min/max metadata is much less useful.</li>
     <li>Second version: a plain range on the raw column. Every partition whose min/max falls outside November is skipped without being read.</li>
   </ol>
+  <p>Here's the metadata Snowflake compares the November range against:</p>
+  <div class="mp">
+    <div class="p skip"><b>P1</b>Jan 1–Jan 5<em>skip</em></div>
+    <div class="p skip"><b>P2</b>Feb 1–Feb 7<em>skip</em></div>
+    <div class="p hit"><b>P3</b>Nov 1–Nov 8<em>read</em></div>
+    <div class="p hit"><b>P4</b>Nov 9–Nov 15<em>read</em></div>
+    <div class="p skip"><b>P5</b>Dec 1–Dec 7<em>skip</em></div>
+    <div class="p skip"><b>P6</b>Dec 8–Dec 14<em>skip</em></div>
+  </div>
+  <p>The word for what goes wrong in the first version is a <b>function</b> applied to the column. Snowflake can see through some simple functions (it knows a date truncation keeps the order), so it isn't always all or nothing. But a plain range on the raw column always works, so make it your habit:</p>
+  <div class="callout good"><b>Rule.</b> Don't wrap a filtered date or timestamp column in a function when a range will do. Write <code>&gt;= start AND &lt; next_start</code>. Then check that partitions scanned dropped in the profile.</div>
   <p><b>Other fixes</b>, if the filter is already plain: the table isn't ordered by that column (a clustering key, <a href="#t2">Topic 2</a>), or it's a single-value lookup such as one email address (search optimization, <a href="#t14">Topic 14</a>).</p>
+  <h4>(Session 11) The filter is right, but it still reads 18,000 of 20,000 partitions</h4>
+  <p><b>Your answer:</b> "The data we're filtering is spread across almost all the micro-partitions, so the metadata can't help us skip them. I'd add a clustering key on the filtered column." <b>Right direction.</b> Here's what "spread across" looks like:</p>
+  <div class="cmp">
+    <div><h5>Table A: organised by date</h5><p>P1 Jan 1–10 · P2 Jan 11–20 · P3 Nov 1–10 · P4 Nov 11–20. A November query reads P3 and P4.</p></div>
+    <div><h5>Table B: dates scattered</h5><p>P1 Jan 1–Dec 20 · P2 Jan 5–Dec 28 · P3 Jan 2–Dec 25 · P4 Jan 8–Dec 30. Every range includes November, so all four are read.</p></div>
+  </div>
+  <p>Tables end up like B when they're loaded in an order unrelated to the filter column (by customer or by source system), when old dates are backfilled alongside new ones, or after years of MERGEs rewriting rows into new partitions.</p>
+  <h4>Four questions before you add a clustering key</h4>
+  <ol class="steps">
+    <li><b>How much of the table do you actually need?</b> If November is 70% of the table, reading most partitions is unavoidable. If it's 2% and you read 90%, the organisation is the problem.</li>
+    <li><b>Do important queries filter on this column often?</b> Clustering pays off for a column many queries filter on, not for one report.</li>
+    <li><b>How organised is the table now?</b> Measure it (below).</li>
+    <li><b>Is it worth the cost?</b> Automatic Clustering re-sorts the table in the background with serverless credits, more often on tables that change a lot. Compare that cost with the query time saved.</li>
+  </ol>
+  <pre><code>SELECT SYSTEM$CLUSTERING_INFORMATION('analytics.public.orders', '(order_ts)');</code></pre>
+  <p>It returns JSON like this (illustrative):</p>
+  <pre><code>{
+  "cluster_by_keys"            : "LINEAR(ORDER_TS)",
+  "total_partition_count"      : 20000,
+  "total_constant_partition_count" : 0,
+  "average_overlaps"           : 15420.6,
+  "average_depth"              : 15011.2,
+  "partition_depth_histogram"  : { "00000": 0, "00001": 0, … "16384": 20000 }
+}</code></pre>
+  <ol class="steps">
+    <li><code>total_partition_count</code>: how many micro-partitions the table has.</li>
+    <li><code>average_depth</code>: for a typical value of the column, how many partitions overlap it. Roughly, <b>how many partitions you'd read to find one date</b>. 1 is perfect. Here it's about 15,000 of 20,000: badly organised for this column.</li>
+    <li><code>average_overlaps</code>: how many other partitions each partition's range overlaps.</li>
+    <li><code>partition_depth_histogram</code>: how many partitions sit at each depth. A healthy table has most of them at low depths. After clustering, the same check might show an average depth of about 3.</li>
+  </ol>
+  <h4>(Session 11) The decision: 3% of the rows, 90% of the partitions</h4>
+  <p>Three years of orders. The dashboard queries November 2026, 3% of the rows, yet 90% of the partitions are read. <b>Your answer:</b> "Cluster on the order date." <b>Correct</b>, and now it's backed by evidence: the query needs a small slice, the column is the dashboard's main filter, and the profile shows the organisation is the problem.</p>
+  <pre><code>ALTER TABLE analytics.public.orders CLUSTER BY (TO_DATE(order_ts));
+
+-- Later: what is keeping it clustered costing?
+SELECT DATE(start_time) AS day, SUM(credits_used) AS clustering_credits
+FROM snowflake.account_usage.automatic_clustering_history
+WHERE table_name = 'ORDERS'
+GROUP BY 1
+ORDER BY 1;</code></pre>
+  <ol class="steps">
+    <li><b>Added: <code>TO_DATE(order_ts)</code>, not the raw timestamp.</b> A timestamp has millions of distinct values; three years of dates have about 1,100. Fewer values are much cheaper to keep in order, and date-range filters still prune.</li>
+    <li><b>A function in <code>CLUSTER BY</code> is fine. A function in your <code>WHERE</code> is the thing to avoid.</b> They do different jobs: CLUSTER BY decides how rows are grouped; the WHERE needs the raw column so it can be compared with each partition's min/max.</li>
+    <li><code>automatic_clustering_history</code>: the credits spent keeping the table clustered. Compare them with the query time saved (<a href="#t13">Topic 13</a>).</li>
+  </ol>
+  <p>Clustering doesn't mean one partition per date. It means each partition covers a narrow range of dates, so pruning can skip the rest. Then measure: partitions scanned before and after.</p>
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.3</div>
     <p><code>WHERE YEAR(order_ts) = 2026 AND MONTH(order_ts) = 11</code>. Rewrite it so it prunes well.</p>
   </div>
 
-  <h3>Lesson 4: Problem 2: multiplying rows (exploding joins) <span class="tag p1">1 · Must know</span></h3>
+  <h3>Lesson 6: Problem 2: multiplying rows (exploding joins) <span class="tag p1">1 · Must know</span></h3>
   <h4>The problem</h4>
   <p>You join 3 million page views to campaigns and expect about 3 million rows. You get 410 million. A key you thought was unique isn't: if a campaign appears 100 times in the campaigns table, each matching page view comes out 100 times.</p>
+  <p>A tiny version of the same thing:</p>
+  <div class="cmp">
+    <div><h5>page_views</h5><div class="table-wrap"><table><tr><th>view</th><th>campaign</th></tr><tr><td>101</td><td>A</td></tr><tr><td>102</td><td>A</td></tr><tr><td>103</td><td>B</td></tr></table></div></div>
+    <div><h5>campaigns</h5><div class="table-wrap"><table><tr><th>campaign</th><th>name</th></tr><tr><td>A</td><td>Summer Sale</td></tr><tr><td>A</td><td>Summer Sale – Mobile</td></tr><tr><td>B</td><td>Winter Sale</td></tr></table></div></div>
+  </div>
+  <p>Views 101 and 102 each match two campaign rows, so 3 page views become 5 joined rows. Snowflake is doing exactly what the SQL asks; the data model or the join is wrong. <a href="#t9">Topic 9</a>, Lesson 8 walks through the whole investigation: the causes, history versus real duplicates, the three fixes, and why DISTINCT isn't one of them.</p>
   <div class="plain"><b>One line</b>A join's output should be about the size of its bigger input. If it's far bigger, a join key has duplicates, or the join condition is missing a column.</div>
   <pre><code>-- Is my join key really unique?
 SELECT customer_id, COUNT(*)
@@ -4103,14 +4738,94 @@ HAVING COUNT(*) &gt; 1;</code></pre>
     <p>You join <code>orders</code> to <code>dim.customer</code>, which is SCD Type 2 (Topic 10), on <code>customer_id</code> only. Why do the row counts grow, and what's missing from the join?</p>
   </div>
 
-  <h3>Lesson 5: Problems 3 and 4: spilling and queuing <span class="tag p1">1 · Must know</span></h3>
+  <h3>Lesson 7: Sorting more than anyone will read <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>The monthly sales dashboard takes 3 minutes. Its profile is Profile E in Lesson 3: 40 of 9,000 partitions, no spilling, and a Sort box with 85% of the time. Your teammate says "add a clustering key". Pruning is already excellent, so that wouldn't help.</p>
+  <div class="plain"><b>One line</b>Sorting means comparing rows with each other, so sorting millions of rows is expensive. If the business only needs the top few, say so with <code>LIMIT</code>, and Snowflake only keeps those.</div>
+  <pre><code>-- Sorts every customer: millions of rows
+SELECT customer_id, SUM(order_amount) AS total_spent
+FROM orders
+GROUP BY customer_id
+ORDER BY total_spent DESC;
+
+-- Keeps only the best 10 as it goes
+SELECT customer_id, SUM(order_amount) AS total_spent
+FROM orders
+GROUP BY customer_id
+ORDER BY total_spent DESC
+LIMIT 10;</code></pre>
+  <ol class="steps">
+    <li>Snowflake reads the orders, groups them by customer, totals each customer, then sorts the totals.</li>
+    <li>With <code>LIMIT 10</code> the profile shows <b>SortWithLimit</b> instead of Sort. It keeps only the 10 best rows seen so far, instead of putting millions in order. This is called a <b>top-N</b> sort.</li>
+    <li>It still reads and totals every relevant order. <code>LIMIT 10</code> doesn't mean "read 10 orders".</li>
+  </ol>
+  <div class="qp"><div class="qp-top"><span><b>E, after adding LIMIT 10 · 9.8 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>1%</i><small>10 rows</small></div></div><div class="qp-edge">↑ 10 rows</div><div class="qp-row"><div class="qp-op ok"><b>SortWithLimit [1]</b><i>3%</i><small>ORDER BY total_spent DESC LIMIT 10</small></div></div><div class="qp-edge">↑ 4,800,000 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [2]</b><i>34%</i><small>GROUP BY customer_id</small></div></div><div class="qp-edge">↑ 30,000,000 rows</div><div class="qp-row"><div class="qp-op "><b>TableScan [3]</b><i>62%</i><small>ORDERS</small></div></div></div><div class="qp-side"><h6>Before → after</h6><div class="qp-kv"><span>Duration</span><span class="good">3m 5s → 9.8 s</span><span>Sort share</span><span class="good">85% → 3%</span><span>Partitions scanned</span><span class="">40 → 40</span></div></div></div></div>
+  <h4>What to ask when Sort dominates</h4>
+  <ul>
+    <li><b>Is it sorting millions of rows for no reason?</b> A dashboard shows 20 rows. A file export doesn't need <code>ORDER BY</code> at all.</li>
+    <li><b>Can you add a LIMIT?</b> Only if the business really needs only the top N.</li>
+    <li><b>Is it sorting before filtering or aggregating?</b> Sort the small result, not the big input.</li>
+    <li><b>Added: is there an ORDER BY inside a view or CTE?</b> The outer query usually re-sorts or ignores it, so it's wasted work. Remove it.</li>
+  </ul>
+  <h4>A related quick win: UNION vs UNION ALL</h4>
+  <pre><code>SELECT order_id FROM orders_2025
+UNION                       -- removes duplicates: adds an Aggregate step
+SELECT order_id FROM orders_2026;
+
+SELECT order_id FROM orders_2025
+UNION ALL                   -- just appends: no extra step
+SELECT order_id FROM orders_2026;</code></pre>
+  <p>Use <code>UNION ALL</code> when duplicates can't happen (different years here) or don't matter. In the profile, a plain UNION shows an extra Aggregate above the UnionAll box.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.7</div>
+    <p>A teammate's query is <code>SELECT * FROM orders ORDER BY order_ts DESC;</code> on 200 million orders. The requirement: "show the 20 most recent orders". What would you change, and why?</p>
+  </div>
+
+  <h3>Lesson 8: Problems 3 and 4: spilling and queuing <span class="tag p1">1 · Must know</span></h3>
   <h4>Spilling: not enough memory</h4>
   <div class="plain"><b>One line</b>When a join, sort or aggregation doesn't fit in the warehouse's memory, Snowflake writes the overflow to disk. That's called <b>spilling</b>, and it's slow.</div>
   <p>Each server in a warehouse has a fixed amount of memory. Joins, sorts, window functions and big aggregations build their working data in that memory. When it doesn't fit, the server writes the overflow to its <b>local SSD</b> (slower) and, once that's full, to <b>remote storage</b> (much slower, because it goes over the network). Remote spilling is the one to worry about. A bigger warehouse gives each query more memory, which is why sizing up fixes spilling, but reducing the data that reaches the heavy operator is usually cheaper.</p>
   <p><b>Fix in this order:</b> filter and select fewer columns earlier, aggregate before joining, process in smaller batches. Only then size up.</p>
+  <p>Profile D in Lesson 3 is what this looks like: 12 GB spilled locally, 160 GB to remote storage, and disk I/O dominating the overview.</p>
+  <div class="callout"><b>A nuance (added).</b> You'll often read "filter before you join". Snowflake's optimiser already pushes a simple <code>WHERE</code> down to the scan, so moving it around in the SQL often changes nothing. Where you really help: (1) select only the columns you need: storage is columnar, and every extra column is carried through the join and the sort; (2) aggregate before joining when the answer allows it; (3) filters the optimiser can't push down, such as a filter on the result of a window function; (4) smaller batches.</div>
+  <pre><code>-- Aggregate first: 100M orders become ~3M daily rows before the join
+WITH daily AS (
+  SELECT customer_id, DATE(order_ts) AS order_date, SUM(amount) AS amount
+  FROM orders
+  WHERE order_ts &gt;= '2026-11-01' AND order_ts &lt; '2026-12-01'
+  GROUP BY 1, 2
+)
+SELECT c.region, d.order_date, SUM(d.amount) AS revenue
+FROM daily d
+JOIN customers c ON d.customer_id = c.customer_id
+GROUP BY 1, 2;</code></pre>
+  <ol class="steps">
+    <li><code>WITH daily AS ( … )</code>: total each customer's orders per day first. The join then handles millions of rows instead of 100 million.</li>
+    <li>This is only allowed because the answer is a sum. Summing daily totals gives the same result as summing the orders.</li>
+  </ol>
   <h4>Queuing: waiting for compute</h4>
   <p>The query runs in 20 seconds on its own, but takes 3 minutes at 9 AM. The profile looks fine, because the time was spent <b>before</b> the query started: it was queued behind other queries on the same warehouse. Query history shows this as queued time.</p>
+  <p>Profile F in Lesson 3 is what this looks like: Query Details shows 2 minutes 40 seconds queued and under 20 seconds running.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Queue column in query history</th><th>Means</th></tr>
+    <tr><td><code>queued_overload_time</code></td><td>The warehouse was busy with other queries. The 9 AM problem.</td></tr>
+    <tr><td><code>queued_provisioning_time</code></td><td>Waiting for the warehouse to start or resume. Usually a few seconds after a suspend.</td></tr>
+    <tr><td><code>queued_repair_time</code></td><td>Waiting while Snowflake replaced a faulty server. Rare.</td></tr>
+  </table></div>
   <p><b>Fix:</b> more clusters, not a bigger size. A multi-cluster warehouse, or a separate warehouse for that workload (<a href="#t1">Topic 1</a>). Bigger makes one query faster. More clusters let more queries run at once.</p>
+  <div class="table-wrap"><table>
+    <tr><th>The problem</th><th>The fix</th></tr>
+    <tr><td>One query is slow because it needs more compute (spilling, a huge scan)</td><td>A bigger size: <b>scale up</b></td></tr>
+    <tr><td>Many queries are waiting for their turn</td><td>More clusters: <b>scale out</b> (multi-cluster warehouse, Enterprise edition)</td></tr>
+  </table></div>
+  <pre><code>ALTER WAREHOUSE bi_wh SET
+  MIN_CLUSTER_COUNT = 1
+  MAX_CLUSTER_COUNT = 3
+  SCALING_POLICY    = 'STANDARD';</code></pre>
+  <ol class="steps">
+    <li><code>MIN_CLUSTER_COUNT = 1</code>: one cluster when it's quiet.</li>
+    <li><code>MAX_CLUSTER_COUNT = 3</code>: up to three when queries start to queue. Each extra cluster is billed only while it runs.</li>
+    <li><code>SCALING_POLICY = 'STANDARD'</code>: start extra clusters quickly to avoid queuing. <code>'ECONOMY'</code> waits until there's enough work to keep a new cluster busy: cheaper, with some queuing.</li>
+  </ol>
   <h4>Symptom → cause → fix (summary)</h4>
   <div class="table-wrap"><table>
     <tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
@@ -4124,7 +4839,7 @@ HAVING COUNT(*) &gt; 1;</code></pre>
     <p>A nightly dbt model shows 300 GB spilled to remote storage. Your teammate wants to go from Large to 2X-Large. What do you check or try first?</p>
   </div>
 
-  <h3>Lesson 6: Finding slow queries with SQL <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h3>Lesson 9: Finding slow queries with SQL <span class="tag p2">2 · Know what &amp; when</span></h3>
   <pre><code>SELECT query_id, warehouse_name, total_elapsed_time/1000 AS secs,
        partitions_scanned, partitions_total,
        bytes_spilled_to_local_storage, bytes_spilled_to_remote_storage,
@@ -4138,10 +4853,87 @@ LIMIT 20;
 SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
   <ol class="steps">
     <li><code>snowflake.<wbr>account_usage.<wbr>query_history</code>: every query in the account for a year. It can be up to about 45 minutes behind.</li>
-    <li>The columns line up with Lessons 3–5: partitions (pruning), bytes spilled (memory), queued time (waiting).</li>
+    <li>The columns line up with Lessons 5–8: partitions (pruning), bytes spilled (memory), queued time (waiting).</li>
     <li><code>ORDER BY total_elapsed_time DESC LIMIT 20</code>: the 20 slowest queries of the week on that warehouse. Start there.</li>
     <li><code>GET_QUERY_OPERATOR_STATS</code>: the Query Profile's numbers for one query, as rows you can query (Level 3).</li>
   </ol>
+  <h4>Reading the results</h4>
+  <p>Suppose the query above returns these three:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Query</th><th>Duration</th><th>Partitions scanned</th><th>Remote spill</th><th>Queued</th></tr>
+    <tr><td>Q1</td><td>240 s</td><td>9,800 / 10,000</td><td>0 GB</td><td>0 s</td></tr>
+    <tr><td>Q2</td><td>180 s</td><td>1,200 / 10,000</td><td>300 GB</td><td>0 s</td></tr>
+    <tr><td>Q3</td><td>150 s</td><td>100 / 10,000</td><td>0 GB</td><td>120 s</td></tr>
+  </table></div>
+  <ol class="steps">
+    <li><b>Q1:</b> reads almost everything. Pruning (Lesson 5).</li>
+    <li><b>Q2:</b> reads 12%, but spills 300 GB. Something in the middle made the data much bigger or needed a lot of memory (Lessons 6 and 8).</li>
+    <li><b>Q3:</b> 120 of its 150 seconds were spent waiting. Concurrency (Lesson 8).</li>
+  </ol>
+  <p>You know a lot before opening a single query. Note that <code>total_elapsed_time</code> is everything: compiling, queuing and running. That's why the separate columns matter.</p>
+  <p><b>For something that just happened</b>, <code>ACCOUNT_USAGE</code> may not have it yet (up to about 45 minutes behind). Use the <code>INFORMATION_SCHEMA</code> table function, which has no delay and covers the last 7 days:</p>
+  <pre><code>SELECT query_id,
+       total_elapsed_time/1000   AS secs,
+       queued_overload_time/1000 AS queued_secs,
+       execution_time/1000       AS exec_secs,
+       LEFT(query_text, 80)      AS q
+FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY(
+       END_TIME_RANGE_START =&gt; DATEADD(minute, -30, CURRENT_TIMESTAMP()),
+       RESULT_LIMIT         =&gt; 100))
+ORDER BY total_elapsed_time DESC;</code></pre>
+  <p>It needs a database in use (<code>USE DATABASE …</code>) and shows the queries your role is allowed to see.</p>
+  <h4>Drilling into one query: <code>GET_QUERY_OPERATOR_STATS</code></h4>
+  <p>Q2 spilled 300 GB. Which step did it, and why? This function returns the profile's boxes as rows. The useful numbers sit inside VARIANT columns, so you read them with path notation (<a href="#t7">Topic 7</a>):</p>
+  <pre><code>SELECT operator_id,
+       operator_type,
+       operator_statistics:input_rows::NUMBER  AS rows_in,
+       operator_statistics:output_rows::NUMBER AS rows_out,
+       ROUND(execution_time_breakdown:overall_percentage::FLOAT * 100, 1) AS pct_of_time,
+       operator_statistics:pruning:partitions_scanned::NUMBER AS parts_scanned,
+       operator_statistics:pruning:partitions_total::NUMBER   AS parts_total,
+       operator_statistics:spilling:bytes_spilled_remote_storage::NUMBER AS remote_spill_bytes
+FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id of Q2&gt;'))
+ORDER BY pct_of_time DESC;</code></pre>
+  <ol class="steps">
+    <li>One row per box in the profile. <code>operator_statistics</code> and <code>execution_time_breakdown</code> are VARIANT columns.</li>
+    <li><code>overall_percentage</code> is a fraction (0.496 means 49.6%), so multiply by 100.</li>
+    <li>It works for queries that finished in the last 14 days. With <code>LAST_QUERY_ID()</code> instead of an ID, it describes the query you just ran.</li>
+  </ol>
+  <p>The result, with spill shown in GB to make it readable:</p>
+  <div class="table-wrap"><table>
+    <tr><th>id</th><th>operator</th><th>rows in</th><th>rows out</th><th>% time</th><th>partitions</th><th>remote spill</th></tr>
+    <tr><td>1</td><td>Aggregate</td><td>450,000,000</td><td>5,000,000</td><td>49.6</td><td></td><td><b>291 GB</b></td></tr>
+    <tr><td>2</td><td>Join</td><td>102,000,000</td><td><b>450,000,000</b></td><td>33.8</td><td></td><td>9 GB</td></tr>
+    <tr><td>3</td><td>TableScan (ORDERS)</td><td></td><td>100,000,000</td><td>11.2</td><td>1,200 / 10,000</td><td>0</td></tr>
+    <tr><td>4</td><td>TableScan (CUSTOMERS)</td><td></td><td>2,000,000</td><td>3.9</td><td>40 / 40</td><td>0</td></tr>
+    <tr><td>0</td><td>Result</td><td>5,000,000</td><td>5,000,000</td><td>1.5</td><td></td><td></td></tr>
+  </table></div>
+  <p><b>Read it:</b> the Aggregate spilled almost everything, but the cause is one step lower. The Join turned 102 million rows into 450 million: a fan-out (Lesson 6). Fix the join and the spill will probably disappear without a bigger warehouse. Treating the spill with a bigger warehouse would have hidden the real bug.</p>
+  <h4>Query tags: which job ran this?</h4>
+  <p>Hundreds of queries come from dbt, Airflow and BI tools. A <b>query tag</b> labels them so you can find them later:</p>
+  <pre><code>ALTER SESSION SET QUERY_TAG = 'dbt:fct_orders';
+
+-- Which jobs used the most time this week?
+SELECT query_tag, COUNT(*) AS runs, SUM(total_elapsed_time)/1000/60 AS total_minutes
+FROM snowflake.account_usage.query_history
+WHERE start_time &gt; DATEADD(day, -7, CURRENT_TIMESTAMP())
+  AND query_tag LIKE 'dbt:%'
+GROUP BY 1
+ORDER BY 3 DESC;</code></pre>
+  <ol class="steps">
+    <li><code>ALTER SESSION SET QUERY_TAG</code>: every query in this session carries the label. In dbt you set it in the model's config or the profile, so each model tags its own queries.</li>
+    <li>The query adds up time per tag, so you can see which job to tune first.</li>
+  </ol>
+  <h4>Your troubleshooting toolkit</h4>
+  <div class="boxes">
+    <div><b>QUERY_HISTORY</b>Find the slow queries: scanning, spilling, queuing, for every query in the account.</div>
+    <div><b>Query Profile</b>See how one query actually ran, box by box.</div>
+    <div><b>GET_QUERY_OPERATOR_STATS</b>The same boxes as rows you can query, compare and save.</div>
+    <div class="g"><b>QUERY_TAG</b>Trace a query back to the job or model that sent it.</div>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.8</div>
+    <p>In the weekly report, one query shows: 240 seconds, 9,500 of 10,000 partitions scanned, 0 GB local and remote spill, 0 seconds queued. Which problem do you investigate first, and what do you inspect next? Answer as if you were reporting to your senior engineer.</p>
+  </div>
   <h4>Operators you'll see most</h4>
   <div class="table-wrap"><table>
     <tr><th>Operator</th><th>What it does</th></tr>
@@ -4156,6 +4948,76 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <tr><td>ExternalScan</td><td>Reads files from a stage or an external table</td></tr>
   </table></div>
   <p>One more quick win: <code>UNION</code> removes duplicates, which adds an expensive Aggregate. Use <code>UNION ALL</code> when duplicates can't happen or don't matter.</p>
+
+  <h3>Lesson 10: The tuning routine you'd follow at work <span class="tag p1">1 · Must know · very common in interviews</span></h3>
+  <h4>The problem</h4>
+  <p>You own the <code>fct_orders</code> transformation. Every morning Airflow triggers dbt, which rebuilds the reporting tables in Snowflake. One morning the dashboard team says it went from 40 seconds to 4 minutes. What do you do, in order?</p>
+  <div class="flowx">
+    <div><b>1. Find it</b><span>The exact query, and when it got slower</span></div>
+    <div><b>2. Baseline</b><span>Write down the numbers before changing anything</span></div>
+    <div><b>3. Classify</b><span>Which of the four problems?</span></div>
+    <div><b>4. Change one thing</b><span>Never three at once</span></div>
+    <div class="g"><b>5. Measure</b><span>Faster, cheaper, and the same answer</span></div>
+  </div>
+  <h4>Step 1: Find the exact query, and when it changed</h4>
+  <pre><code>SELECT DATE(start_time)                      AS day,
+       AVG(total_elapsed_time)/1000          AS avg_secs,
+       AVG(partitions_scanned)               AS avg_partitions,
+       MAX(bytes_spilled_to_remote_storage)  AS max_remote_spill
+FROM snowflake.account_usage.query_history
+WHERE query_tag = 'dbt:fct_orders'
+  AND start_time &gt; DATEADD(day, -14, CURRENT_TIMESTAMP())
+GROUP BY 1
+ORDER BY 1;</code></pre>
+  <p>No tag? Search the text: <code>query_text ILIKE '%fct_orders%'</code>. Find the real query ID rather than assuming. The day the numbers jump tells you what to look for: a code deploy, a bigger batch, a new join.</p>
+  <h4>Step 2: Record a baseline</h4>
+  <p>Duration, partitions scanned vs total, bytes scanned, local and remote spill, queued time, warehouse size, and the rows in and out of the most expensive boxes. Without these, you can't prove your change helped.</p>
+  <h4>Step 3: Classify the problem</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Evidence</th><th>Investigate</th></tr>
+    <tr><td>Almost all partitions scanned</td><td>Filter predicates and clustering (Lesson 5)</td></tr>
+    <tr><td>A Join puts out far more rows than it takes in</td><td>Duplicate keys and join conditions (Lesson 6)</td></tr>
+    <tr><td>Sort dominates</td><td>Unneeded sorting, top-N (Lesson 7)</td></tr>
+    <tr><td>Large remote spill</td><td>Memory and the size of the middle steps (Lesson 8)</td></tr>
+    <tr><td>Long queued time</td><td>Warehouse concurrency (Lesson 8)</td></tr>
+    <tr><td>UNION adds an Aggregate</td><td>Whether UNION ALL is enough (Lesson 7)</td></tr>
+  </table></div>
+  <h4>Step 4: Change one thing at a time</h4>
+  <p>Say the join multiplies rows because the dimension table keeps several rows per customer. Fix the join condition, and only that. If you also change the warehouse size and add a clustering key, you'll never know which change helped, or which one broke something.</p>
+  <h4>Step 5: Measure again, and prove the answer didn't change</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Metric</th><th>Before</th><th>After</th></tr>
+    <tr><td>Execution time</td><td>240 s</td><td>55 s</td></tr>
+    <tr><td>Partitions scanned</td><td>9,500</td><td>1,200</td></tr>
+    <tr><td>Remote spill</td><td>20 GB</td><td>0 GB</td></tr>
+    <tr><td>Warehouse</td><td>Large</td><td>Large</td></tr>
+  </table></div>
+  <p>That's the kind of comparison you show your team. Illustrative numbers. The goal isn't just faster: it's faster without more compute and <b>without changing the result</b>.</p>
+  <pre><code>ALTER SESSION SET USE_CACHED_RESULT = FALSE;   -- time real runs, not cached answers
+
+-- Same result? Both must return 0 rows
+SELECT * FROM fct_orders_old MINUS SELECT * FROM fct_orders_new;
+SELECT * FROM fct_orders_new MINUS SELECT * FROM fct_orders_old;</code></pre>
+  <ol class="steps">
+    <li><code>USE_CACHED_RESULT = FALSE</code>: otherwise the second run returns the stored answer in 0.1 seconds and you're timing the cache (<a href="#t12">Topic 12</a>).</li>
+    <li><b>Added:</b> <code>MINUS</code> both ways compares every row of the old and new results. For huge tables, compare counts and totals per day instead.</li>
+    <li>The warehouse cache can still flatter a second run. Run each version under the same conditions, ideally twice.</li>
+  </ol>
+  <h4>Using AI for tuning</h4>
+  <p>"My Snowflake query is slow. Optimize it." gives AI nothing to work with. It will guess, usually "add a clustering key" or "use a bigger warehouse". Give it the evidence:</p>
+  <pre><code>Context:  dbt model fct_orders, runs nightly. Went from 40 s to 4 min on 2026-12-20.
+SQL:      &lt;paste the query&gt;
+Evidence: Query Profile: Join [2] 58% of time, rows in 3M + 2M, rows out 410M.
+          TableScan PAGE_VIEWS 33%, partitions 19,600 / 20,000. No spill, no queuing.
+          Warehouse: Large.
+Tables:   page_views 4B rows, one row per view.
+          campaigns 2M rows, expected one row per campaign_id (not verified).
+Ask:      Name the likely bottlenecks from this evidence. Propose fixes with trade-offs,
+          and what I should check before each one. The result must not change.</code></pre>
+  <p><b>You still check:</b> does it keep the business logic? The grain and row counts? Is the join logically right? Is it faster in a measured test? Is any extra cost justified? AI can write the fix. You bring the evidence, and you prove it worked.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q11.9</div>
+    <p>After your fix, the query takes 50 seconds instead of 4 minutes, but total revenue on the dashboard dropped 2%. What do you do before deploying, and what might have happened?</p>
+  </div>
 
   <h4>Working with AI on this topic <span class="tag p1">1</span></h4>
   <ul>
@@ -4224,7 +5086,23 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <details><summary>Hint</summary><p>Cheapest and highest-impact first: less data, then a smarter shape, then more memory.</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
-  <p><i>To be added when we work through these together.</i></p>
+  <p><i>(Session 11) Your answers from this session, and the answers you asked for. Exercises E11.1–E11.4 are still open: we'll do them together.</i></p>
+  <h4>Your answers</h4>
+  <ol class="steps">
+    <li><b>Lesson 4, which problem first:</b> "the join, because it's over 50%". Reasonable; investigate the key and the business meaning before changing anything. <b>Will fixing the join fix the scan?</b> "No." Correct: independent problems.</li>
+    <li><b>Q11.3, why <code>YEAR(order_ts) = 2026 AND MONTH(order_ts) = 11</code> prunes badly:</b> "we're applying something to the column, which changes how Snowflake can use the metadata." Correct; the word is <b>function</b>. The rewrite: <code>WHERE order_ts &gt;= '2026-11-01' AND order_ts &lt; '2026-12-01'</code>. Same business question, expressed so the min/max metadata can be used.</li>
+    <li><b>Still 18,000 of 20,000 after the fix:</b> "the data is spread across almost all partitions; add a clustering key." Right direction. Check the four questions in Lesson 5 first.</li>
+    <li><b>3% of rows, 90% of partitions:</b> "cluster on order date." Correct. Better still: <code>CLUSTER BY (TO_DATE(order_ts))</code>.</li>
+    <li><b>Q11.7, 20 most recent orders:</b> "use LIMIT." Correct: <code>ORDER BY order_ts DESC LIMIT 20</code>. The business needs 20 rows, not 200 million sorted ones, and Snowflake can use a top-N sort.</li>
+  </ol>
+  <h4>Answers you asked for</h4>
+  <ol class="steps">
+    <li><b>Q11.1:</b> data flows bottom-up, from the TableScans to the Result. Start with the most expensive node, then follow the row counts.</li>
+    <li><b>Q11.2:</b> 40 of 9,000 partitions is excellent pruning, so pruning isn't the problem. Investigate the Sort: does it need to sort every row, and can it use a LIMIT?</li>
+    <li><b>Q11.4:</b> an SCD Type 2 table has one row per version, so joining on <code>customer_id</code> alone matches every version and multiplies the orders. Add the validity dates: <code>AND o.order_ts &gt;= c.valid_from AND o.order_ts &lt; COALESCE(c.valid_to, '9999-12-31')</code>, or filter to the current version if that's the rule.</li>
+    <li><b>Q11.5:</b> before going from Large to 2X-Large, reduce what reaches the heavy step: fewer columns, aggregate before joining, check whether a join is multiplying rows, smaller batches. Size up only if significant spilling remains. Don't use a bigger warehouse to pay for unnecessary work.</li>
+    <li><b>Q11.8 (240 s, 9,500 of 10,000 partitions, no spill, no queue):</b> poor pruning first. Open the profile and find the expensive TableScan, read the filters applied to that table, look for functions on the filter columns, check how the table is organised on that column, and consider clustering only if the query pattern justifies it. Don't size up: no spill and no queuing means a bigger warehouse fixes nothing here. To your senior: "It's spending its time reading data it doesn't need. I'm checking the filter predicates and micro-partition pruning before considering any warehouse change."</li>
+  </ol>
 </section>
 
 <!-- ===================================================== -->
@@ -4304,6 +5182,17 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <tr><td>The same</td><td>The same text, run by a colleague whose role can read <code>sales</code></td><td>Yes</td><td>The cache isn't per user</td></tr>
     <tr><td><code>… WHERE sale_ts &gt; DATEADD(hour, -1, CURRENT_TIMESTAMP())</code></td><td>The same text a minute later</td><td>No</td><td><code>CURRENT_TIMESTAMP()</code> must be worked out on every run</td></tr>
   </table></div>
+  <h4>(Session 11) Did you just get better at SQL?</h4>
+  <p>Yesterday this query took 45 seconds. Today, the same query takes 0.3 seconds. Did Snowflake optimise it? Did you? Not necessarily. Open the two profiles:</p>
+  <div class="qp"><div class="qp-top"><span><b>First run, yesterday afternoon · 45 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>1%</i><small>2,400,000 rows</small></div></div><div class="qp-edge">↑ 2,400,000 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [1]</b><i>23%</i><small>GROUP BY customer_id</small></div></div><div class="qp-edge">↑ 310,000,000 rows</div><div class="qp-row"><div class="qp-op warm"><b>TableScan [2]</b><i>76%</i><small>ORDERS</small></div></div></div><div class="qp-side"><h6>Statistics</h6><div class="qp-kv"><span>Warehouse</span><span class="">BI_WH</span><span>Bytes scanned</span><span class="">62 GB</span><span>Percentage scanned from cache</span><span class="">0%</span></div></div></div></div><div class="qp"><div class="qp-top"><span><b>Same query, this morning · 0.3 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op ok"><b>Query Result Reuse [0]</b><i>100%</i><small>stored result returned</small></div></div></div><div class="qp-side"><h6>Statistics</h6><div class="qp-kv"><span>Warehouse used</span><span class="good">none</span><span>Bytes scanned</span><span class="good">0</span></div></div></div></div>
+  <p>The second "run" didn't run: nothing was read and no warehouse was used. That matters as soon as you test a change:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Test</th><th>Time</th><th>What it measures</th></tr>
+    <tr><td>Original query</td><td>45 s</td><td>A real run</td></tr>
+    <tr><td>Your optimised query</td><td>30 s</td><td>A real run: a genuine 33% improvement</td></tr>
+    <tr><td>Your optimised query, run again</td><td>0.3 s</td><td>The result cache. Not your SQL.</td></tr>
+  </table></div>
+  <p>Comparing 45 seconds with 0.3 seconds would be measuring the cache. Turn result reuse off while you test (<code>ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code>, Lesson 6) and back on afterwards with <code>= TRUE</code>. This setting only controls the result cache, not the warehouse cache.</p>
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.2</div>
     <p>A dashboard's query filters on <code>sale_ts &gt; DATEADD(day, -7, CURRENT_TIMESTAMP())</code> and never hits the result cache. What one change to the SQL could let it be reused, and what's the trade-off?</p>
   </div>
@@ -4318,6 +5207,21 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <tr><td><code>SELECT SUM(amount) FROM sales</code></td><td>No. Sums aren't stored.</td></tr>
   </table></div>
   <p>The Query Profile shows a <b>METADATA-BASED RESULT</b> node for these. Strictly, metadata isn't a cache: it's always up to date. It's on the "three caches" list because of queries like these, and because pruning (<a href="#t2">Topic 2</a>) uses it in almost every query.</p>
+  <h4>(Session 11) What this looks like at work</h4>
+  <p>Your manager asks: "How many rows are in the orders table?" It has 500 million.</p>
+  <div class="qp"><div class="qp-top"><span><b>SELECT COUNT(*) FROM analytics.orders · 0.1 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op ok"><b>Metadata-based Result [0]</b><i>100%</i><small>summed the row counts of every micro-partition</small></div></div></div><div class="qp-side"><h6>Statistics</h6><div class="qp-kv"><span>Rows returned</span><span class="">1</span><span>Bytes scanned</span><span class="good">0</span><span>Warehouse needed</span><span class="good">no</span></div></div></div></div>
+  <p>No data was read. Then: "How many <i>completed</i> orders did we get last month?"</p>
+  <pre><code>SELECT COUNT(*)
+FROM analytics.orders
+WHERE order_status = 'COMPLETED'
+  AND order_date &gt;= '2026-11-01'
+  AND order_date &lt;  '2026-12-01';</code></pre>
+  <p>A different job. Metadata still helps, by skipping partitions outside November (pruning), but the <code>order_status</code> column of the remaining partitions has to be read and counted, on a warehouse.</p>
+  <ul>
+    <li><b>Commands that never need a warehouse:</b> <code>SHOW TABLES</code>, <code>DESCRIBE TABLE</code>, <code>SHOW WAREHOUSES</code> and similar are answered by cloud services from metadata.</li>
+    <li><b>Metadata isn't a copy of your rows.</b> It's facts <i>about</i> each micro-partition: row count, min and max per column, NULL counts.</li>
+    <li><b>Don't promise it.</b> Metadata-only answers have conditions (a plain table, no filter). Check the profile for the "Metadata-based Result" box.</li>
+  </ul>
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.3</div>
     <p>Why can <code>SELECT COUNT(*) FROM sales</code> skip the warehouse, but <code>SELECT COUNT(*) FROM sales WHERE region = 'West'</code> can't?</p>
   </div>
@@ -4341,6 +5245,8 @@ SELECT * FROM TABLE(GET_QUERY_OPERATOR_STATS('&lt;query_id&gt;'));</code></pre>
     <li><b>Separate warehouses.</b> Two warehouses never share a cache, even when they read the same table. Ten small BI warehouses each warm their own copy; one shared BI warehouse warms it once.</li>
     <li><b>New data.</b> A new micro-partition isn't in any cache until a query reads it, but the unchanged micro-partitions stay cached. Unlike the result cache, a load doesn't wipe the warehouse cache.</li>
   </ul>
+  <p><b>(Session 11) What a warm cache looks like.</b> The query still runs, but most of its data comes from the warehouse's SSD:</p>
+  <div class="qp"><div class="qp-top"><span><b>Dashboard query on a warm BI_WH · 2.1 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>2%</i><small>36 rows</small></div></div><div class="qp-edge">↑ 36 rows</div><div class="qp-row"><div class="qp-op "><b>Aggregate [1]</b><i>30%</i><small>GROUP BY order_date</small></div></div><div class="qp-edge">↑ 9,000,000 rows</div><div class="qp-row"><div class="qp-op ok"><b>TableScan [2]</b><i>68%</i><small>ORDERS</small></div></div></div><div class="qp-side"><h6>Statistics · TableScan [2]</h6><div class="qp-kv"><span>Bytes scanned</span><span class="">6.4 GB</span><span>Percentage scanned from cache</span><span class="good">92%</span><span>Partitions scanned</span><span class="">310 / 9,000</span></div></div></div><div class="qp-note">The same query on a just-resumed warehouse shows 0% from cache and takes about 8 seconds.</div></div>
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.4</div>
     <p>The result cache is wiped for a table the moment one row is loaded. Is the warehouse cache wiped too? Why or why not?</p>
   </div>
@@ -4359,6 +5265,20 @@ ALTER WAREHOUSE etl_wh SET AUTO_SUSPEND = 60;</code></pre>
     <div><h5>Long auto-suspend (say 10 minutes)</h5><p>Keeps the cache warm through short gaps, so follow-up queries are fast. But you pay for every idle minute before it suspends, every time.</p></div>
   </div>
   <p>A useful way to think about it: if the gaps between bursts of queries are shorter than the auto-suspend time, the warehouse never suspends, so you pay for the gaps and keep the cache. If the gaps are longer, it suspends every time, so you save on the gaps but pay for cold starts. ETL warehouses usually get 60 seconds, because a job runs and then nothing happens for hours. BI warehouses often get a few minutes, because people click, read, then click again. Work out the actual numbers from the real usage pattern.</p>
+  <h4>(Session 11) The 10-minute dashboard, minute by minute</h4>
+  <p><code>BI_WH</code> has <code>AUTO_SUSPEND = 60</code>, and a dashboard refreshes every 10 minutes:</p>
+  <ul class="timeline">
+    <li><span class="t">10:00</span><div><span class="pill wh">Cache warming</span><b>Dashboard runs.</b><p>The warehouse resumes, reads from remote storage, and keeps copies on its SSD.</p></div></li>
+    <li><span class="t">10:01</span><div><span class="pill cold">Cache cleared</span><b>Auto-suspend.</b><p>60 seconds with no queries. The servers are released, and the cache goes with them.</p></div></li>
+    <li><span class="t">10:10</span><div><span class="pill cold">Cold</span><b>Dashboard runs again.</b><p>Resume, a new 60-second minimum charge, and every file fetched from remote storage again.</p></div></li>
+    <li><span class="t">10:11</span><div><span class="pill res">Warm</span><b>Follow-up clicks</b><p>Benefit from the cache that just rebuilt, until the next suspend.</p></div></li>
+  </ul>
+  <p>If dashboard queries keep starting cold, raising auto-suspend above the gap (for example <code>ALTER WAREHOUSE bi_wh SET AUTO_SUSPEND = 600;</code>) keeps the cache warm, at the cost of paying for the idle minutes. That's the trade-off above, in real minutes.</p>
+  <div class="boxes">
+    <div><b>TRANSFORM_WH (ETL, dbt)</b>Runs a batch, then nothing for a while. Each run reads different, new data, so a warm cache helps little.<span class="best">Short: AUTO_SUSPEND = 60</span></div>
+    <div class="g"><b>BI_WH (dashboards, analysts)</b>Many people query the same tables minutes apart. A warm cache helps a lot.<span class="best">Longer: 300–600 seconds</span></div>
+  </div>
+  <p>This is one reason companies give different workloads their own warehouses: each can have the setting that suits it. A query on one warehouse never benefits from another warehouse's cache.</p>
   <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q12.5</div>
     <p>A BI warehouse has AUTO_SUSPEND = 60. Analysts complain that the first click after reading a chart is always slow. What's happening, and what would you change?</p>
   </div>
@@ -4379,6 +5299,22 @@ WHERE warehouse_name = 'BI_WH'
 ORDER BY start_time DESC;</code></pre>
   <ol class="steps">
     <li><code>percentage_scanned_from_cache</code>: how much of the scan came from the warehouse cache. 0% on a dashboard that runs all day suggests the warehouse keeps suspending.</li>
+  </ol>
+  <p>A tidier version that shows the cache as a percentage and leaves out queries that read nothing:</p>
+  <pre><code>SELECT query_id,
+       warehouse_name,
+       bytes_scanned,
+       ROUND(percentage_scanned_from_cache * 100, 2) AS cache_pct,
+       total_elapsed_time / 1000                     AS elapsed_secs
+FROM snowflake.account_usage.query_history
+WHERE warehouse_name = 'BI_WH'
+  AND start_time &gt;= DATEADD(hour, -24, CURRENT_TIMESTAMP())
+  AND bytes_scanned &gt; 0
+ORDER BY start_time DESC;</code></pre>
+  <ol class="steps">
+    <li><code>percentage_scanned_from_cache</code> is stored as a fraction from 0 to 1, so multiply by 100.</li>
+    <li><code>bytes_scanned &gt; 0</code> leaves out result-cache hits and metadata answers, which read nothing.</li>
+    <li><b>A low cache percentage isn't automatically bad.</b> If every query reads different data, as ETL usually does, a cache can't help.</li>
   </ol>
   <h4>RESULT_SCAN and turning the result cache off</h4>
   <pre><code>SHOW WAREHOUSES;
@@ -4456,7 +5392,9 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
     <details><summary>Hint</summary><p>SHOW output column names are lower-case and must be double-quoted.</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
-  <p><i>To be added when we work through these together.</i></p>
+  <h4>Session 11: Q12.3, why <code>COUNT(*)</code> can skip the warehouse but a filtered count can't</h4>
+  <p><b>Your answer:</b> "Metadata has the overall row count, but it doesn't know the row count for completed orders."</p>
+  <p><b>Feedback: correct.</b> Snowflake keeps a row count for every micro-partition, so the total is a sum it already has. It doesn't keep counts per value, so any filter means reading that column. One nuance: min/max can still help a filtered query <i>skip</i> partitions that can't contain the value, but it can't <i>count</i> the matching rows. And metadata-only answers have conditions, so don't assume every unfiltered <code>COUNT(*)</code> avoids a scan: the profile will tell you.</p>
 </section>
 
 <!-- ===================================================== -->
@@ -4486,8 +5424,29 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
     <tr><td>Budgets and per-query cost attribution</td><td><span class="tag p3">3</span></td><td>Look them up when you need them</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
-  <p>Knowing <b>where Snowflake money goes</b>, how to see it, and the levers to control it. At 3–5 years you're expected to own the cost of your pipelines, not just make them work.</p>
+  <p><i>(Session 11) You asked whether a data engineer needs to know cost management deeply or just a few parts. The answer comes first, then the topic as lessons.</i></p>
+  <h4>How deep should you go?</h4>
+  <div class="plain"><b>One line</b>Understand it well, but not as deeply as architecture, SQL or query tuning. At 3–5 years you're expected to own the cost of your own pipelines: say what they cost, why, and what you'd change.</div>
+  <div class="table-wrap"><table>
+    <tr><th>Topic</th><th>How deeply</th></tr>
+    <tr><td>The five cost buckets</td><td>Understand well</td></tr>
+    <tr><td>Warehouse credits and sizes</td><td>Calculate and explain</td></tr>
+    <tr><td>Idle compute and auto-suspend</td><td>Understand well; write the SQL</td></tr>
+    <tr><td>Right-sizing and separate warehouses</td><td>Know when and why</td></tr>
+    <tr><td>Resource monitors</td><td>How they work; basic syntax</td></tr>
+    <tr><td>Budgets</td><td>What they're for, and their limits</td></tr>
+    <tr><td><code>WAREHOUSE_METERING_HISTORY</code></td><td>Use it to investigate spend</td></tr>
+    <tr><td><code>QUERY_ATTRIBUTION_HISTORY</code></td><td>Use it to find expensive queries</td></tr>
+    <tr><td>Storage, Time Travel and Fail-safe costs</td><td>Know what drives them</td></tr>
+    <tr><td>The cloud services 10% adjustment</td><td>Do the calculation</td></tr>
+    <tr><td>Exact prices and billing details</td><td>Look up when needed</td></tr>
+  </table></div>
+  <p>If an interviewer asks "Your Snowflake bill doubled. What would you investigate?", you need a structured answer, not a list of features. That answer is in Lesson 7.</p>
+
+  <h3>Lesson 1: Where does the bill come from? <span class="tag p1">1 · Must know</span></h3>
+  <h4>The problem</h4>
+  <p>Your manager says: "Our Snowflake bill went up 40% this month." Before you shrink a single warehouse, you need to know <b>which part</b> of the bill grew. A data engineer is responsible for what a pipeline costs, not just that it works.</p>
+  <div class="plain"><b>One line</b>Snowflake charges in five buckets: warehouse compute, serverless compute, cloud services, storage and data transfer. Find which one grew, then look inside it.</div>
   <div class="table-wrap"><table>
     <tr><th>Cost bucket</th><th>What drives it</th><th>Where to see it</th></tr>
     <tr><td><b>Warehouse compute</b> (usually the largest)</td><td>Size × running time (per second, 60s minimum per start), including idle time before suspend</td><td><code>WAREHOUSE_METERING_HISTORY</code></td></tr>
@@ -4497,10 +5456,43 @@ ALTER SESSION SET USE_CACHED_RESULT = FALSE;</code></pre>
     <tr><td><b>Data transfer</b></td><td>Moving data out across regions or clouds</td><td><code>DATA_TRANSFER_HISTORY</code></td></tr>
   </table></div>
 
-  <h3>Why it matters</h3>
-  <p>Snowflake makes it easy to spend: anyone can resize a warehouse, and a forgotten <code>AUTO_SUSPEND = NULL</code> burns credits 24/7. Cost incidents ("the bill doubled") are a classic interview scenario.</p>
+  <h4>The five buckets in one pipeline</h4>
+  <div class="flowx">
+    <div class="w"><b>Snowpipe</b><span>Serverless: loads files as they land</span></div>
+    <div><b>RAW tables</b><span>Storage, plus Time Travel and Fail-safe</span></div>
+    <div class="r"><b>TRANSFORM_WH</b><span>Warehouse compute: dbt runs</span></div>
+    <div><b>MART tables</b><span>Storage</span></div>
+    <div class="r"><b>BI_WH</b><span>Warehouse compute: dashboards</span></div>
+  </div>
+  <p>Cloud services works across all of it (compiling queries, checking permissions, metadata), and data transfer appears only if data leaves the region or cloud.</p>
+  <ul>
+    <li><b>Warehouse compute</b>: you pay for size × time running, <i>including idle time</i> until it suspends. A warehouse that runs for eight hours hasn't necessarily done eight hours of work.</li>
+    <li><b>Serverless compute</b>: features where Snowflake supplies the compute: Snowpipe, serverless tasks, automatic clustering, search optimization, materialized views, query acceleration. Switching a feature on doesn't make its upkeep free.</li>
+    <li><b>Cloud services</b>: the coordination layer. Usually free, because of the 10% rule (Lesson 3).</li>
+    <li><b>Storage</b>: active data, history kept for Time Travel and Fail-safe, and files in internal stages. A zero-copy clone costs nothing until either copy changes (<a href="#t4">Topic 4</a>).</li>
+    <li><b>Data transfer</b>: moving data out to another region or cloud, for example an account in AWS US East sending data to a destination in another region.</li>
+  </ul>
+  <p>An illustrative month (your mix will differ, but warehouses are usually the biggest part):</p>
+  <div class="bars"><span>Warehouse compute</span><div class="tr r"><span style="width:74%"></span></div><b>74%</b><span>Serverless compute</span><div class="tr w"><span style="width:13%"></span></div><b>13%</b><span>Storage</span><div class="tr "><span style="width:10%"></span></div><b>10%</b><span>Cloud services</span><div class="tr "><span style="width:2%"></span></div><b>2%</b><span>Data transfer</span><div class="tr "><span style="width:1%"></span></div><b>1%</b></div>
+  <h4>Which bucket grew → where to look</h4>
+  <div class="table-wrap"><table>
+    <tr><th>If this grew</th><th>Investigate</th></tr>
+    <tr><td>Warehouse compute</td><td>Run time, idle time, sizes, how often jobs run, new workloads</td></tr>
+    <tr><td>Serverless compute</td><td>Snowpipe volume, clustering, tasks, search optimization, other features switched on</td></tr>
+    <tr><td>Storage</td><td>Retention settings, big or fully reloaded tables, clones, staged files</td></tr>
+    <tr><td>Data transfer</td><td>Data moving across regions or clouds</td></tr>
+  </table></div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q13.1</div>
+    <p>A dbt pipeline runs every 15 minutes. Each run takes 2 minutes, but the warehouse stays on all 24 hours because auto-suspend is turned off. Which bucket would you investigate first, and why?</p>
+  </div>
 
-  <h4>From credits to money</h4>
+  <h3>Lesson 2: From credits to money, and the price of idle <span class="tag p1">1 · Must know</span></h3>
+  <div class="plain"><b>One line</b>Compute is measured in credits: each warehouse size burns a fixed number per hour, billed by the second while it's running, whether or not it's doing anything.</div>
+  <div class="table-wrap"><table>
+    <tr><th>Size</th><th>X-Small</th><th>Small</th><th>Medium</th><th>Large</th><th>X-Large</th><th>2X-Large</th></tr>
+    <tr><td>Credits per hour</td><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td><td>32</td></tr>
+  </table></div>
+  <p>Each size up doubles the rate (3X-Large is 64, 4X-Large 128). These are standard warehouses; Snowpark-optimized and newer warehouse generations have their own rates.</p>
   <p>Compute is measured in <b>credits</b>. What a credit costs in money depends on your edition (Standard, Enterprise, Business Critical), cloud region and contract. Storage is charged separately, as a flat rate per terabyte per month of compressed data. So every compute estimate has two parts:</p>
   <pre><code>credits = credits per hour for the size × hours running (billed per second, 60 s minimum per start)
 money   = credits × your price per credit
@@ -4509,6 +5501,28 @@ Example, with a made-up price of $3 per credit:
   Medium warehouse = 4 credits/hour, running 6 hours a day
   4 × 6 = 24 credits a day  →  24 × $3 = $72 a day  →  about $2,200 a month</code></pre>
 
+  <h4>The cost of idle, worked through</h4>
+  <p>The Q13.1 pipeline on a Medium warehouse (4 credits an hour): 4 runs an hour, 2 minutes each.</p>
+  <div class="bars"><span>Auto-suspend off</span><div class="tr r"><span style="width:100%"></span></div><b>60 of 60 min billed</b><span>AUTO_SUSPEND = 60</span><div class="tr g"><span style="width:20%"></span></div><b>12 of 60 min billed</b></div>
+  <ol class="steps">
+    <li><b>Off:</b> billed every minute of the day. 24 hours × 4 = <b>96 credits a day</b>, for 3.2 hours of real work.</li>
+    <li><b>60 seconds:</b> each run is billed for its 2 minutes plus 1 idle minute before it suspends: 3 minutes × 4 runs = 12 minutes an hour, 4.8 hours a day × 4 = <b>about 19 credits a day</b>. At $3 a credit, about $58 a day instead of $288.</li>
+  </ol>
+  <pre><code>ALTER WAREHOUSE transform_wh SET
+  AUTO_SUSPEND = 60
+  AUTO_RESUME  = TRUE;</code></pre>
+  <ol class="steps">
+    <li><code>AUTO_SUSPEND = 60</code>: suspend after 60 seconds with no queries.</li>
+    <li><code>AUTO_RESUME = TRUE</code>: the next query starts it again automatically, so the 15-minute schedule still works.</li>
+    <li>Each start is billed at least 60 seconds, so very short suspend times don't help a warehouse that's used every minute. But leaving it on through 13 idle minutes is far worse. Also ask whether the pipeline really needs to run every 15 minutes.</li>
+  </ol>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q13.2</div>
+    <p>A Large warehouse runs 3 hours a day, every day. With a price of $3 per credit, what does it cost per day and per month? What would it cost on a Medium, if the jobs took 5 hours instead?</p>
+  </div>
+
+  <h3>Lesson 3: Cloud services and the 10% rule <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <div class="plain"><b>One line</b>Cloud services (compiling, metadata, logins, permissions) is free up to 10% of each day's warehouse compute; you only pay for the part above that.</div>
+  <p>Before any query runs, Snowflake parses it, checks your permissions, makes a plan and coordinates the warehouse. That's cloud services work, and it's different from the warehouse doing the query.</p>
   <h4>The cloud services adjustment, worked through</h4>
   <p>Cloud services is billed only for the part of each day's usage above 10% of that day's warehouse compute:</p>
   <div class="table-wrap"><table>
@@ -4518,8 +5532,15 @@ Example, with a made-up price of $3 per credit:
   </table></div>
   <p>So cloud services only shows up on the bill when something uses a lot of it compared with compute: huge numbers of tiny queries (each one is compiled, then runs for a moment), tools that send thousands of <code>SHOW</code> and metadata queries, or very complex SQL that takes a long time to compile.</p>
 
-  <h3>How it works</h3>
-  <h4>Resource monitors: guardrails for warehouses</h4>
+  <p>The allowance is 10% of <b>warehouse</b> compute only. Serverless credits (Snowpipe, clustering…) don't count towards it.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q13.3</div>
+    <p>Warehouses used 50 credits today and cloud services used 8. How many cloud services credits are billed? Name one kind of workload that could cause this.</p>
+  </div>
+
+  <h3>Lesson 4: Guardrails: resource monitors and budgets <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>The problem</h4>
+  <p>On Friday evening someone resizes a warehouse to 4X-Large for a one-off job and forgets it, or sets <code>AUTO_SUSPEND = NULL</code>. By Monday it has burned credits all weekend. You want an alarm, and sometimes an off switch.</p>
+  <div class="plain"><b>One line</b>A resource monitor is a credit allowance for warehouses that warns you, and can suspend them, when spending reaches set percentages. A budget does the warning part for serverless features too.</div>
   <pre><code>CREATE RESOURCE MONITOR rm_transform
   WITH CREDIT_QUOTA = 500
   FREQUENCY = MONTHLY
@@ -4540,7 +5561,24 @@ ALTER WAREHOUSE adhoc_wh SET STATEMENT_TIMEOUT_IN_SECONDS = 1800;   -- kill runa
   </ol>
   <p><b>Budgets</b> fill the gap for serverless costs. You set a monthly spending limit for the account, or for a group of objects (warehouses, tables with automatic clustering, pipes, tasks and so on), and Snowflake sends notifications when spending is on track to go over it. Budgets alert; they don't suspend anything.</p>
 
-  <h4>Find where the money goes</h4>
+  <p>With a 500-credit monthly quota, the month might go like this:</p>
+  <ul class="timeline">
+    <li><span class="t">Day 12</span><div><span class="pill meta">75%</span><b>375 credits: NOTIFY</b><p>An email to the admins. Nothing stops.</p></div></li>
+    <li><span class="t">Day 20</span><div><span class="pill wh">90%</span><b>450 credits: SUSPEND</b><p>Running queries finish; new ones can't start on <code>transform_wh</code>.</p></div></li>
+    <li><span class="t">Day 24</span><div><span class="pill cold">100%</span><b>500 credits: SUSPEND_IMMEDIATE</b><p>Running queries are cancelled. Nothing runs until the quota resets or someone raises it.</p></div></li>
+  </ul>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Resource monitor</th><th>Budget</th></tr>
+    <tr><td>Covers</td><td>Warehouses only</td><td>The account, or a group of objects, including serverless features</td></tr>
+    <tr><td>Can do</td><td>Notify, suspend, suspend immediately</td><td>Notify only</td></tr>
+    <tr><td>Use it for</td><td>A hard cap on a warehouse</td><td>Early warning on total or serverless spend</td></tr>
+  </table></div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q13.4</div>
+    <p>Which of these can a resource monitor stop: a runaway query on <code>adhoc_wh</code>, Snowpipe loading files, automatic clustering on a big table? What would you use for the others?</p>
+  </div>
+
+  <h3>Lesson 5: Finding where the money goes <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <p>Snowsight has a cost page (Admin → Cost Management) with charts of the same data. As a DE you'll also query it directly:</p>
   <pre><code>-- Credits per warehouse, last 30 days
 SELECT warehouse_name, SUM(credits_used) AS credits
 FROM snowflake.account_usage.warehouse_metering_history
@@ -4572,6 +5610,59 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <li><b>TABLE_STORAGE_METRICS</b> splits each table's bytes into active data, Time Travel, Fail-safe, and bytes kept because a clone still uses them.</li>
   </ol>
 
+  <h4>How much of a warehouse's bill is idle?</h4>
+  <pre><code>WITH metered AS (
+  SELECT warehouse_name, SUM(credits_used_compute) AS metered
+  FROM snowflake.account_usage.warehouse_metering_history
+  WHERE start_time &gt;= DATEADD(day, -30, CURRENT_TIMESTAMP())
+  GROUP BY 1
+), attributed AS (
+  SELECT warehouse_name, SUM(credits_attributed_compute) AS attributed
+  FROM snowflake.account_usage.query_attribution_history
+  WHERE start_time &gt;= DATEADD(day, -30, CURRENT_TIMESTAMP())
+  GROUP BY 1
+)
+SELECT m.warehouse_name, m.metered, a.attributed,
+       m.metered - COALESCE(a.attributed, 0) AS roughly_idle
+FROM metered m
+LEFT JOIN attributed a ON m.warehouse_name = a.warehouse_name
+ORDER BY roughly_idle DESC;</code></pre>
+  <ol class="steps">
+    <li><code>metered</code>: what each warehouse was billed for compute, idle time included.</li>
+    <li><code>attributed</code>: the part that was shared out to queries that actually ran.</li>
+    <li><code>roughly_idle</code>: the difference, about what you paid for the warehouse to sit there. "Roughly", because very short queries aren't attributed.</li>
+  </ol>
+  <p>An illustrative result:</p>
+  <div class="table-wrap"><table>
+    <tr><th>warehouse_name</th><th>metered</th><th>attributed</th><th>roughly_idle</th></tr>
+    <tr><td>TRANSFORM_WH</td><td>2,880</td><td>610</td><td><b>2,270</b></td></tr>
+    <tr><td>BI_WH</td><td>900</td><td>640</td><td>260</td></tr>
+    <tr><td>ADHOC_WH</td><td>420</td><td>390</td><td>30</td></tr>
+  </table></div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q13.5</div>
+    <p>In that result, <code>TRANSFORM_WH</code> was billed 2,880 credits but its queries account for only 610. What does the gap tell you, and what's the first setting you'd check?</p>
+  </div>
+
+  <h3>Lesson 6: Storage: paying to keep data <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <div class="plain"><b>One line</b>You pay for the data in your tables and also for old versions kept for recovery. Data you replace doesn't disappear at once: it moves into Time Travel, then Fail-safe.</div>
+  <div class="flowx">
+    <div><b>Active data</b><span>What your queries see</span></div>
+    <div class="w"><b>Time Travel</b><span>Replaced or deleted data, for the retention period (1 day by default, up to 90 on Enterprise)</span></div>
+    <div class="r"><b>Fail-safe</b><span>7 more days, permanent tables only; only Snowflake support can recover it</span></div>
+    <div class="g"><b>Gone</b><span>No longer billed</span></div>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>Table type</th><th>Time Travel</th><th>Fail-safe</th><th>Good for</th></tr>
+    <tr><td>Permanent</td><td>0–90 days</td><td>7 days</td><td>Data you can't rebuild</td></tr>
+    <tr><td>Transient</td><td>0–1 day</td><td>None</td><td>Staging and data you can rebuild</td></tr>
+    <tr><td>Temporary</td><td>0–1 day</td><td>None</td><td>One session's scratch work</td></tr>
+  </table></div>
+  <p>Every UPDATE, DELETE, MERGE or full reload sends the replaced micro-partitions down that path (<a href="#t4">Topic 4</a>), so a table that changes a lot can cost far more in history than in active data. Clones share storage until either side changes. The last query in Lesson 5 shows each table's active, Time Travel and Fail-safe bytes. E13.3 below is a real version of this puzzle.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q13.6</div>
+    <p>A team clones a 5 TB production table (zero-copy), then runs an UPDATE that changes every row of the clone. What happens to storage, and who pays for what?</p>
+  </div>
+
+  <h3>Lesson 7: The levers, and "the bill went up" <span class="tag p1">1 · Must know · very common in interviews</span></h3>
   <h4>Levers</h4>
   <ul>
     <li><b>Right-size</b> warehouses per workload, and test whether a smaller size is nearly as fast.</li>
@@ -4581,6 +5672,15 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <li><b>Query tags</b> and per-team warehouses for <b>chargeback</b>.</li>
     <li>Review serverless features: is automatic clustering or search optimization paying for itself?</li>
   </ul>
+
+  <h4>Answering "our bill went up 40%"</h4>
+  <ol class="steps">
+    <li><b>Which bucket grew?</b> Compare this month with last month in <code>METERING_DAILY_HISTORY</code> by service type, plus storage.</li>
+    <li><b>Which warehouse or feature?</b> <code>WAREHOUSE_METERING_HISTORY</code> per warehouse; serverless by service type.</li>
+    <li><b>Why?</b> Idle time (Lesson 5), longer run times (<a href="#t11">Topic 11</a>), a bigger size, jobs running more often, a feature switched on; for storage, retention, full reloads and clones.</li>
+    <li><b>Fix one thing at a time</b> and compare cost before and after, without changing the data the business gets.</li>
+    <li><b>Add a guardrail</b> so it can't happen silently again: a resource monitor, a budget, a statement timeout.</li>
+  </ol>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -4640,7 +5740,9 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <details><summary>Hint</summary><p>With a 1-hour suspend, does it <i>ever</i> suspend?</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
-  <p><i>To be added when we work through these together.</i></p>
+  <h4>Session 11: Q13.1, the dbt pipeline that never suspends (you asked for the answer)</h4>
+  <p><b>Answer:</b> warehouse compute first, and specifically <b>idle time</b>. The pipeline needs 2 minutes every 15, but the warehouse is billed for all 24 hours. As a DE: set a short auto-suspend (60 seconds) for this batch workload, keep <code>AUTO_RESUME = TRUE</code> so the next run starts it, ask whether it really needs to run every 15 minutes, and compare warehouse credits before and after (Lesson 2 has the numbers: about 96 credits a day down to about 19 on a Medium). The 60-second minimum per start isn't a reason to leave it running for 13 idle minutes between jobs.</p>
+  <p><b>In one sentence:</b> the warehouse spends far more time switched on than doing useful work, which is the classic cost problem.</p>
 </section>
 
 <!-- ===================================================== -->
@@ -4669,19 +5771,38 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <tr><td>Their maintenance costs</td><td><span class="tag p3">3</span></td><td>Know each one is billed in the background</td></tr>
   </table></div>
 
-  <h3>What it is</h3>
-  <p>Three paid accelerators for specific query shapes. All are <b>Enterprise edition</b> features and all add <b>serverless cost</b>, so the skill is matching the right one to the problem, or deciding none is needed.</p>
+  <p><i>(Session 11) You asked how much a data engineer needs to know here. The answer comes first; the topic is now seven lessons.</i></p>
+  <h4>How deep should you go?</h4>
+  <div class="plain"><b>One line</b>Know when each one is used. You don't need to be an expert in setting them up; you need to recognise the problem, name the feature that might help, and explain what it costs. Interviewers like this topic because it tests judgement.</div>
   <div class="table-wrap"><table>
-    <tr><th>Problem</th><th>Feature</th><th>How it helps</th></tr>
-    <tr><td>Find a needle: <code>WHERE email = 'x@y.com'</code> on billions of rows, high-cardinality column</td><td><b>Search Optimization Service (SOS)</b></td><td>Builds a search access path so Snowflake skips micro-partitions that can't contain the value. Also supports substring/LIKE, VARIANT fields and geo.</td></tr>
-    <tr><td>Range filters on the same column all the time (dates)</td><td><b>Clustering key</b> (Topic 2)</td><td>Physically co-locates similar values for better min/max pruning</td></tr>
-    <tr><td>Occasional huge ad hoc scans that hog the warehouse</td><td><b>Query Acceleration Service (QAS)</b></td><td>Offloads parts of eligible queries (big scans + filters/aggregations) to shared serverless compute</td></tr>
-    <tr><td>The same expensive aggregation on one table, queried constantly</td><td><b>Materialized view</b></td><td>Pre-computed result kept current automatically; the optimizer can use it even when you query the base table</td></tr>
+    <tr><th>Topic</th><th>How deeply</th></tr>
+    <tr><td>Why min/max pruning struggles with point lookups</td><td>Understand well</td></tr>
+    <tr><td>Search optimization (SOS)</td><td>Use case, benefit, cost</td></tr>
+    <tr><td>Query acceleration (QAS)</td><td>Use case, benefit, cost</td></tr>
+    <tr><td>Materialized views</td><td>How they work, and their limits</td></tr>
+    <tr><td>Clustering vs SOS</td><td>Choose between them</td></tr>
+    <tr><td>QAS vs a bigger warehouse</td><td>Choose between them</td></tr>
+    <tr><td>Materialized views vs dynamic tables</td><td>Explain the difference</td></tr>
+    <tr><td>Setup SQL and parameters</td><td>Recognise; look up when you set one up</td></tr>
+    <tr><td>Exact maintenance billing</td><td>No need to memorise</td></tr>
   </table></div>
+  <p><b>Skip memorising:</b> every data type SOS supports, every QAS setting, every materialized view restriction, the serverless credit rates, and all the <code>SYSTEM$ESTIMATE…</code> functions. Know they exist and when to look them up. All three features are <b>Enterprise edition</b> or higher, and all three add <b>serverless cost</b>.</p>
 
-  <h3>How it works</h3>
-  <h4>Why min/max pruning can't find a needle</h4>
-  <p>Emails, tracking numbers and IDs are spread through the whole table in no useful order. The min/max labels on the micro-partitions look like this:</p>
+  <h3>Lesson 1: Finding one customer in a billion rows <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>The problem</h4>
+  <p><code>core.events</code> has 1 billion rows. The support team needs: "when a customer contacts us, show all their events by email address."</p>
+  <pre><code>SELECT *
+FROM core.events
+WHERE customer_email = 'alex@gmail.com';</code></pre>
+  <p>It returns 15 rows and takes 48 seconds. How does Snowflake find Alex's rows without checking the whole table?</p>
+  <h4>What Snowflake normally does</h4>
+  <p>It compares the value with each micro-partition's min and max (<a href="#t2">Topic 2</a>):</p>
+  <div class="mp">
+    <div class="p hit"><b>P1</b>aaron@gmail.com – david@yahoo.com<em>could hold alex</em></div>
+    <div class="p hit"><b>P2</b>alex@gmail.com – maria@yahoo.com<em>could hold alex</em></div>
+    <div class="p skip"><b>P3</b>tom@gmail.com – zoe@gmail.com<em>skip</em></div>
+  </div>
+  <p>P3 is skipped because "alex" sorts before "tom". That works here because each partition covers a slice of the alphabet. But emails aren't loaded in alphabetical order. They arrive in whatever order customers act, so a typical partition holds <code>aaron@…</code>, <code>maria@…</code>, <code>zoe@…</code> and <code>alex@…</code> side by side, and its range covers almost everything:</p>
   <div class="table-wrap"><table>
     <tr><th>Micro-partition</th><th>min(user_email)</th><th>max(user_email)</th><th>Could it hold priya@example.com?</th></tr>
     <tr><td>1</td><td>aaron@…</td><td>zoe@…</td><td>Maybe</td></tr>
@@ -4690,7 +5811,35 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
   </table></div>
   <p>Every range covers almost the whole alphabet, so nothing can be pruned.</p>
 
-  <h4>How search optimization works</h4>
+  <p>The query is very <b>selective</b> (it returns a tiny number of rows), but the table's layout gives Snowflake no way to know which partitions hold them, so it reads almost all of them. That's the "needle" problem.</p>
+  <h4>What search optimization adds</h4>
+  <div class="cmp">
+    <div><h5>Without it</h5><p>Only min/max to go on. Most partitions "could" contain the email, so most are read.</p></div>
+    <div><h5>With it</h5><p>A separate <b>search access path</b> answers "which partitions might contain alex@gmail.com?" and Snowflake reads only those.</p></div>
+  </div>
+  <p>It's not a B-tree index like other databases have. It's a structure Snowflake builds and maintains for you, per column and per kind of search.</p>
+  <h4>(Session 11) Your answer: why does a date range prune well when an email lookup doesn't?</h4>
+  <p>The table is organised by date; emails are random. <b>Your answer:</b> "If the table is organised by date, each micro-partition knows its minimum and maximum date and the dates are in sequence, so it's easy to skip the ones we don't need. For the email, Alex has only a handful of rows, but the metadata doesn't know which partitions hold them, so it may have to scan almost all of them." <b>Exactly right.</b> One sharpening: the dates don't need to be in perfect sequence. Organised by date means each partition covers a <i>narrow</i> range (P1 Dec 1–5, P2 Dec 6–10…), so a query for December 1–5 skips the rest.</p>
+  <div class="callout"><b>The takeaway.</b> Clustering organises data so <b>range</b> pruning works better. Search optimization finds <b>specific values</b> when ordinary pruning can't. Neither is "better": they solve different shapes.</div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q14.1</div>
+    <p>Why can a query that returns 15 rows read more data than one that returns 2 million rows from the same table?</p>
+  </div>
+
+  <h3>Lesson 2: When is search optimization worth it? <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>Step 1: how selective is the query?</h4>
+  <p>Three queries on the same billion-row table:</p>
+  <div class="table-wrap"><table>
+    <tr><th>Query</th><th>Filter</th><th>Rows returned</th><th>Share of table</th></tr>
+    <tr><td>A</td><td><code>event_date = '2026-12-24'</code></td><td>2 million</td><td>0.2%</td></tr>
+    <tr><td>B</td><td><code>customer_email = 'alex@gmail.com'</code></td><td>15</td><td>0.0000015%</td></tr>
+    <tr><td>C</td><td><code>country = 'USA'</code></td><td>300 million</td><td>30%</td></tr>
+  </table></div>
+  <div class="bars"><span>A · date</span><div class="tr "><span style="width:0.2%"></span></div><b>0.2%</b><span>B · email</span><div class="tr g"><span style="width:0.3%"></span></div><b>≈0%</b><span>C · country</span><div class="tr w"><span style="width:30%"></span></div><b>30%</b></div>
+  <p><b>Query B</b> is the candidate: very few rows, from a column with millions of different values (high cardinality). Query C needs a third of the table anyway, so no index-like structure can save much. Query A is a range on the column the table is organised by, so ordinary pruning already handles it. Selectivity alone isn't enough, though: if pruning already works, SOS adds little.</p>
+  <h4>Step 2: does the profile show pruning failing?</h4>
+  <div class="qp"><div class="qp-top"><span><b>Support lookup by email · 48 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>1%</i><small>15 rows</small></div></div><div class="qp-edge">↑ 15 rows</div><div class="qp-row"><div class="qp-op hot"><b>TableScan [1]</b><i>99%</i><small>CORE.EVENTS · customer_email = 'alex@gmail.com'</small></div></div></div><div class="qp-side"><h6>Statistics · TableScan [1]</h6><div class="qp-kv"><span>Partitions scanned</span><span class="bad">8,700</span><span>Partitions total</span><span class="">9,000</span><span>Share scanned</span><span class="bad">96.7%</span><span>Rows returned</span><span class="">15</span></div></div></div></div>
+  <p>8,700 of 9,000 partitions read to return 15 rows. That's the evidence that makes SOS worth investigating.</p>
+  <h4>How it works</h4>
   <ol class="steps">
     <li><b>You switch it on</b> for particular columns and kinds of search (<code>EQUALITY</code>, <code>SUBSTRING</code>, <code>GEO</code>).</li>
     <li><b>A background service builds a search access path</b>: a separate structure that records, for each micro-partition, which values it may contain. It's built and kept up to date with serverless compute, and it takes up storage.</li>
@@ -4699,7 +5848,53 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <li><b>Every change to the table</b> means maintenance. Tables with heavy, constant DML cost more to keep optimised.</li>
   </ol>
 
-  <h4>How query acceleration works</h4>
+  <h4>Step 3: what will it cost?</h4>
+  <ul>
+    <li><b>Storage</b> for the search access path.</li>
+    <li><b>Serverless compute</b> to build it and keep it up to date as data changes. A table that gets 50 million new events a day keeps it busy.</li>
+  </ul>
+  <div class="cmp">
+    <div><h5>Worth it</h5><p>Support looks up emails 50,000 times a day, and each lookup reads thousands of partitions.</p></div>
+    <div><h5>Not worth it</h5><p>An analyst looks up one email every three months. The query gets faster, but you pay to maintain the path every day.</p></div>
+  </div>
+  <h4>Step 4: estimate, switch on, check</h4>
+  <pre><code>-- Estimate first
+SELECT SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS('core.events', 'EQUALITY(customer_email)');
+
+-- Then switch it on for this column and this kind of search only
+ALTER TABLE core.events ADD SEARCH OPTIMIZATION ON EQUALITY(customer_email);
+
+-- Is it built yet, and on what?
+DESCRIBE SEARCH OPTIMIZATION ON core.events;</code></pre>
+  <ol class="steps">
+    <li><code>SYSTEM$<wbr>ESTIMATE_<wbr>SEARCH_<wbr>OPTIMIZATION_<wbr>COSTS</code>: Snowflake's estimate of the build cost, the storage, and the ongoing maintenance.</li>
+    <li><code>ADD SEARCH OPTIMIZATION ON EQUALITY(customer_email)</code>: only equality lookups on this column. Other kinds include <code>SUBSTRING(…)</code> for LIKE searches, VARIANT fields and <code>GEO(…)</code>. For example: <code>… ON EQUALITY(user_email), SUBSTRING(page_url)</code>.</li>
+    <li>The first queries don't get the benefit straight away: the path has to be built first. <code>SHOW TABLES</code> shows the progress in its <code>search_optimization_progress</code> column.</li>
+  </ol>
+  <p>After it's built, the same lookup:</p>
+  <div class="qp"><div class="qp-top"><span><b>Same lookup, search optimization built · 1.2 s</b></span><span>Query Details</span><span class="on">Query Profile</span></div><div class="qp-body"><div class="qp-tree"><div class="qp-row"><div class="qp-op "><b>Result [0]</b><i>4%</i><small>15 rows</small></div></div><div class="qp-edge">↑ 15 rows</div><div class="qp-row"><div class="qp-op ok"><b>TableScan [1]</b><i>81%</i><small>CORE.EVENTS</small></div></div><div class="qp-edge">↑ partitions that may hold the value</div><div class="qp-row"><div class="qp-op ok"><b>Search Optimization Access [2]</b><i>15%</i><small>EQUALITY(customer_email)</small></div></div></div><div class="qp-side"><h6>Statistics · TableScan [1]</h6><div class="qp-kv"><span>Partitions scanned</span><span class="good">12</span><span>Partitions total</span><span class="">9,000</span><span>Rows returned</span><span class="">15</span></div></div></div><div class="qp-note">Illustrative. When search optimization is used, the profile shows a Search Optimization Access box under the scan, and partitions scanned drops.</div></div>
+  <p>Then keep checking: partitions scanned, query time, and what the maintenance costs (<a href="#t13">Topic 13</a>), as the table grows.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q14.2</div>
+    <p>A production table has 800 million rows with randomly ordered emails. The support app runs email lookups 20,000 times a day; each returns 5–10 rows, and the profile shows 95% of partitions scanned. The table gets frequent inserts all day. Would you recommend search optimization? What would you check before approving it?</p>
+  </div>
+
+  <h3>Lesson 3: Query acceleration: help for the occasional huge query <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>The problem</h4>
+  <p><code>analytics_wh</code> is a Medium warehouse. Most analysts' queries run quickly on it. A few times a week a data scientist runs something like this over several billion rows:</p>
+  <pre><code>SELECT product_category, region,
+       COUNT(*)                    AS total_events,
+       COUNT(DISTINCT customer_id) AS unique_customers
+FROM core.events
+WHERE event_date &gt;= '2025-01-01'
+GROUP BY product_category, region;</code></pre>
+  <p>It takes a long time and slows everyone else down. You could go up to Large, but that doubles the rate (4 → 8 credits an hour) for every query, all day, because of a few.</p>
+  <div class="plain"><b>One line</b>Query acceleration lends a warehouse extra serverless compute for the big-scan parts of eligible queries, so a few outliers don't force you to make the whole warehouse bigger.</div>
+  <div class="flowx">
+    <div><b>Your warehouse</b><span>Runs the query as usual</span></div>
+    <div class="w"><b>Eligible part found</b><span>A big scan with filters or aggregation</span></div>
+    <div class="g"><b>Extra serverless servers</b><span>Scan and shrink pieces in parallel</span></div>
+    <div><b>Back to the warehouse</b><span>Much smaller results, combined into the answer</span></div>
+  </div>
   <ol class="steps">
     <li><b>The warehouse runs the query as usual.</b></li>
     <li><b>Eligible parts are handed out.</b> If part of the plan is a large scan with filtering or aggregation, Snowflake can give pieces of it to shared serverless servers, which work in parallel and pass back their much smaller output.</li>
@@ -4708,7 +5903,69 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
   </ol>
   <p>It helps <i>outliers</i>: a few big scans on a warehouse sized for ordinary work. It doesn't help queries that are slow because of a join explosion, a sort that spills, or queuing.</p>
 
-  <h4>How a materialized view stays current</h4>
+  <pre><code>ALTER WAREHOUSE analytics_wh SET
+  ENABLE_QUERY_ACCELERATION           = TRUE
+  QUERY_ACCELERATION_MAX_SCALE_FACTOR = 8;</code></pre>
+  <ol class="steps">
+    <li><code>ENABLE_QUERY_ACCELERATION = TRUE</code>: allow this warehouse's eligible queries to borrow extra compute.</li>
+    <li><code>QUERY_ACCELERATION_MAX_SCALE_FACTOR = 8</code>: a cap, not a promise. On a Medium (4 credits an hour) it allows up to 8 × 4 = 32 credits an hour of extra compute. A query doesn't automatically get 8 times the compute or run 8 times faster: Snowflake uses what helps.</li>
+  </ol>
+  <p>You're not making the warehouse bigger. You're letting eligible work use extra resources when needed.</p>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q14.3</div>
+    <p>With the settings above, one query uses the full scale factor for 10 minutes. Roughly what's the most it could add in credits? Why is that still often cheaper than resizing to Large?</p>
+  </div>
+
+  <h3>Lesson 4: Is this query a candidate for acceleration? <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <p>An analyst says: "This query takes 18 minutes. Can you make it faster?" Don't switch QAS on, or size up, before you know why it's slow.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Why it's slow</th><th>Would QAS help?</th></tr>
+    <tr><td>A large scan with eligible filters and aggregation</td><td>Possibly, yes</td></tr>
+    <tr><td>A join turns 2 million rows into 500 million</td><td>No: fix the join first (<a href="#t11">Topic 11</a>)</td></tr>
+    <tr><td>It spends most of its time queued</td><td>No: that's concurrency (<a href="#t11">Topic 11</a>, Lesson 8)</td></tr>
+  </table></div>
+  <pre><code>-- Which recent queries would have benefited?
+SELECT query_id, warehouse_name, eligible_query_acceleration_time, upper_limit_scale_factor
+FROM snowflake.account_usage.query_acceleration_eligible
+ORDER BY eligible_query_acceleration_time DESC
+LIMIT 20;
+
+-- For one of them: how much faster at each scale factor?
+SELECT PARSE_JSON(SYSTEM$ESTIMATE_QUERY_ACCELERATION('&lt;query_id&gt;'));</code></pre>
+  <p><b>(Session 11) You asked:</b> "So this gives the eligible query IDs, and using an ID we can find which query can benefit?" <b>Yes.</b> The view lists queries Snowflake considers eligible, with <code>query_id</code>, <code>eligible_query_acceleration_time</code> (roughly how much of the run could have been accelerated) and <code>upper_limit_scale_factor</code> (the scale factor beyond which it wouldn't help more). Take an ID, open its Query Profile, then ask for the estimate. It's a list of candidates, not a promise of a speed-up. The estimate comes back as JSON like this (illustrative):</p>
+  <pre><code>{
+  "originalQueryTime"    : 1080,
+  "estimatedQueryTimes"  : { "1": 610, "2": 420, "4": 290, "8": 210 },
+  "status"               : "eligible",
+  "upperLimitScaleFactor": 8
+}</code></pre>
+  <p>18 minutes might come down to about 3.5 at scale factor 8. Then the routine:</p>
+  <ol class="steps">
+    <li>Record the current time and warehouse credits.</li>
+    <li>Check the profile: a big scan with aggregation, no exploding join, no heavy spill.</li>
+    <li>Get the estimate.</li>
+    <li>Switch QAS on for that warehouse, with a scale factor cap.</li>
+    <li>Run it again under similar conditions and compare time <b>and</b> total cost, including the QAS credits.</li>
+  </ol>
+  <div class="table-wrap"><table>
+    <tr><th>Option</th><th>Trade-off</th></tr>
+    <tr><td>Resize Medium to Large for good</td><td>Double the rate for <i>every</i> query on that warehouse</td></tr>
+    <tr><td>Stay Medium, switch on QAS</td><td>Extra serverless cost only when eligible queries use it</td></tr>
+  </table></div>
+  <p>If only a few big queries need help, test QAS. If almost every query is slow, look at the workload and the warehouse size instead. QAS is a tool for specific query shapes, not a replacement for tuning.</p>
+
+  <h3>Lesson 5: Materialized views: don't recompute the same summary all day <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <h4>The problem</h4>
+  <p>Every morning 200 analysts run variations of the same aggregation over 1 billion events. Snowflake does the same heavy work again and again.</p>
+  <div class="plain"><b>One line</b>A materialized view stores the result of a query on one table, and Snowflake keeps it up to date as that table changes, so repeated queries read a small stored result instead of the big table.</div>
+  <pre><code>CREATE MATERIALIZED VIEW mart.mv_daily_events AS
+SELECT event_date, event_type, COUNT(*) AS total_events
+FROM core.events
+GROUP BY event_date, event_type;</code></pre>
+  <ol class="steps">
+    <li>The result (one row per date and event type) is stored like a table.</li>
+    <li>You don't refresh it yourself. New events loaded into <code>core.events</code> are worked into it by Snowflake in the background.</li>
+  </ol>
+  <h4>How it stays current</h4>
   <ol class="steps">
     <li><b>Snowflake stores the view's result</b> like a table, with its own micro-partitions and its own storage cost.</li>
     <li><b>When the base table changes</b>, a background serverless service updates the stored result.</li>
@@ -4716,25 +5973,71 @@ ORDER BY time_travel_bytes + failsafe_bytes DESC LIMIT 20;</code></pre>
     <li><b>The optimiser can use it for you.</b> A query on the base table that the view can answer may be rewritten to read the view instead.</li>
   </ol>
 
-  <h4>Setting them up</h4>
-  <pre><code>-- Search optimization: estimate first, then enable on specific columns and methods
-SELECT SYSTEM$ESTIMATE_SEARCH_OPTIMIZATION_COSTS('core.events', 'EQUALITY(user_email)');
-ALTER TABLE core.events ADD SEARCH OPTIMIZATION ON EQUALITY(user_email), SUBSTRING(page_url);
-
--- Query acceleration: per warehouse, with a cap on how much extra compute
-ALTER WAREHOUSE adhoc_wh SET
-  ENABLE_QUERY_ACCELERATION = TRUE
-  QUERY_ACCELERATION_MAX_SCALE_FACTOR = 8;
-SELECT PARSE_JSON(SYSTEM$ESTIMATE_QUERY_ACCELERATION('&lt;query_id&gt;'));
-SELECT * FROM snowflake.account_usage.query_acceleration_eligible
-ORDER BY eligible_query_acceleration_time DESC LIMIT 20;
-
--- Materialized view: single table, no joins
-CREATE MATERIALIZED VIEW mart.mv_daily_events AS
-SELECT event_date, event_type, COUNT(*) AS cnt
-FROM core.events
-GROUP BY event_date, event_type;</code></pre>
+  <p><b>What it costs:</b> storage for the stored result, plus serverless compute for every refresh. That's why MVs suit tables that are queried a lot but don't change constantly.</p>
   <div class="callout"><b>Materialized view limits:</b> one base table (no joins), no window functions, no non-deterministic functions, a limited set of aggregates. When you need joins, look at dynamic tables (Topic 9) or a dbt-built table.</div>
+
+  
+  <h3>Lesson 6: Materialized view or dynamic table? <span class="tag p1">1 · Must know · common in interviews</span></h3>
+  <p>Both store a result and keep it up to date. They solve different problems.</p>
+  <h4>The requirement</h4>
+  <p>The business wants one row per customer: customer ID, name, total orders, total revenue. That means joining <code>customers</code>, <code>orders</code> and <code>payments</code>, then aggregating, and keeping it fresh. A materialized view can't do it: it can't join. This is a dynamic table's job (<a href="#t9">Topic 9</a>):</p>
+  <pre><code>CREATE OR REPLACE DYNAMIC TABLE mart.customer_revenue
+  TARGET_LAG = '15 minutes'
+  WAREHOUSE  = transform_wh
+AS
+SELECT c.customer_id,
+       c.customer_name,
+       COUNT(DISTINCT o.order_id) AS total_orders,
+       SUM(p.payment_amount)      AS total_revenue
+FROM core.customers c
+JOIN core.orders   o ON c.customer_id = o.customer_id
+JOIN core.payments p ON o.order_id    = p.order_id
+GROUP BY c.customer_id, c.customer_name;</code></pre>
+  <ol class="steps">
+    <li><code>COUNT(DISTINCT o.order_id)</code>: an order with two payments appears twice after the payments join (fan-out, <a href="#t9">Topic 9</a> Lesson 8), so count distinct orders.</li>
+    <li><code>SUM(p.payment_amount)</code>: summing payments is correct at that grain; summing an order amount here would double-count.</li>
+    <li><b>Added:</b> the inner joins drop customers with no orders and orders with no payments. Confirm that's what the business wants, or use LEFT JOINs.</li>
+  </ol>
+  <div class="cmp">
+    <div><h5>Materialized view</h5><p>core.orders → pre-computed aggregation → mv_daily_orders. One table, stored and maintained by Snowflake.</p></div>
+    <div><h5>Dynamic table</h5><p>customers + orders + payments → joins and aggregation → customer_revenue, refreshed within the target lag.</p></div>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Materialized view</th><th>Dynamic table</th></tr>
+    <tr><td>Main purpose</td><td>Speed up repeated queries</td><td>Build and maintain transformed data</td></tr>
+    <tr><td>Base tables</td><td>One</td><td>Several</td></tr>
+    <tr><td>Joins</td><td>No</td><td>Yes</td></tr>
+    <tr><td>Multi-step pipelines</td><td>Not its purpose</td><td>Good fit (chains)</td></tr>
+    <tr><td>Freshness</td><td>Always current when queried</td><td>Within the target lag</td></tr>
+    <tr><td>Compute</td><td>Serverless</td><td>Your warehouse</td></tr>
+    <tr><td>Typical use</td><td>A busy single-table summary</td><td>Transformations, joins, aggregations</td></tr>
+  </table></div>
+  <div class="cmp">
+    <div><h5>Ticket A</h5><p>"The daily order summary is slow. It aggregates one large table over and over." → consider a <b>materialized view</b>.</p></div>
+    <div><h5>Ticket B</h5><p>"Build customer revenue from customers, orders and payments, and keep it updated." → a <b>dynamic table</b>.</p></div>
+  </div>
+  <div class="ex"><div class="ex-head"><span class="lvl b">Quick check</span> Q14.4</div>
+    <p>Why can't <code>customer_revenue</code> be a materialized view? And what would you lose if you made it an ordinary view instead of a dynamic table?</p>
+  </div>
+
+  <h3>Lesson 7: Choosing, or deciding you need none <span class="tag p2">2 · Know what &amp; when</span></h3>
+  <div class="table-wrap"><table>
+    <tr><th>Problem</th><th>Feature</th><th>How it helps</th></tr>
+    <tr><td>Find a needle: <code>WHERE email = 'x@y.com'</code> on billions of rows, high-cardinality column</td><td><b>Search Optimization Service (SOS)</b></td><td>Builds a search access path so Snowflake skips micro-partitions that can't contain the value. Also supports substring/LIKE, VARIANT fields and geo.</td></tr>
+    <tr><td>Range filters on the same column all the time (dates)</td><td><b>Clustering key</b> (Topic 2)</td><td>Physically co-locates similar values for better min/max pruning</td></tr>
+    <tr><td>Occasional huge ad hoc scans that hog the warehouse</td><td><b>Query Acceleration Service (QAS)</b></td><td>Offloads parts of eligible queries (big scans + filters/aggregations) to shared serverless compute</td></tr>
+    <tr><td>The same expensive aggregation on one table, queried constantly</td><td><b>Materialized view</b></td><td>Pre-computed result kept current automatically; the optimizer can use it even when you query the base table</td></tr>
+  </table></div>
+
+  <p>Ask these in order. Stop at the first "yes":</p>
+  <ol class="ladder">
+    <li><div class="ask"><b>1. Is the query itself wrong?</b>A function on the filter column, an exploding join, an unneeded sort, spilling from too many columns.</div><span class="arr">yes →</span><div class="yes"><b>Fix the query</b><a href="#t11">Topic 11</a>. No feature fixes a bad query.</div></li>
+    <li><div class="ask"><b>2. Range filters on one column, poor pruning?</b>Dates in most queries, partitions scattered.</div><span class="arr">yes →</span><div class="yes"><b>Clustering key</b><a href="#t2">Topic 2</a>; <a href="#t11">Topic 11</a>, Lesson 5.</div></li>
+    <li><div class="ask"><b>3. Point lookups returning a few rows from a huge table?</b>Emails, IDs, tracking numbers, often.</div><span class="arr">yes →</span><div class="yes"><b>Search optimization</b>Lessons 1–2.</div></li>
+    <li><div class="ask"><b>4. The same aggregation of one table, all day?</b></div><span class="arr">yes →</span><div class="yes"><b>Materialized view</b>Or a dynamic table if it needs joins (Lesson 6).</div></li>
+    <li><div class="ask"><b>5. A few huge scans slowing a shared warehouse?</b></div><span class="arr">yes →</span><div class="yes"><b>Query acceleration</b>Lessons 3–4.</div></li>
+  </ol>
+  <p>If none applies, you may not need any of them. That's a valid answer, and a cheap one.</p>
 
   <h3>How it's used in real projects</h3>
   <ul>
@@ -4788,7 +6091,16 @@ GROUP BY event_date, event_type;</code></pre>
     <details><summary>Hint</summary><p>Compare cost (SOS history views) with benefit (queries that actually use it, and the time saved).</p></details>
   </div>
   <h3>My answers &amp; feedback</h3>
-  <p><i>To be added when we work through these together.</i></p>
+  <h4>Session 11</h4>
+  <p><b>Lesson 1 check (date range vs email):</b> your answer and the feedback are in Lesson 1. Correct.</p>
+  <p><b>Q14.2, the 800-million-row email lookups (you asked for the answer).</b> Yes, a strong case for search optimization: a high-cardinality column, very selective lookups (5–10 rows), poor pruning (95% of partitions), high frequency (20,000 a day), and a business that needs fast answers. Before approving it, check four things:</p>
+  <ol class="steps">
+    <li><b>Cost estimate:</b> <code>SYSTEM$<wbr>ESTIMATE_<wbr>SEARCH_<wbr>OPTIMIZATION_<wbr>COSTS</code> for storage and maintenance.</li>
+    <li><b>How the table is loaded:</b> frequent inserts mean ongoing maintenance compute. Know how much.</li>
+    <li><b>Baseline:</b> current lookup time, partitions scanned, and warehouse credits.</li>
+    <li><b>Pilot and measure:</b> switch it on for <code>customer_email</code> only (not every column), let the path build, then compare performance and cost.</li>
+  </ol>
+  <p>That's the answer an interviewer wants: the evidence for it, the cost, and how you'd prove it worked.</p>
 </section>
 
 <!-- ===================================================== -->
