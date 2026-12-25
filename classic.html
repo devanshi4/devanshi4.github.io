@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Devanshi Pandya · Data Engineer</title>
+<meta name="description" content="Devanshi Pandya, data engineer. Pipelines, dbt models and data-quality checks on Snowflake, Spark, Kafka and AWS, with case studies and an interactive entity-resolution demo.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Devanshi Pandya · Data Engineer">
+<meta property="og:description" content="Pipelines, dbt models and data-quality checks that catch wrong data before anyone reports on it. Case studies with measured results.">
+<meta property="og:image" content="https://devanshi4.github.io/photo.jpg">
+<meta property="og:url" content="https://devanshi4.github.io/">
+<meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://devanshi4.github.io/">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233347e0'/%3E%3Ctext x='32' y='43' font-family='Arial,sans-serif' font-weight='700' font-size='26' text-anchor='middle' fill='white'%3EDP%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Person","name":"Devanshi Pandya","jobTitle":"Data Engineer","worksFor":{"@type":"Organization","name":"Cloudify Technologies"},"alumniOf":"University of Southern California","url":"https://devanshi4.github.io/","sameAs":["https://www.linkedin.com/in/devanshi4/","https://github.com/devanshi4"]}
+</script>
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one clean reading column (max 1080px). Name, role and results first; case studies read Problem -> Approach -> Result.
+   One typeface family, a neutral palette and a single blue accent; monospace only for real data (flows, IDs, SQL). */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --subtle:#f6f7f9; --ink:#0c0d12; --muted:#5f6270; --faint:#8b8e9a; --line:#e9eaef;
+  --accent:#3347e0; --accent-soft:#eef0fd;
+  --warn:#b45309; --warn-soft:#fdf3e5; --good:#15803d; --bad:#c0262d; --bad-soft:#fdeced;
+  --src1:#3347e0; --src2:#7b57d1; --src3:#0e8580;
+  --shadow:0 1px 2px rgba(12,13,18,.04), 0 4px 16px -8px rgba(12,13,18,.08);
+  --sans:"Geist", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono:"Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --gutter:max(20px, env(safe-area-inset-left, 0px));
+  --gutter-r:max(20px, env(safe-area-inset-right, 0px));
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b0b0f; --surface:#131319; --subtle:#15161c; --ink:#ececf1; --muted:#9c9eaa; --faint:#6e7080; --line:#23242c;
+  --accent:#8e9dff; --accent-soft:#1b1f3d;
+  --warn:#f2b05e; --warn-soft:#2d2313; --good:#4ade80; --bad:#ff8a90; --bad-soft:#35181b;
+  --src1:#8e9dff; --src2:#b99cff; --src3:#4fd1c9;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b0b0f; --surface:#131319; --subtle:#15161c; --ink:#ececf1; --muted:#9c9eaa; --faint:#6e7080; --line:#23242c;
+  --accent:#8e9dff; --accent-soft:#1b1f3d;
+  --warn:#f2b05e; --warn-soft:#2d2313; --good:#4ade80; --bad:#ff8a90; --bad-soft:#35181b;
+  --src1:#8e9dff; --src2:#b99cff; --src3:#4fd1c9;
+  --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;letter-spacing:-.005em;
+  -webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+img{max-width:100%;display:block}
+[hidden]{display:none!important}
+a{color:var(--accent)}
+p{margin:0}
+h1,h2,h3,h4{margin:0;text-wrap:balance}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding-left:var(--gutter);padding-right:var(--gutter-r)}
+.mono{font-family:var(--mono)}
+.label{font-size:.82rem;font-weight:500;color:var(--muted)}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:8px;z-index:20}
+.skip:focus{left:16px}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:color-mix(in srgb, var(--bg) 85%, transparent);backdrop-filter:saturate(180%) blur(12px);-webkit-backdrop-filter:saturate(180%) blur(12px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.nav .links{margin-right:-12px}
+.logo{font-weight:600;font-size:.98rem;color:var(--ink);text-decoration:none;margin-right:auto;letter-spacing:-.02em;white-space:nowrap}
+.links{display:flex;gap:24px;font-size:.9rem;overflow-x:auto;scrollbar-width:none}
+.links::-webkit-scrollbar{display:none}
+.links a{text-decoration:none;color:var(--muted);white-space:nowrap;transition:color .15s}
+.links a:hover{color:var(--ink)}
+.theme{width:34px;height:34px;flex:none;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:color .15s, border-color .15s}
+.theme:hover{color:var(--ink);border-color:color-mix(in srgb, var(--ink) 25%, var(--line))}
+.theme .sun{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .theme .sun{display:block}:root:not([data-theme="light"]) .theme .moon{display:none}}
+:root[data-theme="dark"] .theme .sun{display:block}
+:root[data-theme="dark"] .theme .moon{display:none}
+.resume{font-weight:500;font-size:.86rem;background:var(--ink);color:var(--bg);border-radius:8px;padding:7px 13px;white-space:nowrap;text-decoration:none}
+@media (max-width:760px){
+  .nav .wrap{flex-wrap:wrap;gap:4px 20px;height:auto;padding-block:12px 8px}
+  .links{order:3;width:100%;gap:16px;font-size:.86rem;padding-bottom:2px}
+}
+
+/* ---------- hero ---------- */
+.hero{padding-block:88px 72px;display:grid;gap:28px}
+.who{display:flex;align-items:center;gap:14px}
+.who img{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none}
+.who h1{font-size:1rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.who p{font-size:.9rem;color:var(--muted);line-height:1.45}
+.who .open{display:inline-flex;align-items:center;gap:7px;color:var(--ink);font-weight:500}
+.who .open::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent)}
+.thesis{font-size:clamp(2.4rem,6vw,4.25rem);font-weight:600;line-height:1.02;letter-spacing:-.045em;max-width:17ch}
+.thesis em{font-style:normal;color:var(--faint)}
+.sub{font-size:clamp(1.06rem,1.7vw,1.2rem);color:var(--muted);max-width:56ch;line-height:1.55}
+.sub strong{color:var(--ink);font-weight:500}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:10px;font-weight:500;font-size:.92rem;text-decoration:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:border-color .15s, background .15s}
+.btn:hover{border-color:color-mix(in srgb, var(--ink) 25%, var(--line))}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.pri:hover{background:color-mix(in srgb, var(--ink) 85%, var(--bg))}
+.glance{font-size:.86rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 0}
+.glance span{white-space:nowrap}
+.glance span + span::before{content:"";display:inline-block;width:1px;height:12px;background:var(--line);margin:0 14px;vertical-align:-1px}
+@media (max-width:620px){.glance{gap:6px 16px}.glance span + span::before{display:none}}
+
+.fig{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px);box-shadow:var(--shadow);min-width:0}
+.figcap{font-size:.82rem;font-weight:500;color:var(--muted)}
+.hero .fig{background:transparent;border:0;box-shadow:none;padding:28px 0 0;border-top:1px solid var(--line);border-radius:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-top:20px}
+@media (max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px}}
+.stat{display:grid;gap:6px;align-content:start}
+.stat b{font-size:clamp(2rem,4vw,2.75rem);font-weight:600;line-height:1;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.stat span{font-size:.92rem;color:var(--ink);line-height:1.45}
+.stat small{font-size:.8rem;color:var(--faint)}
+
+/* ---------- sections ---------- */
+.sec{display:grid;gap:32px;padding-block:96px;border-top:1px solid var(--line)}
+.mark{display:flex;gap:10px;align-items:baseline;font-size:.86rem;font-weight:500;color:var(--muted)}
+.mark b{font-family:var(--mono);font-weight:500;font-size:.8rem;color:var(--accent)}
+.body{display:grid;gap:40px;min-width:0}
+h2{font-size:clamp(1.9rem,3.6vw,2.6rem);font-weight:600;line-height:1.08;letter-spacing:-.04em;max-width:22ch}
+h3{font-size:1.4rem;font-weight:600;line-height:1.2;letter-spacing:-.025em}
+.lede{color:var(--muted);max-width:62ch;font-size:1.05rem;margin-top:14px}
+.sec > .mark{margin-bottom:-20px}
+@media (max-width:760px){.sec{padding-block:64px;gap:24px}.body{gap:32px}}
+
+/* ---------- case studies ---------- */
+.case{display:grid;gap:22px;min-width:0}
+.case + .case{padding-top:48px;border-top:1px solid var(--line)}
+.kicker{font-size:.84rem;font-weight:500;color:var(--accent);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.kicker em{font-style:normal;font-size:.76rem;color:var(--muted);background:var(--subtle);border:1px solid var(--line);padding:2px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+.kicker em::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn)}
+.case-head{display:grid;gap:8px}
+.case-head .stack{font-size:.86rem;color:var(--faint)}
+.flow{display:flex;flex-wrap:wrap;gap:8px 6px;align-items:center;font:.76rem/1 var(--mono);color:var(--muted)}
+.flow span{white-space:nowrap;background:var(--subtle);border:1px solid var(--line);border-radius:6px;padding:6px 8px;display:inline-flex;align-items:center}
+.flow span + span{margin-left:18px;position:relative}
+.flow span + span::before{content:"→";position:absolute;left:-17px;color:var(--faint)}
+.par{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+@media (max-width:820px){.par{grid-template-columns:1fr;gap:20px}}
+.par > div{display:grid;gap:8px;align-content:start;border-top:1px solid var(--line);padding-top:14px}
+.par > div:last-child{border-top-color:var(--accent)}
+.par .label{font-size:.8rem;color:var(--faint)}
+.par > div:last-child .label{color:var(--accent)}
+.par p{font-size:.97rem;color:var(--muted)}
+.par p b{color:var(--ink);font-weight:500}
+.par .res{font-weight:500;color:var(--ink)}
+details.why{border-top:1px solid var(--line);padding-top:14px}
+details.why summary{cursor:pointer;font-weight:500;font-size:.92rem;color:var(--ink);list-style:none;width:fit-content;display:flex;align-items:center;gap:8px}
+details.why summary::-webkit-details-marker{display:none}
+details.why summary::before{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;margin-right:2px}
+details.why[open] summary::before{transform:rotate(45deg)}
+details.why ul{margin:14px 0 0;padding-left:18px;display:grid;gap:8px;font-size:.95rem;color:var(--muted);max-width:75ch}
+details.why ul b{color:var(--ink);font-weight:500}
+.case-foot{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:.92rem}
+.case-foot a{font-weight:500;text-decoration:none}
+.case-foot a:hover{text-decoration:underline;text-underline-offset:3px}
+
+.feat-figs{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.feat-figs{grid-template-columns:1fr}}
+.dag svg{width:100%;height:auto;display:block;margin-top:14px}
+.dag text{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+.dag .sm{font-size:10.5px;fill:var(--faint)}
+.dag .box{fill:var(--subtle);stroke:var(--line);stroke-width:1.2}
+.dag .box.out{fill:var(--accent-soft);stroke:var(--accent)}
+.dag .box.rev{fill:var(--warn-soft);stroke:var(--warn)}
+.dag .edge{fill:none;stroke:var(--line);stroke-width:2}
+.dag .pulse{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:3 11;animation:flow 1.4s linear infinite}
+.dag .pulse.rev{stroke:var(--warn)}
+@keyframes flow{to{stroke-dashoffset:-28}}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px;margin-top:16px}
+.kpis b{display:block;font-size:2rem;font-weight:600;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.kpis span{font-size:.86rem;color:var(--muted)}
+.kpis p{grid-column:1 / -1;font-size:.86rem;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+
+/* matcher demo */
+.matcher{display:grid;gap:14px}
+.m-bar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--subtle);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:500;font-size:.84rem;transition:color .15s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(12,13,18,.08), 0 0 0 1px var(--line)}
+.m-status{font-size:.94rem;min-height:1.5em;color:var(--muted)}
+.m-status.good{color:var(--good)} .m-status.bad{color:var(--bad)}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lane{background:var(--subtle);border-radius:10px;padding:12px;border:1px solid var(--line);display:grid;gap:6px;align-content:start;min-width:0}
+.lane.wrong{border-color:color-mix(in srgb, var(--bad) 50%, var(--line));background:var(--bad-soft)}
+.lane.review{border-color:color-mix(in srgb, var(--warn) 50%, var(--line))}
+.lane-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-weight:600;font-size:.92rem;letter-spacing:-.01em}
+.lane-h small{font-weight:400;font-size:.76rem;color:var(--faint);white-space:nowrap}
+.rec{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:1px;font-size:.84rem;min-width:0}
+.rec .id{font:500 .74rem var(--mono);color:var(--c)}
+.rec .id::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
+.rec .nm{font-weight:500;overflow-wrap:anywhere}
+.rec .ad{font:.72rem var(--mono);color:var(--faint);overflow-wrap:anywhere}
+.rec .why{margin-top:5px;font-size:.78rem;line-height:1.4;color:var(--ink);background:var(--accent-soft);border-radius:5px;padding:4px 7px}
+.rec .why.flag{background:var(--warn-soft)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.swipe-hint{display:none;font-size:.78rem;color:var(--faint)}
+@media (max-width:760px){
+  .lanes{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:84%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;overscroll-behavior-x:contain}
+  .lane{scroll-snap-align:start}
+  .lanes.single{grid-auto-columns:100%}
+  .swipe-hint{display:block}
+}
+
+/* spark figure */
+.bars{display:grid;gap:12px;margin-top:16px;font-size:.88rem}
+.bar{display:grid;grid-template-columns:170px minmax(0,1fr) 56px;gap:14px;align-items:center}
+.bar span{color:var(--muted)}
+.bar i{display:block;height:10px;border-radius:5px;background:color-mix(in srgb, var(--ink) 18%, var(--bg))}
+.bar.win i{background:var(--accent)}
+.bar.win span{color:var(--ink);font-weight:500}
+.bar b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.bars .axis{font-size:.82rem;color:var(--faint);margin-top:2px}
+@media (max-width:520px){.bar{grid-template-columns:minmax(0,1fr) 48px;gap:6px 10px}.bar span{grid-column:1 / -1}}
+
+/* other projects */
+.other{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+@media (max-width:720px){.other{grid-template-columns:1fr}}
+.other article{padding:18px 20px;border:1px solid var(--line);border-radius:12px;display:grid;gap:6px;align-content:start;background:var(--surface);transition:border-color .15s}
+.other article:hover{border-color:color-mix(in srgb, var(--ink) 20%, var(--line))}
+.other h4{font-size:1.02rem;font-weight:600;letter-spacing:-.015em}
+.other p{font-size:.92rem;color:var(--muted)}
+.other .meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline;margin-top:6px}
+.other .meta span{font-size:.8rem;color:var(--faint)}
+.other .meta a{font-weight:500;font-size:.88rem;text-decoration:none}
+.other .num{color:var(--ink);font-weight:500}
+
+/* ---------- experience ---------- */
+.job{display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px 40px;padding-block:32px;border-top:1px solid var(--line)}
+.job:first-child{border-top:0;padding-top:0}
+@media (max-width:760px){.job{grid-template-columns:1fr;padding-block:24px}}
+.job-l{display:grid;gap:4px;align-content:start}
+.job-l h3{font-size:1.12rem;letter-spacing:-.02em}
+.job-l span{font-size:.86rem;color:var(--faint)}
+.job-r{display:grid;gap:10px;min-width:0}
+.role{font-weight:500}
+.client{font-size:.84rem;font-weight:500;color:var(--accent);margin-top:10px}
+.job ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:.96rem;color:var(--muted);max-width:72ch}
+.job li::marker{color:var(--faint)}
+.job strong{font-weight:500;color:var(--ink)}
+.tools{font-size:.82rem;color:var(--faint)}
+.edu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:620px){.edu{grid-template-columns:1fr}}
+.edu div{border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.edu b{display:block;font-weight:600;letter-spacing:-.015em}
+.edu span{font-size:.88rem;color:var(--muted)}
+
+/* ---------- skills + about ---------- */
+.skills{margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sk{display:grid;grid-template-columns:210px minmax(0,1fr);gap:4px 24px;padding:16px 20px;border-top:1px solid var(--line);font-size:.95rem;color:var(--muted)}
+.sk:first-child{border-top:0}
+@media (max-width:620px){.sk{grid-template-columns:1fr}}
+.sk dt{font-size:.86rem;font-weight:500;color:var(--ink)}
+.sk dd{margin:0}
+.sk.core{background:var(--subtle)}
+.sk.core dt{color:var(--accent)}
+.sk.core dd{color:var(--ink);font-weight:500}
+.about{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 48px}
+@media (max-width:760px){.about{grid-template-columns:1fr}}
+.about p{font-size:.98rem;color:var(--muted)}
+.about p:first-child{font-size:clamp(1.25rem,2.4vw,1.55rem);line-height:1.35;font-weight:500;letter-spacing:-.025em;color:var(--ink);grid-column:1 / -1;max-width:44ch}
+
+/* ---------- off the clock ---------- */
+.tabs{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--subtle);border:1px solid var(--line);width:fit-content}
+.tab{border:0;background:transparent;color:var(--muted);border-radius:7px;padding:7px 14px;font-weight:500;font-size:.88rem;cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(12,13,18,.08), 0 0 0 1px var(--line)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px);display:grid;gap:16px;min-width:0;box-shadow:var(--shadow);margin-top:-20px}
+.panel .sub2{color:var(--muted);font-size:.94rem;max-width:62ch;margin-top:4px}
+.panel h3{font-size:1.2rem}
+.sql{font:.8rem/1.6 var(--mono);background:var(--subtle);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.sql .k{color:var(--accent);font-weight:500}
+.sql .o{color:var(--warn);font-weight:500}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table.food{width:100%;border-collapse:collapse;font-size:.9rem}
+.food th{text-align:left;font-size:.78rem;font-weight:500;color:var(--muted);border-bottom:1px solid var(--line);padding:0;background:var(--subtle)}
+.food th button{all:unset;cursor:pointer;display:block;padding:9px 12px;width:100%;box-sizing:border-box;font-family:var(--mono)}
+.food th button:hover{color:var(--ink)}
+.food th button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.food th[aria-sort="ascending"] button::after{content:" ↑"}
+.food th[aria-sort="descending"] button::after{content:" ↓"}
+.food td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.food tr:last-child td{border-bottom:0}
+.food td.c{font-weight:500;white-space:nowrap}
+.food td small{display:block;color:var(--faint);font-size:.8rem;margin-top:2px}
+.food td.r{font-variant-numeric:tabular-nums;white-space:nowrap;width:84px}
+@media (max-width:480px){.food td.c{white-space:normal}.food td,.food th button{padding-left:8px;padding-right:8px}}
+.mini{display:block;height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--accent);border-radius:2px}
+.null{font:.78rem var(--mono);color:var(--warn);background:var(--warn-soft);padding:1px 6px;border-radius:4px}
+.foot{font-size:.82rem;color:var(--faint)}
+
+.chess{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;align-items:center}
+@media (max-width:620px){.chess{grid-template-columns:1fr}}
+.board{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;max-width:300px;aspect-ratio:1;border-radius:10px;overflow:hidden;justify-self:center}
+.sq{border:0;padding:0;margin:0;min-width:0;min-height:0;overflow:hidden;display:grid;place-items:center;font-size:clamp(1.2rem,5.4vw,1.75rem);line-height:1;cursor:pointer;position:relative;color:#111;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif}
+.sq.l{background:#eceef6} .sq.d{background:#9aa6cf}
+.sq:hover{filter:brightness(1.06)}
+.sq.wrong{animation:nope .35s}
+.sq.win{background:#86d7a9}
+.sq .co{position:absolute;left:3px;bottom:1px;font:500 9px var(--mono);color:#33405f;opacity:.75}
+.sq .wp{color:#fff;text-shadow:0 0 2px #000,0 0 1px #000}
+@keyframes nope{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.chess-msg{min-height:3em;font-size:.94rem;color:var(--muted)}
+.chess-msg.good{color:var(--good)}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:500;font-size:.9rem;cursor:pointer;padding:0}
+
+.qs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media (max-width:760px){.qs{grid-template-columns:1fr}}
+.q{display:grid;gap:10px;align-content:start}
+.q h4{font-size:1rem;font-weight:600;letter-spacing:-.015em}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qopt{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 12px;text-align:left;font-weight:500;font-size:.88rem;cursor:pointer;display:flex;gap:8px;align-items:center;transition:border-color .15s}
+.qopt:hover{border-color:color-mix(in srgb, var(--ink) 25%, var(--line))}
+.qopt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.qopt .e{font-size:1.05rem}
+.trait{font-size:.88rem;color:var(--muted);min-height:2.8em}
+.result{border-radius:10px;padding:16px 18px;background:var(--subtle);border:1px solid var(--line);display:grid;gap:6px}
+.result.done{background:var(--accent-soft);border-color:transparent}
+.result b{font-size:1.25rem;font-weight:600;letter-spacing:-.025em}
+
+/* ---------- contact ---------- */
+.contact{padding-block:104px 96px;border-top:1px solid var(--line);display:grid;gap:18px;justify-items:start}
+.contact h2{font-size:clamp(2.2rem,5.4vw,3.6rem);max-width:16ch;letter-spacing:-.045em}
+.contact p{color:var(--muted);max-width:52ch;font-size:1.05rem}
+.contact .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.email{font:500 1rem var(--mono);user-select:all;color:var(--ink)!important}
+.copy-lbl{font-size:.8rem;opacity:.7}
+footer{border-top:1px solid var(--line)}
+footer .wrap{padding-block:24px 32px;font-size:.84rem;color:var(--faint);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+</style>
+</head>
+<body>
+<a class="skip" href="#work">Skip to selected work</a>
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="logo" href="#top">Devanshi Pandya</a>
+    <div class="links">
+      <a href="#work">Work</a>
+      <a href="#experience">Experience</a>
+      <a href="#skills">Skills</a>
+      <a href="#appendix">Off the clock</a>
+      <a href="#contact">Contact</a>
+    </div>
+    <button class="theme" type="button" id="themeBtn" aria-label="Switch to dark theme" title="Switch theme">
+      <svg class="moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <a class="resume" href="Devanshi_Pandya_Resume.pdf" target="_blank" rel="noopener">Resume PDF</a>
+  </div>
+</nav>
+
+<main id="top">
+<div class="wrap">
+
+  <header class="hero">
+    <div class="who">
+      <img src="photo.jpg" alt="Devanshi Pandya" width="68" height="68">
+      <div>
+        <h1>Devanshi Pandya</h1>
+        <p>Data Engineer at Cloudify Technologies</p>
+        <p class="open">Open to data engineering roles</p>
+      </div>
+    </div>
+    <p class="thesis">The most dangerous data failure isn't a crash. <em>It's wrong data that looks fine.</em></p>
+    <p class="sub">I turn messy, conflicting data into <strong>numbers teams trust</strong>, with 4+ years building <strong>pipelines, dbt models and production AI</strong> for a global payments platform and a Fortune 500 telecom provider.</p>
+    <div class="cta">
+      <a class="btn pri" href="#work">Read the case studies</a>
+      <a class="btn" href="Devanshi_Pandya_Resume.pdf" target="_blank" rel="noopener">Download resume</a>
+      <a class="btn" href="https://www.linkedin.com/in/devanshi4/" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="btn" href="https://github.com/devanshi4" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <p class="glance"><span>4+ years in data</span><span>SQL · Python · PySpark</span><span>dbt · Snowflake · Airflow</span><span>Kafka · AWS</span><span>M.S., USC</span></p>
+    <figure class="fig">
+      <figcaption class="figcap">Selected results from production work</figcaption>
+      <div class="stats">
+        <div class="stat"><b>~37K</b><span>orphaned projects found in an Oracle audit, about 1 in 5</span><small>Telecom · now blocked at creation</small></div>
+        <div class="stat"><b>~91%</b><span>agreement for a local Llama 3.1 log classifier</span><small>Telecom · replaced a 400-line SQL rule</small></div>
+        <div class="stat"><b>~40%</b><span>lower Spark processing costs, helped by a data-skew fix</span><small>Payments · salting, repartitioning, broadcast joins</small></div>
+        <div class="stat"><b>~90%</b><span>fewer pipeline failures with automated data-quality checks</span><small>Payments · Airflow, SLAs, alerts</small></div>
+      </div>
+    </figure>
+  </header>
+
+  <!-- ================= 1 WORK ================= -->
+  <section class="sec" id="work" aria-labelledby="work-h">
+    <div class="mark"><b>01</b>Selected work</div>
+    <div class="body">
+      <div>
+        <h2 id="work-h">Case studies</h2>
+        <p class="lede">Each one states the problem, the approach and what it produced, with the decisions and trade-offs behind it. Personal projects rebuild the kinds of problems I handle at work, so every step can be shown.</p>
+      </div>
+
+      <!-- Case 1 -->
+      <article class="case" id="entity-resolution">
+        <div class="case-head">
+          <p class="kicker">Case 1 · Entity resolution <em>In progress · built module by module</em></p>
+          <h3>Which records are the same cell tower?</h3>
+          <p class="stack">Telecom Entity Resolution &amp; Iceberg Lab · Spark SQL · Apache Iceberg · AWS S3 · EMR Serverless · Glue</p>
+        </div>
+        <div class="flow" aria-label="Data flow"><span>CSV · JSON · Parquet</span><span>bronze: raw as delivered</span><span>silver: standardize + match</span><span>gold: canonical sites + crosswalk</span><span>Iceberg on S3</span></div>
+        <div class="par">
+          <div><span class="label">Problem</span><p>Network inventory, RF planning and field operations describe the same cell sites with <b>no shared ID</b>. Names are abbreviated, addresses misspelled, coordinates rounded.</p></div>
+          <div><span class="label">Approach</span><p>Profile each source's grain, standardize, then match on evidence: house number, ZIP and distance. Inventory bridges the other two. Ambiguous records go to review instead of being guessed.</p></div>
+          <div><span class="label">Result</span><p class="res">78 source records resolve to 24 canonical sites, with a crosswalk back to every source ID, scored against a hand-built answer key.</p></div>
+        </div>
+        <div class="feat-figs">
+          <figure class="fig dag">
+            <figcaption class="figcap">Pipeline</figcaption>
+            <svg viewBox="0 0 440 236" role="img" aria-label="Three source files flow into a matching and testing step, which produces 24 canonical sites and a review queue">
+              <path class="edge" d="M144 34 C166 34 166 108 188 108"/><path class="pulse" d="M144 34 C166 34 166 108 188 108"/>
+              <path class="edge" d="M144 118 L188 118"/><path class="pulse" d="M144 118 L188 118"/>
+              <path class="edge" d="M144 202 C166 202 166 128 188 128"/><path class="pulse" d="M144 202 C166 202 166 128 188 128"/>
+              <path class="edge" d="M290 110 C310 110 310 78 330 78"/><path class="pulse" d="M290 110 C310 110 310 78 330 78"/>
+              <path class="edge" d="M290 126 C310 126 310 166 330 166"/><path class="pulse rev" d="M290 126 C310 126 310 166 330 166"/>
+              <rect class="box" x="1" y="14" width="143" height="40" rx="7"/><text x="12" y="31">inventory.csv</text><text class="sm" x="12" y="45">1 row per site</text>
+              <rect class="box" x="1" y="98" width="143" height="40" rx="7"/><text x="12" y="115">rf_plan.json</text><text class="sm" x="12" y="129">per plan version</text>
+              <rect class="box" x="1" y="182" width="143" height="40" rx="7"/><text x="12" y="199">field_ops.parquet</text><text class="sm" x="12" y="213">1 row per work order</text>
+              <rect class="box" x="188" y="90" width="102" height="56" rx="7"/><text x="198" y="112">match +</text><text x="198" y="128">tests</text>
+              <rect class="box out" x="330" y="56" width="109" height="44" rx="7"/><text x="340" y="74">sites</text><text class="sm" x="340" y="89">24 canonical</text>
+              <rect class="box rev" x="330" y="148" width="109" height="36" rx="7"/><text x="340" y="170">review queue</text>
+            </svg>
+          </figure>
+          <figure class="fig">
+            <figcaption class="figcap">The synthetic dataset</figcaption>
+            <div class="kpis">
+              <div><b>3</b><span>source systems</span></div>
+              <div><b>78</b><span>source records</span></div>
+              <div><b>24</b><span>sites in the answer key</span></div>
+              <div><b>0</b><span>shared keys</span></div>
+              <p>Real network data can't be shared, so I hand-built three files that mimic the problems I see at work. Every record tests a specific edge case.</p>
+            </div>
+          </figure>
+        </div>
+        <figure class="fig matcher" id="matcher">
+          <div class="m-bar">
+            <figcaption class="figcap">Try it: 9 records from the dataset</figcaption>
+            <div class="seg" role="group" aria-label="Matching approach">
+              <button type="button" data-mode="raw" aria-pressed="true">Raw sources</button>
+              <button type="button" data-mode="naive" aria-pressed="false">Match on name</button>
+              <button type="button" data-mode="evidence" aria-pressed="false">Match on evidence</button>
+            </div>
+          </div>
+          <p class="m-status" id="mStatus" aria-live="polite">Three sources, nine records, no shared ID. How many towers are there?</p>
+          <div class="lanes" id="lanes"></div>
+          <p class="swipe-hint">Swipe to see every group →</p>
+          <div class="legend"><span><i style="background:var(--src1)"></i>Network inventory (CSV)</span><span><i style="background:var(--src2)"></i>RF planning (nested JSON)</span><span><i style="background:var(--src3)"></i>Field operations (Parquet)</span></div>
+        </figure>
+        <details class="why">
+          <summary>Decisions and trade-offs</summary>
+          <ul>
+            <li><b>Synthetic data with an answer key.</b> Because the true site for every record is known, precision and recall are measured, not eyeballed.</li>
+            <li><b>Profile before matching.</b> Each source has a different grain (per site, per plan version, per work order), so joining them directly would multiply rows.</li>
+            <li><b>Inventory is the bridge.</b> RF planning and field ops share only a free-text name, so they link through inventory, the one source with both coordinates and an address.</li>
+            <li><b>Ambiguity goes to review.</b> A work order with no house number could belong to two towers. The pipeline flags it rather than guessing.</li>
+            <li><b>Explicit survivorship rules.</b> When field ops reports an equipment swap newer than inventory, the newer, more specific source wins.</li>
+          </ul>
+        </details>
+        <div class="case-foot"><a href="https://github.com/devanshi4/cell-site-entity-resolution" target="_blank" rel="noopener">View code on GitHub →</a></div>
+      </article>
+
+      <!-- Case 2 -->
+      <article class="case" id="spark-lab">
+        <div class="case-head">
+          <p class="kicker">Case 2 · Spark performance</p>
+          <h3>Spark Performance Lab</h3>
+          <p class="stack">PySpark 4.0 · Spark UI · History Server · multi-executor cluster</p>
+        </div>
+        <div class="flow" aria-label="Investigation flow"><span>skewed join (baseline)</span><span>diagnose in Spark UI</span><span>AQE skew join</span><span>salted join</span><span>aggregate before join</span><span>verify + compare</span></div>
+        <div class="par">
+          <div><span class="label">Problem</span><p>One merchant owns 21 of 30 million rows. In the baseline join, one task read 310 MB and ran 12.7 s while the median task took half a second.</p></div>
+          <div><span class="label">Approach</span><p>Reproduce it on a real cluster, then compare three fixes: AQE skew join, salting, and aggregating before the join. Each must return the same 7,200-row report.</p></div>
+          <div><span class="label">Result</span><p class="res">Aggregating first made the join stage 5× faster and removed all disk spill. Total job time fell from 23 s to 17 s.</p></div>
+        </div>
+        <figure class="fig">
+          <figcaption class="figcap">Join stage time in seconds, same output in both runs</figcaption>
+          <div class="bars" role="img" aria-label="Join stage time: baseline 12.7 seconds; aggregate before join 2.4 seconds">
+            <div class="bar"><span>Baseline</span><i style="width:100%"></i><b>12.7</b></div>
+            <div class="bar win"><span>Aggregate before join</span><i style="width:18.9%"></i><b>2.4</b></div>
+            <p class="axis">Disk spill 274 MB → 0 · AQE alone cut runtime 26%</p>
+          </div>
+        </figure>
+        <details class="why">
+          <summary>Decisions and trade-offs</summary>
+          <ul>
+            <li><b>Changing the query beat tuning Spark.</b> Aggregating before the join removed the spill entirely; configuration alone (AQE) helped less.</li>
+            <li><b>Balanced isn't the same as fast.</b> Salting evened out task sizes but added as much work as it saved, so I rejected it for this workload.</li>
+            <li><b>Correctness first.</b> Every fix is checked against the baseline's 7,200-row report before its timing counts.</li>
+            <li><b>Grounded in real work.</b> It's the same problem I fixed at a payments platform, where a few high-volume merchants dominated the ETL jobs.</li>
+          </ul>
+        </details>
+        <div class="case-foot"><a href="#contact">Code available on request →</a></div>
+      </article>
+
+      <!-- Case 3 -->
+      <article class="case" id="market-pulse">
+        <div class="case-head">
+          <p class="kicker">Case 3 · Streaming</p>
+          <h3>Market Pulse</h3>
+          <p class="stack">Postgres · Debezium · Kafka · Apache Iceberg · GCS · BigQuery · dbt · Dagster · Docker</p>
+        </div>
+        <div class="flow" aria-label="Data flow"><span>Postgres WAL</span><span>Debezium CDC</span><span>Kafka</span><span>micro-batch writer</span><span>Iceberg (bronze)</span><span>dbt silver/gold</span><span>BigQuery</span></div>
+        <div class="par">
+          <div><span class="label">Problem</span><p>Stream trades from a simulated brokerage, a trade every 3 s and prices every 60 s, into portfolio analytics without losing or double-counting a trade.</p></div>
+          <div><span class="label">Approach</span><p>Debezium reads the Postgres write-ahead log. Kafka offsets commit only after a successful Iceberg write; dbt deduplicates and builds P&amp;L, moving averages and account rankings.</p></div>
+          <div><span class="label">Result</span><p class="res">No lost or double-counted trades, and every row carries its topic, partition, offset and CDC operation for debugging.</p></div>
+        </div>
+        <details class="why">
+          <summary>Decisions and trade-offs</summary>
+          <ul>
+            <li><b>CDC instead of app-published events.</b> Reading the WAL means the stream can never drift from the database.</li>
+            <li><b>At-least-once, then dedupe.</b> Committing offsets after the write means a crash can replay but never lose data; dbt removes the duplicates.</li>
+            <li><b>Dagster for orchestration.</b> Asset-based runs make the tested model refreshes and bronze health checks visible in one place.</li>
+          </ul>
+        </details>
+        <div class="case-foot"><a href="https://github.com/devanshi4/market-pulse" target="_blank" rel="noopener">View code on GitHub →</a></div>
+      </article>
+
+      <!-- Case 4 -->
+      <article class="case" id="lakehouse">
+        <div class="case-head">
+          <p class="kicker">Case 4 · Lakehouse on AWS</p>
+          <h3>E-commerce Lakehouse</h3>
+          <p class="stack">Kinesis · Lambda · S3 · PySpark · AWS Glue · Athena · Airflow · IAM</p>
+        </div>
+        <div class="flow" aria-label="Data flow"><span>Kinesis</span><span>Lambda</span><span>S3 bronze</span><span>PySpark silver</span><span>PySpark gold</span><span>Glue Catalog</span><span>Athena</span></div>
+        <div class="par">
+          <div><span class="label">Problem</span><p>Clickstream events arrive continuously (about 5 per second) while orders arrive in a daily batch. Both need to land in one queryable model.</p></div>
+          <div><span class="label">Approach</span><p>Event-driven Lambda for streaming, a scheduled Airflow DAG for batch, PySpark through bronze, silver and gold layers on S3, cataloged in Glue.</p></div>
+          <div><span class="label">Result</span><p class="res">6 gold tables queryable in Athena, with date partitions that keep scans and cost small.</p></div>
+        </div>
+        <details class="why">
+          <summary>Decisions and trade-offs</summary>
+          <ul>
+            <li><b>Both ingestion patterns in one platform</b>, so the same medallion layers serve real-time and batch data.</li>
+            <li><b>Hive-style date partitions</b> keep Athena scans, and cost, proportional to the dates queried.</li>
+            <li><b>Least-privilege IAM</b> with separate roles for Lambda and Glue.</li>
+          </ul>
+        </details>
+        <div class="case-foot"><a href="https://github.com/devanshi4/ecommerce-lakehouse-aws" target="_blank" rel="noopener">View code on GitHub →</a></div>
+      </article>
+
+      <div>
+        <p class="figcap">More projects</p>
+        <div class="other">
+          <article>
+            <h4>Weather Data Platform</h4>
+            <p>A scheduled Lambda lands hourly weather in S3; Airflow loads Snowflake and dbt builds a tested star schema. <span class="num">Re-runs never duplicate</span>, and the fact table loads incrementally.</p>
+            <div class="meta"><span>Lambda · S3 · Snowflake · dbt · Airflow</span><a href="https://github.com/devanshi4/weather-elt-snowflake" target="_blank" rel="noopener">Code →</a></div>
+          </article>
+          <article>
+            <h4>Yelp Reviews Analytics</h4>
+            <p>A dbt project over 2,000+ reviews in staging, intermediate and mart layers, with tests, documented lineage and a product health score built in SQL.</p>
+            <div class="meta"><span>Python · PostgreSQL · dbt</span><a href="https://github.com/devanshi4/yelp-reviews-dbt" target="_blank" rel="noopener">Code →</a></div>
+          </article>
+          <article>
+            <h4>Natural-Language SQL Assistant</h4>
+            <p>Answers plain-English questions from a live PostgreSQL database. When generated SQL fails, the error goes back to the model and it retries.</p>
+            <div class="meta"><span>LangChain · OpenAI · PostgreSQL · Streamlit</span><a href="https://github.com/devanshi4/text-to-sql-assistant" target="_blank" rel="noopener">Code →</a></div>
+          </article>
+          <article>
+            <h4>Customer Churn Prediction</h4>
+            <p>XGBoost with SHAP explanations for 7,043 telecom customers. <span class="num">ROC-AUC 0.82</span>, 60% precision on churners, reported against an always-stays baseline.</p>
+            <div class="meta"><span>Python · XGBoost · SHAP · Streamlit</span><a href="https://github.com/devanshi4/telecom-churn-prediction" target="_blank" rel="noopener">Code →</a></div>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2 EXPERIENCE ================= -->
+  <section class="sec" id="experience" aria-labelledby="exp-h">
+    <div class="mark"><b>02</b>Experience</div>
+    <div class="body">
+      <h2 id="exp-h">Where I've worked</h2>
+      <div>
+        <article class="job">
+          <div class="job-l"><h3>Cloudify Technologies</h3><span>Jul 2024 – present · Remote</span></div>
+          <div class="job-r">
+            <p class="role">Data Engineer · consultancy, embedded on client data teams</p>
+            <p class="client">Client: Global payments platform (fintech)</p>
+            <ul>
+              <li>Implemented a <strong>PySpark data-skew fix</strong> (key salting, repartitioning, broadcast joins) for ETL jobs dominated by high-volume merchants, cutting shuffle overhead and contributing to <strong>~40% lower Spark processing costs</strong>.</li>
+              <li>Partnered with data scientists and ML engineers to productionize <strong>Kafka and Spark Structured Streaming</strong> feature pipelines (merchant velocity, historical fraud rate) for fraud-detection models, contributing to <strong>~4x higher streaming throughput</strong> and <strong>~80% lower data delivery latency</strong>.</li>
+              <li>Built curated, partitioned data models with Python, SQL and Trino on an S3 bronze/silver/gold lakehouse, supporting <strong>~65% faster preparation</strong> of AI-ready training datasets.</li>
+              <li>Contributed to automated Airflow data-quality checks for nulls, duplicate transactions, schema drift and invalid merchant IDs, with retries, SLA monitoring and alerts, helping reduce <strong>pipeline failures by ~90%</strong>.</li>
+            </ul>
+            <p class="tools">PySpark · Kafka · Spark Structured Streaming · S3 · Trino · Airflow · Python · SQL</p>
+            <p class="client">Client: Fortune 500 telecom provider</p>
+            <ul>
+              <li>Gave teams <strong>one trusted number</strong>: traced conflicting dashboard counts to 6–7 source tables, proved which matched the system of record, and replaced them with one tested dbt model on Snowflake, retiring the inaccurate tables.</li>
+              <li>Found that about 1 in 5 projects (<strong>~37K of ~173K</strong>) had no linked site and ~9.7K sites had no project; built creation-time validation rules, approved by stakeholders, so new unlinked records are blocked instead of cleaned up later.</li>
+              <li>Replaced a brittle 400-line SQL CASE statement that created duplicate and "uncategorized" labels with a locally hosted <strong>Llama 3.1 classifier</strong>, consolidating ~70 error types into ~20 categories and validated at <strong>~91% agreement</strong> on ~300 hand-labeled messages, keeping sensitive data in-house.</li>
+              <li>Updated the Python/Airflow job that runs it every 15 minutes, with incremental watermark extracts so re-runs never double-label, and results under 0.70 confidence sent to a <strong>human-review queue</strong>.</li>
+            </ul>
+            <p class="tools">dbt · Snowflake · Oracle · Llama 3.1 · Airflow · Python · SQL</p>
+          </div>
+        </article>
+        <article class="job">
+          <div class="job-l"><h3>Brillio</h3><span>Sep 2023 – Jun 2024 · Tampa, FL</span></div>
+          <div class="job-r">
+            <p class="role">Data Engineer</p>
+            <ul>
+              <li>Monitored activation and reporting health across <strong>10,000+ telecom sites</strong> in SQL, catching stalled and mis-reporting sites and cutting the team's weekly manual status checks.</li>
+              <li>Built recurring reports reconciling figures across 5+ source systems for accuracy, completeness and consistency.</li>
+            </ul>
+            <p class="tools">SQL · data validation · reporting</p>
+          </div>
+        </article>
+        <article class="job">
+          <div class="job-l"><h3>Verizon</h3><span>May 2022 – Aug 2022 · Internship</span></div>
+          <div class="job-r">
+            <p class="role">Data Analyst Intern</p>
+            <ul>
+              <li>Improved customer churn prediction models with scikit-learn, raising accuracy by <strong>18%</strong> to support targeted retention campaigns.</li>
+              <li>Segmented the customer base with K-means and DBSCAN into cohorts for personalized marketing.</li>
+              <li>Designed A/B tests for new product features and turned the results into recommendations for non-technical stakeholders.</li>
+            </ul>
+            <p class="tools">Python · SQL · scikit-learn · A/B testing</p>
+          </div>
+        </article>
+        <article class="job">
+          <div class="job-l"><h3>USC Auxiliary Services</h3><span>Feb 2022 – May 2023 · Los Angeles, CA</span></div>
+          <div class="job-r">
+            <p class="role">Business Data Analyst</p>
+            <ul>
+              <li>Built recurring dining-sales, meal-plan usage and vendor-order reports for USC Hospitality across <strong>10+ on-campus restaurants</strong>, combining Agilysys point-of-sale data with CBORD and Transact meal-plan data.</li>
+              <li>Automated manual reports with Power BI dashboards and semantic models, cutting weekly reporting time by <strong>~40%</strong> for campus-services staff.</li>
+            </ul>
+            <p class="tools">Power BI · SQL · Agilysys · CBORD · Transact</p>
+          </div>
+        </article>
+      </div>
+      <div class="edu">
+        <div><b>M.S. Electrical &amp; Computer Engineering</b><span>University of Southern California · 2023</span></div>
+        <div><b>B.E. Electronics &amp; Communication Engineering</b><span>Gujarat Technological University · 2021</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 3 SKILLS ================= -->
+  <section class="sec" id="skills" aria-labelledby="skills-h">
+    <div class="mark"><b>03</b>Skills</div>
+    <div class="body">
+      <h2 id="skills-h">Skills and how I work</h2>
+      <dl class="skills">
+        <div class="sk core"><dt>Core, used daily</dt><dd>SQL, Python, PySpark, dbt, Snowflake, data modeling, Airflow, Dagster, data quality &amp; testing</dd></div>
+        <div class="sk"><dt>Pipelines &amp; cloud</dt><dd>Kafka, Debezium CDC, Spark Structured Streaming, Apache Iceberg, Parquet, S3 lakehouse, AWS (S3, EMR, Glue, Kinesis, Lambda, Athena, IAM), GCP, Fivetran, Terraform, Docker, Git, CI/CD</dd></div>
+        <div class="sk"><dt>Warehouses &amp; engines</dt><dd>Snowflake, BigQuery, Databricks, Delta Lake, Redshift, Trino, Oracle, PostgreSQL, MySQL</dd></div>
+        <div class="sk"><dt>GenAI &amp; ML</dt><dd>Locally hosted LLMs (Llama, Mistral), LLM evaluation, prompt engineering, text classification, ML feature pipelines</dd></div>
+        <div class="sk"><dt>BI &amp; reporting</dt><dd>Looker (LookML), Tableau, Power BI, pandas</dd></div>
+      </dl>
+      <div class="about">
+        <p>Most of my favorite work starts with numbers that don't agree. I trace the problem back to its source, fix it there, and add the check that stops it from coming back.</p>
+        <p>A pipeline that crashes pages someone in five minutes. Wrong data that looks fine can sit in a report for days. So I put tests between layers, validation where data enters, and loads that can re-run without creating duplicates.</p>
+        <p>I started as a data analyst at USC, which is why I think about the people reading the dashboard, not only the pipeline feeding it. I can explain a data issue without jargon, and I work closely with analysts, data scientists and ML engineers.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= APPENDIX ================= -->
+  <section class="sec" id="appendix" aria-labelledby="app-h">
+    <div class="mark"><b>04</b>Off the clock</div>
+    <div class="body">
+      <div>
+        <h2 id="app-h">Off the clock, still collecting data</h2>
+        <p class="lede">Mostly about food, and about how many ways I can lose at chess.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Off the clock">
+        <button class="tab" role="tab" type="button" id="tab-food" aria-controls="p-food" aria-selected="true">Food log</button>
+        <button class="tab" role="tab" type="button" id="tab-chess" aria-controls="p-chess" aria-selected="false" tabindex="-1">Chess puzzle</button>
+        <button class="tab" role="tab" type="button" id="tab-quiz" aria-controls="p-quiz" aria-selected="false" tabindex="-1">Quiz</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p-food" aria-labelledby="tab-food">
+        <div><h3>My food log</h3><p class="sub2">I'm a vegetarian and a picky eater, so every new restaurant is a careful experiment. Click a column to re-run the query.</p></div>
+        <div class="sql" id="foodSql"><span class="k">SELECT</span> cuisine, go_to_order, rating
+<span class="k">FROM</span> food_log
+<span class="k">WHERE</span> vegetarian = <span class="o">TRUE</span>
+<span class="k">ORDER BY</span> rating <span class="k">DESC</span> <span class="k">NULLS LAST</span>;</div>
+        <div class="tbl-wrap">
+          <table class="food" id="foodTable">
+            <thead><tr>
+              <th scope="col" data-k="cuisine"><button type="button">cuisine</button></th>
+              <th scope="col" data-k="order"><button type="button">go_to_order</button></th>
+              <th scope="col" data-k="rating" aria-sort="descending"><button type="button">rating</button></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="foot">7 rows returned. Small dataset on purpose: still sampling.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p-chess" aria-labelledby="tab-chess" hidden>
+        <div class="chess">
+          <div class="board" id="board" role="group" aria-label="Chess puzzle board"></div>
+          <div style="display:grid;gap:12px">
+            <h3>Learning chess</h3>
+            <p class="sub2">I'm very new and mostly losing on chess.com. This is the first pattern I learned. White to move: can you find checkmate in one?</p>
+            <p class="chess-msg" id="chessMsg" aria-live="polite">Click the square where the white rook should go.</p>
+            <button class="linkbtn" type="button" id="chessReset" style="justify-self:start">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="p-quiz" aria-labelledby="tab-quiz" hidden>
+        <div><h3>What kind of data engineer are you?</h3><p class="sub2">Two questions, no wrong answers. Data engineering experience not required.</p></div>
+        <div class="qs" id="quiz"></div>
+        <div class="result" id="quizResult" aria-live="polite"><span class="label">Your result</span><p>Answer both questions to find out.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact" aria-labelledby="contact-h">
+    <p class="mark"><b>05</b>Contact</p>
+    <h2 id="contact-h">Let's talk about your data platform.</h2>
+    <p>I'm open to data engineering roles, including remote. Email or LinkedIn is the fastest way to reach me.</p>
+    <p class="email">devanshipandya44@gmail.com</p>
+    <div class="row">
+      <button class="btn pri" type="button" id="copyEmail">Copy email <span class="copy-lbl" id="copyLbl"></span></button>
+      <a class="btn" href="https://www.linkedin.com/in/devanshi4/" target="_blank" rel="noopener">LinkedIn</a>
+      <a class="btn" href="https://github.com/devanshi4" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn" href="Devanshi_Pandya_Resume.pdf" target="_blank" rel="noopener">Resume PDF</a>
+    </div>
+  </section>
+</div>
+</main>
+
+<footer><div class="wrap"><span>© 2026 Devanshi Pandya</span></div></footer>
+
+<script>
+/* ---------- Case 1: entity matching demo (records from the synthetic dataset) ---------- */
+const SRC = {
+  inv:{name:"Network inventory", c:"var(--src1)"},
+  rf:{name:"RF planning", c:"var(--src2)"},
+  fo:{name:"Field operations", c:"var(--src3)"}
+};
+const RECS = [
+  {id:"NY-BRONX-017", s:"inv", nm:"BRONX GRAND CONCOURSE", ad:"1250 Grand Concourse · 10456", site:"S01", why:"Anchor record for this site"},
+  {id:"NY-BX-0017", s:"inv", nm:"Bronx - Grand Concourse (legacy)", ad:"1250 GRAND CONCOURSE · 10456-2201", site:"S01", why:"Duplicate inside the same source: same address once ZIP+4 is trimmed"},
+  {id:"NY-BRONX-018", s:"inv", nm:"Grand Concourse South", ad:"1100 Grand Concourse · 10456", site:"S02", why:"Different house number, ~560 m away: a separate tower"},
+  {id:"RF-10017", s:"rf", nm:"Bronx Grand Concourse", ad:"40.83472, -73.91648", site:"S01", why:"Coordinates ~4 m from NY-BRONX-017"},
+  {id:"RF-10018", s:"rf", nm:"Grand Concourse & E 167th", ad:"40.82991, -73.91958", site:"S02", why:"Coordinates ~5 m from NY-BRONX-018"},
+  {id:"WO-55001", s:"fo", nm:"Bx Grand Concourse Site", ad:"1250 Grand Concourse, Bronx, NY 10456", site:"S01", why:"'Bx' = Bronx; house number and ZIP match"},
+  {id:"WO-55002", s:"fo", nm:"GRAND CONCOURSE - BRONX", ad:"1250 GRAND CONCRS BX NY 10456", site:"S01", why:"'CONCRS' standardized to CONCOURSE; also reports a newer equipment swap", flag:true},
+  {id:"WO-55003", s:"fo", nm:"Grand Concourse S.", ad:"1100 Grand Concourse Bronx NY 10456", site:"S02", why:"Only the house number differs from S01, and that is decisive"},
+  {id:"WO-55028", s:"fo", nm:"Concourse", ad:"Grand Concourse, Bronx NY", site:"REVIEW", why:"No house number, no ZIP: could be either tower", flag:true}
+];
+const esc = t => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const lanesEl = document.getElementById("lanes"), statusEl = document.getElementById("mStatus");
+function recHTML(r, showWhy){
+  return `<div class="rec" data-id="${r.id}" style="--c:${SRC[r.s].c}"><span class="id">${r.id}</span><span class="nm">${esc(r.nm)}</span><span class="ad">${esc(r.ad)}</span>${showWhy ? `<span class="why${r.flag ? " flag" : ""}">${esc(r.why)}</span>` : ""}</div>`;
+}
+function lane(title, sub, recs, cls, showWhy){
+  return `<div class="lane ${cls||""}"><div class="lane-h"><span>${esc(title)}</span><small>${sub}</small></div>${recs.map(r=>recHTML(r,showWhy)).join("")}</div>`;
+}
+function render(mode){
+  const first = {};
+  lanesEl.querySelectorAll(".rec").forEach(el=>first[el.dataset.id]=el.getBoundingClientRect());
+  let html = "";
+  lanesEl.classList.toggle("single", mode==="naive");
+  if(mode==="raw"){
+    for(const k of ["inv","rf","fo"]){ const rs = RECS.filter(r=>r.s===k); html += lane(SRC[k].name, rs.length+" records", rs); }
+    statusEl.className = "m-status";
+    statusEl.textContent = "Three sources, nine records, no shared ID. How many towers are there?";
+  } else if(mode==="naive"){
+    html += lane("Site A: “Grand Concourse”", "9 records merged", RECS, "wrong");
+    statusEl.className = "m-status bad";
+    statusEl.textContent = "Wrong: name matching merges two towers 560 m apart into one site and hides an ambiguous record.";
+  } else {
+    html += lane("Site S01 · 1250 Grand Concourse", "5 records", RECS.filter(r=>r.site==="S01"), "", true);
+    html += lane("Site S02 · 1100 Grand Concourse", "3 records", RECS.filter(r=>r.site==="S02"), "", true);
+    html += lane("Manual review", "1 record", RECS.filter(r=>r.site==="REVIEW"), "review", true);
+    statusEl.className = "m-status good";
+    statusEl.textContent = "Correct: 2 towers plus 1 record held for review. This matches the answer key.";
+  }
+  lanesEl.innerHTML = html;
+  lanesEl.scrollLeft = 0;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  lanesEl.querySelectorAll(".rec").forEach(el=>{
+    const a = first[el.dataset.id]; if(!a) return;
+    const b = el.getBoundingClientRect(), dx = a.left-b.left, dy = a.top-b.top;
+    if(dx||dy) el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],{duration:500,easing:"cubic-bezier(.2,.8,.2,1)"});
+  });
+}
+document.querySelectorAll("#matcher .seg button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("#matcher .seg button").forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+  render(b.dataset.mode);
+}));
+render("raw");
+
+/* ---------- Light / dark switch: starts on the visitor's device setting, remembers their choice ---------- */
+const themeBtn = document.getElementById("themeBtn"), darkMQ = matchMedia("(prefers-color-scheme: dark)");
+const currentTheme = () => document.documentElement.getAttribute("data-theme") || (darkMQ.matches ? "dark" : "light");
+const labelTheme = () => themeBtn.setAttribute("aria-label", currentTheme()==="dark" ? "Switch to light theme" : "Switch to dark theme");
+themeBtn.addEventListener("click", ()=>{
+  const next = currentTheme()==="dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try{ localStorage.setItem("theme", next); }catch(e){}
+  labelTheme();
+});
+darkMQ.addEventListener?.("change", labelTheme);
+labelTheme();
+
+/* ---------- Copy email ---------- */
+document.getElementById("copyEmail").addEventListener("click", async ()=>{
+  const lbl = document.getElementById("copyLbl"), addr = "devanshipandya44@gmail.com";
+  try{ await navigator.clipboard.writeText(addr); lbl.textContent = "Copied"; }
+  catch(e){ const r = document.createRange(); r.selectNodeContents(document.querySelector(".email")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); lbl.textContent = "Selected"; }
+  setTimeout(()=>lbl.textContent = "", 2000);
+});
+
+/* ---------- Appendix tabs ---------- */
+const tabs = [...document.querySelectorAll(".tab")];
+function selectTab(t, focus){
+  tabs.forEach(x=>{
+    const on = x===t;
+    x.setAttribute("aria-selected", String(on));
+    x.tabIndex = on ? 0 : -1;
+    document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
+  });
+  if(focus) t.focus();
+}
+tabs.forEach((t,i)=>{
+  t.addEventListener("click",()=>selectTab(t));
+  t.addEventListener("keydown",e=>{
+    if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+      e.preventDefault();
+      selectTab(tabs[(i + (e.key==="ArrowRight"?1:-1) + tabs.length) % tabs.length], true);
+    }
+  });
+});
+
+/* ---------- Food log ---------- */
+const FOOD = [
+  {cuisine:"Indian", order:"Paneer anything, dal, dosa", rating:10, note:"The baseline every other result is compared to"},
+  {cuisine:"Italian", order:"Margherita pizza, pesto pasta", rating:9, note:"Has never failed a data-quality check"},
+  {cuisine:"Mediterranean", order:"Falafel, hummus, halloumi", rating:9, note:"Falafel: the most reliable vegetarian join key"},
+  {cuisine:"Thai", order:"Green curry with tofu, pad thai", rating:8, note:"Spice level is a parameter. Tune carefully."},
+  {cuisine:"Mexican", order:"Bean burrito, guacamole", rating:9, note:"Guacamole is a core table, not an optional join"},
+  {cuisine:"Homemade", order:"White chocolate lemon cookies (baked by me)", rating:10, note:"Shipped to every office potluck. Zero rows left over."},
+  {cuisine:"Ethiopian", order:"Misir wot with injera", rating:null, note:"On the list. Pending first load."}
+];
+let foodSort = {k:"rating", dir:"desc"};
+function drawFood(){
+  const {k, dir} = foodSort;
+  const rows = [...FOOD].sort((a,b)=>{
+    const x = a[k], y = b[k];
+    if(x===null) return 1; if(y===null) return -1;
+    const c = typeof x==="number" ? x-y : x.localeCompare(y);
+    return dir==="asc" ? c : -c;
+  });
+  const col = k==="order" ? "go_to_order" : k;
+  document.getElementById("foodSql").innerHTML =
+    `<span class="k">SELECT</span> cuisine, go_to_order, rating\n<span class="k">FROM</span> food_log\n<span class="k">WHERE</span> vegetarian = <span class="o">TRUE</span>\n<span class="k">ORDER BY</span> ${col} <span class="k">${dir.toUpperCase()}</span>${k==="rating" ? ' <span class="k">NULLS LAST</span>' : ""};`;
+  document.querySelector("#foodTable tbody").innerHTML = rows.map(r=>`<tr>
+    <td class="c">${esc(r.cuisine)}</td>
+    <td>${esc(r.order)}<small>${esc(r.note)}</small></td>
+    <td class="r">${r.rating===null ? '<span class="null">NULL</span>' : `${r.rating}/10<span class="mini"><i style="width:${r.rating*10}%"></i></span>`}</td></tr>`).join("");
+  document.querySelectorAll("#foodTable th").forEach(th=>{
+    if(th.dataset.k===k) th.setAttribute("aria-sort", dir==="asc" ? "ascending" : "descending"); else th.removeAttribute("aria-sort");
+  });
+}
+document.querySelectorAll("#foodTable th button").forEach(b=>b.addEventListener("click",()=>{
+  const k = b.parentElement.dataset.k;
+  foodSort = foodSort.k===k ? {k, dir: foodSort.dir==="asc" ? "desc" : "asc"} : {k, dir: k==="rating" ? "desc" : "asc"};
+  drawFood();
+}));
+drawFood();
+
+/* ---------- Chess puzzle: back-rank mate, Ra1-a8# ---------- */
+const START = {a1:"wR", g1:"wK", f2:"wP", g2:"wP", h2:"wP", g8:"bK", f7:"bP", g7:"bP", h7:"bP"};
+const GLYPH = {wR:"♜", wK:"♚", wP:"♟", bK:"♚", bP:"♟"};
+let pos = {...START}, solved = false;
+const boardEl = document.getElementById("board"), chessMsg = document.getElementById("chessMsg");
+function drawBoard(win){
+  let h = "";
+  for(let r=8; r>=1; r--) for(let f=0; f<8; f++){
+    const sq = "abcdefgh"[f]+r, light = (f+r)%2===1, pc = pos[sq];
+    const co = (f===0 ? r : "") + (r===1 ? "abcdefgh"[f] : "");
+    h += `<button type="button" class="sq ${light?"l":"d"}${win&&sq==="a8"?" win":""}" data-sq="${sq}" aria-label="${sq}${pc?" "+(pc[0]==="w"?"white ":"black ")+({R:"rook",K:"king",P:"pawn"})[pc[1]]:""}">${pc?`<span class="${pc[0]==="w"?"wp":""}">${GLYPH[pc]}</span>`:""}${co?`<span class="co">${co}</span>`:""}</button>`;
+  }
+  boardEl.innerHTML = h;
+}
+boardEl.addEventListener("click", e=>{
+  const b = e.target.closest(".sq"); if(!b || solved) return;
+  if(b.dataset.sq==="a8"){
+    pos = {...START}; delete pos.a1; pos.a8 = "wR"; solved = true; drawBoard(true);
+    chessMsg.className = "chess-msg good";
+    chessMsg.textContent = "Checkmate! Rook to a8. The black king is trapped behind his own pawns. Better than I did the first time.";
+  } else {
+    b.classList.remove("wrong"); void b.offsetWidth; b.classList.add("wrong");
+    chessMsg.className = "chess-msg";
+    chessMsg.textContent = "Not that one. Hint: look at the black king's back row.";
+  }
+});
+document.getElementById("chessReset").addEventListener("click",()=>{
+  pos = {...START}; solved = false; drawBoard(false);
+  chessMsg.className = "chess-msg"; chessMsg.textContent = "Click the square where the white rook should go.";
+});
+drawBoard(false);
+
+/* ---------- Quiz ---------- */
+const QUIZ = [
+  {q:"How do you cut your sandwich?", a:[
+    {e:"◸", t:"Diagonally", type:"The Optimizer", trait:"More edge per bite. You'd rewrite a query just to shave off two seconds."},
+    {e:"▯", t:"Straight down the middle", type:"The Modeler", trait:"Clean, predictable halves. You love a well-defined schema."},
+    {e:"▦", t:"Into little squares", type:"The Batch Processor", trait:"Small, even chunks. You'd tune Spark partitions for fun."},
+    {e:"🥪", t:"I don't cut it", type:"The Streamer", trait:"Why wait? You process everything the moment it arrives."}
+  ]},
+  {q:"At a new restaurant, you…", a:[
+    {e:"📖", t:"Read the menu beforehand and practice my order", trait:"tests everything in staging before it touches production."},
+    {e:"🙋", t:"Ask the server to pick", trait:"knows the fastest answer comes from the domain expert."},
+    {e:"🔁", t:"Stick to my regular favorite", trait:"trusts what's already proven in production."},
+    {e:"🍽️", t:"Order two dishes and share", trait:"never ships a decision without an A/B test."}
+  ]}
+];
+const picks = [null,null];
+const quizEl = document.getElementById("quiz"), resEl = document.getElementById("quizResult");
+quizEl.innerHTML = QUIZ.map((q,qi)=>`<div class="q"><h4>${q.q}</h4>
+  <div class="opts" role="group" aria-label="${q.q}">${q.a.map((a,ai)=>`<button type="button" class="qopt" aria-pressed="false" data-q="${qi}" data-a="${ai}"><span class="e" aria-hidden="true">${a.e}</span>${a.t}</button>`).join("")}</div>
+  <p class="trait" id="trait${qi}"></p></div>`).join("");
+quizEl.addEventListener("click", e=>{
+  const b = e.target.closest(".qopt"); if(!b) return;
+  const qi = +b.dataset.q, ai = +b.dataset.a; picks[qi] = ai;
+  quizEl.querySelectorAll(`.qopt[data-q="${qi}"]`).forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+  const a = QUIZ[qi].a[ai];
+  document.getElementById("trait"+qi).textContent = qi===0 ? a.trait : "You're the engineer who "+a.trait;
+  if(picks[0]!==null && picks[1]!==null){
+    const t = QUIZ[0].a[picks[0]], m = QUIZ[1].a[picks[1]];
+    resEl.className = "result done";
+    resEl.innerHTML = `<span class="label">Your result</span><b>${t.type}</b><p>${t.trait.split(". ")[1]||t.trait} And you're the kind of engineer who ${m.trait} Tell me your result when you reach out.</p>`;
+  }
+});
+
+/* ---------- For the engineers who open DevTools ---------- */
+try{
+  console.log("%cHi, fellow engineer 👋","font:700 18px system-ui;color:#3347e0");
+  console.log("%cYou opened DevTools, so you're my kind of person.\nNo framework here: one HTML file, hand-written CSS and JS, hosted on GitHub Pages.\nIf you'd build it differently, I'd love to hear how: devanshipandya44@gmail.com\n\nSELECT * FROM candidates WHERE checks_the_console = TRUE;\n-- 1 row returned 🍪","font:13px ui-monospace,monospace;line-height:1.5");
+}catch(e){}
+</script>
+</body>
+</html>
