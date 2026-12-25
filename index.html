@@ -257,7 +257,7 @@ footer .hand{font-size:21px;color:var(--muted)}
 #pen{position:fixed;left:0;top:0;width:0;height:0;z-index:25;pointer-events:none;will-change:transform}
 #pen svg{position:absolute;left:-15px;top:-225px;width:30px;height:225px;transform-origin:15px 225px;transform:rotate(35deg);overflow:visible}
 #pen .cast{filter:blur(6px);opacity:.3}
-@media(max-width:640px){#pen svg{left:-11px;top:-165px;width:22px;height:165px;transform-origin:11px 165px}}
+@media(max-width:640px){#pen svg{left:-8px;top:-120px;width:16px;height:120px;transform-origin:8px 120px}#pen{transition:opacity .35s ease}}
 /* Ink goes on wet (darker, a touch thicker) and dries; a second hairline offset along the nib
    angle makes strokes thicken and thin with direction, like a real italic nib. */
 .ink{transition:stroke-width 1.3s ease,filter 1.3s ease}
@@ -1014,6 +1014,11 @@ function drawPen(){
   /* lean into the direction of travel, plus a slow drift */
   P.tilt += (clamp((P.x - ox)*.8 - (P.y - oy)*.2, -8, 8) + Math.sin(now/410)*1.1 - P.tilt)*.12;
   const L = P.lift;
+  /* On phones the pen only shows while it's drawing, and fades away when it rests or travels. */
+  if(innerWidth <= 640){
+    if(down) P.idle = 0; else P.idle = (P.idle||0) + 1;
+    pen.style.opacity = P.idle > 20 ? "0" : ".9";
+  } else pen.style.opacity = "";
   pen.style.transform = `translate(${P.x.toFixed(1)}px,${(P.y - L*14).toFixed(1)}px)`;
   penBody.style.transform = `rotate(${(35 + P.tilt).toFixed(2)}deg) scale(${(1 - P.press*.015).toFixed(3)})`;
   penBody.style.filter = `drop-shadow(0 ${(1+L*2).toFixed(1)}px ${(1.2+L*2).toFixed(1)}px rgba(0,0,0,${(.5-L*.3).toFixed(2)}))`;
